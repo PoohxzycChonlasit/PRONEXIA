@@ -52,6 +52,23 @@ describe("Core Simulation Acceptance & Brute-Force Oracle", () => {
     expect(res.bounds).toEqual({ kind: "FINITE", minimum: "140", maximum: "150" });
   });
 
+  it("verifies fashion & apparel hoodie reference case", () => {
+    const res = evaluate({
+      analysisType: "ANALYSIS",
+      context: { ...baseContext, productLabel: "Heavyweight Cotton Hoodie" },
+      unitPriceSatang: "149000",
+      unitCostSatang: "69000",
+      salesQuantity: 50,
+      availableStock: { units: 80, compatible: true },
+    });
+    expect(res.analysisType).toBe("ANALYSIS");
+    if (res.analysisType !== "ANALYSIS") return;
+    expect(res.result.revenueSatang).toBe("7450000");
+    expect(res.result.cogsSatang).toBe("3450000");
+    expect(res.result.grossProfitSatang).toBe("4000000");
+    expect(res.result.grossMargin).toEqual({ numerator: "80", denominator: "149" });
+  });
+
   it("matches brute-force oracle over bounded domain", () => {
     const prices = [100n, 200n, 500n];
     const costs = [50n, 200n, 300n]; // positive, zero-margin, negative contribution

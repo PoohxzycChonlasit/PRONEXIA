@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
-import type { EvaluationEnvelope } from "@pronexia/contracts";
+import { useState } from "react";
 import { formatRatioPercent, formatSatangToThb, parseThbToSatangString } from "../lib/format";
+import { useEvaluationLifecycle } from "../hooks/useEvaluationLifecycle";
 
 export function ComparisonPanel() {
   const [basePrice, setBasePrice] = useState("2000");
@@ -17,18 +17,14 @@ export function ComparisonPanel() {
   const [scenQty, setScenQty] = useState("120");
   const [scenStock, setScenStock] = useState("150");
 
-  const [loading, setLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [envelope, setEnvelope] = useState<EvaluationEnvelope | null>(null);
-  const latestRequestIdRef = useRef<string | null>(null);
+  const { loading, envelope, errorMessage, invalidateDraft, setValidationError, evaluate } = useEvaluationLifecycle();
 
   function invalidatePending() {
-    latestRequestIdRef.current = null;
+    invalidateDraft();
   }
 
   function loadSsdComparisonDemo() {
     invalidatePending();
-    setErrorMessage(null);
     setBasePrice("2000");
     setBaseCost("1300");
     setBaseQty("100");
@@ -42,25 +38,24 @@ export function ComparisonPanel() {
 
   async function handleCompare(e: React.FormEvent) {
     e.preventDefault();
-    setErrorMessage(null);
 
     const bPrice = parseThbToSatangString(basePrice);
     const bCost = baseCost.trim() === "" ? null : parseThbToSatangString(baseCost);
     const sCost = scenCost.trim() === "" ? null : parseThbToSatangString(scenCost);
     if (!bPrice || BigInt(bPrice) <= 0n) {
-      setErrorMessage("Baseline unit price must be a positive THB amount.");
+      setValidationError("Baseline unit price must be a positive THB amount.");
       return;
     }
     if (baseCost.trim() !== "" && (!bCost || BigInt(bCost) <= 0n)) {
-      setErrorMessage("Baseline unit cost must be a positive THB amount or blank.");
+      setValidationError("Baseline unit cost must be a positive THB amount or blank.");
       return;
     }
     if (scenCost.trim() !== "" && (!sCost || BigInt(sCost) <= 0n)) {
-      setErrorMessage("Scenario unit cost must be a positive THB amount or blank.");
+      setValidationError("Scenario unit cost must be a positive THB amount or blank.");
       return;
     }
     if (!/^\d+$/.test(baseQty.trim()) || !/^\d+$/.test(scenQty.trim())) {
-      setErrorMessage("Sales quantities must be non-negative whole numbers.");
+      setValidationError("Sales quantities must be non-negative whole numbers.");
       return;
     }
 
@@ -68,66 +63,42 @@ export function ComparisonPanel() {
     if (pricingType === "DIRECT") {
       const sp = parseThbToSatangString(scenPrice);
       if (!sp || BigInt(sp) <= 0n) {
-        setErrorMessage("Scenario unit price must be a positive THB amount.");
+        setValidationError("Scenario unit price must be a positive THB amount.");
         return;
       }
       pricingPayload = { type: "DIRECT", unitPriceSatang: sp };
     } else {
       const pct = Number(discountPct.trim());
       if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
-        setErrorMessage("Discount percentage must be between 0 and 100.");
+        setValidationError("Discount percentage must be between 0 and 100.");
         return;
       }
       pricingPayload = { type: "DISCOUNT_BPS", basisPoints: Math.round(pct * 100) };
     }
 
-    const requestId = crypto.randomUUID();
-    latestRequestIdRef.current = requestId;
-    setLoading(true);
-
-    try {
-      const res = await fetch("/api/v1/decisions/evaluate", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          requestId,
-          input: {
-            analysisType: "COMPARISON",
-            context: {
-              currency: "THB",
-              taxBasis: "EX_VAT",
-              horizonDays: 30,
-              productLabel: "Scenario Comparison",
-              source: "MANUAL",
-              quantityEvidence: "ASSUMPTION",
-            },
-            baseline: {
-              unitPriceSatang: bPrice,
-              unitCostSatang: bCost,
-              salesQuantity: Number(baseQty.trim()),
-              availableStock: baseStock.trim() ? { units: Number(baseStock.trim()), compatible: true } : null,
-            },
-            scenario: {
-              pricing: pricingPayload,
-              unitCostSatang: sCost,
-              salesQuantity: Number(scenQty.trim()),
-              availableStock: scenStock.trim() ? { units: Number(scenStock.trim()), compatible: true } : null,
-            },
-          },
-        }),
-      });
-      const data = await res.json();
-      if (latestRequestIdRef.current !== requestId) return;
-      if (!res.ok) {
-        setErrorMessage(data?.error?.message || "Comparison failed.");
-        return;
-      }
-      setEnvelope(data as EvaluationEnvelope);
-    } catch {
-      if (latestRequestIdRef.current === requestId) setErrorMessage("Unable to reach the evaluation gateway.");
-    } finally {
-      if (latestRequestIdRef.current === requestId) setLoading(false);
-    }
+    await evaluate({
+      analysisType: "COMPARISON",
+      context: {
+        currency: "THB",
+        taxBasis: "EX_VAT",
+        horizonDays: 30,
+        productLabel: "Scenario Comparison",
+        source: "MANUAL",
+        quantityEvidence: "ASSUMPTION",
+      },
+      baseline: {
+        unitPriceSatang: bPrice,
+        unitCostSatang: bCost,
+        salesQuantity: Number(baseQty.trim()),
+        availableStock: baseStock.trim() ? { units: Number(baseStock.trim()), compatible: true } : null,
+      },
+      scenario: {
+        pricing: pricingPayload,
+        unitCostSatang: sCost,
+        salesQuantity: Number(scenQty.trim()),
+        availableStock: scenStock.trim() ? { units: Number(scenStock.trim()), compatible: true } : null,
+      },
+    });
   }
 
   const comp = envelope?.resultSnapshot.analysisType === "COMPARISON" ? envelope.resultSnapshot : null;
@@ -140,7 +111,7 @@ export function ComparisonPanel() {
           onClick={loadSsdComparisonDemo}
           className="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
         >
-          Load SSD Comparison Demo
+          Load Apparel Comparison Demo
         </button>
       </div>
 

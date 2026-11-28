@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
-import type { EvaluationEnvelope } from "@pronexia/contracts";
+import { useState } from "react";
 import { parseSignedThbToSatangString, parseThbToSatangString } from "../lib/format";
+import { useEvaluationLifecycle } from "../hooks/useEvaluationLifecycle";
 
 export function FeasibilityPanel() {
   const [unitPrice, setUnitPrice] = useState("1800");
@@ -12,18 +12,14 @@ export function FeasibilityPanel() {
   const [minRevenue, setMinRevenue] = useState("");
   const [minProfit, setMinProfit] = useState("70000");
 
-  const [loading, setLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [envelope, setEnvelope] = useState<EvaluationEnvelope | null>(null);
-  const latestRequestIdRef = useRef<string | null>(null);
+  const { loading, envelope, errorMessage, invalidateDraft, setValidationError, evaluate } = useEvaluationLifecycle();
 
   function invalidatePending() {
-    latestRequestIdRef.current = null;
+    invalidateDraft();
   }
 
   function loadFeasibilityDemo() {
     invalidatePending();
-    setErrorMessage(null);
     setUnitPrice("1800");
     setUnitCost("1300");
     setCostUnknown(false);
@@ -34,11 +30,10 @@ export function FeasibilityPanel() {
 
   async function handleSolve(e: React.FormEvent) {
     e.preventDefault();
-    setErrorMessage(null);
 
     const priceSatang = parseThbToSatangString(unitPrice);
     if (!priceSatang || BigInt(priceSatang) <= 0n) {
-      setErrorMessage("Unit price must be a positive THB amount.");
+      setValidationError("Unit price must be a positive THB amount.");
       return;
     }
 
@@ -46,7 +41,7 @@ export function FeasibilityPanel() {
     if (!costUnknown) {
       costSatang = parseThbToSatangString(unitCost);
       if (!costSatang || BigInt(costSatang) <= 0n) {
-        setErrorMessage("Unit cost must be a positive THB amount or marked unknown.");
+        setValidationError("Unit cost must be a positive THB amount or marked unknown.");
         return;
       }
     }
@@ -54,7 +49,7 @@ export function FeasibilityPanel() {
     let stockVal: number | null = null;
     if (stock.trim() !== "") {
       if (!/^\d+$/.test(stock.trim())) {
-        setErrorMessage("Available stock must be a non-negative whole number or blank.");
+        setValidationError("Available stock must be a non-negative whole number or blank.");
         return;
       }
       stockVal = Number(stock.trim());
@@ -64,7 +59,7 @@ export function FeasibilityPanel() {
     if (minRevenue.trim() !== "") {
       minRevSatang = parseThbToSatangString(minRevenue);
       if (!minRevSatang) {
-        setErrorMessage("Minimum revenue target must be a non-negative THB amount.");
+        setValidationError("Minimum revenue target must be a non-negative THB amount.");
         return;
       }
     }
@@ -73,51 +68,27 @@ export function FeasibilityPanel() {
     if (minProfit.trim() !== "") {
       minProfSatang = parseSignedThbToSatangString(minProfit);
       if (!minProfSatang) {
-        setErrorMessage("Minimum gross profit target must be a valid THB amount (signed allowed).");
+        setValidationError("Minimum gross profit target must be a valid THB amount (signed allowed).");
         return;
       }
     }
 
-    const requestId = crypto.randomUUID();
-    latestRequestIdRef.current = requestId;
-    setLoading(true);
-
-    try {
-      const res = await fetch("/api/v1/decisions/evaluate", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          requestId,
-          input: {
-            analysisType: "FEASIBILITY",
-            context: {
-              currency: "THB",
-              taxBasis: "EX_VAT",
-              horizonDays: 30,
-              productLabel: "Target Feasibility",
-              source: "MANUAL",
-              quantityEvidence: "ASSUMPTION",
-            },
-            unitPriceSatang: priceSatang,
-            unitCostSatang: costSatang,
-            availableStock: stockVal,
-            minimumRevenueSatang: minRevSatang,
-            minimumGrossProfitSatang: minProfSatang,
-          },
-        }),
-      });
-      const data = await res.json();
-      if (latestRequestIdRef.current !== requestId) return;
-      if (!res.ok) {
-        setErrorMessage(data?.error?.message || "Feasibility evaluation failed.");
-        return;
-      }
-      setEnvelope(data as EvaluationEnvelope);
-    } catch {
-      if (latestRequestIdRef.current === requestId) setErrorMessage("Unable to reach the evaluation gateway.");
-    } finally {
-      if (latestRequestIdRef.current === requestId) setLoading(false);
-    }
+    await evaluate({
+      analysisType: "FEASIBILITY",
+      context: {
+        currency: "THB",
+        taxBasis: "EX_VAT",
+        horizonDays: 30,
+        productLabel: "Target Feasibility",
+        source: "MANUAL",
+        quantityEvidence: "ASSUMPTION",
+      },
+      unitPriceSatang: priceSatang,
+      unitCostSatang: costSatang,
+      availableStock: stockVal,
+      minimumRevenueSatang: minRevSatang,
+      minimumGrossProfitSatang: minProfSatang,
+    });
   }
 
   const feas = envelope?.resultSnapshot.analysisType === "FEASIBILITY" ? envelope.resultSnapshot : null;
@@ -130,7 +101,7 @@ export function FeasibilityPanel() {
           onClick={loadFeasibilityDemo}
           className="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
         >
-          Load Feasibility Demo (1,800 THB / Target 70,000 THB)
+          Load Apparel Feasibility Demo (1,800 THB / Target 70,000 THB)
         </button>
       </div>
 

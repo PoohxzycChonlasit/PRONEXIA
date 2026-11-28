@@ -19,7 +19,7 @@ A separately supplied planning PDF is a derivative, not another source of truth.
 
 ## Product and owner intent
 
-PRONEXIA is a retail decision intelligence and deterministic simulation platform. Initial user hypothesis: owner/manager of an IT/electronics retailer who needs to assess pricing, gross profit, sales assumptions and target feasibility. It is NOT a POS, ERP, accounting system, demand predictor or AI forecasting product. Local single-user MVP uses manual inputs and explicitly synthetic demo data; no external data API required. Business value, commercial viability and target-market fit remain unvalidated.
+PRONEXIA is a retail decision intelligence and deterministic simulation platform. Primary portfolio demonstration use case: owner/manager of a Fashion & Apparel retailer (T-shirts, denim, hoodies, shirts, trousers, accessories) who needs to assess pricing, gross profit, sales assumptions and target feasibility. It is NOT a POS, ERP, accounting system, demand predictor or AI forecasting product. Local single-user MVP uses manual inputs and explicitly synthetic demo data; no external data API required. Business value, commercial viability and target-market fit remain unvalidated.
 
 The owner prioritizes a finished, usable product rather than a learning-first workflow. Deliver and verify the approved local P0 MVP; resolve routine engineering decisions within the mission. Backend, database integrity and deterministic calculations matter alongside a usable responsive UI. Custom design system and visual polish are deferred. Business value and real-user acceptance remain unvalidated.
 
