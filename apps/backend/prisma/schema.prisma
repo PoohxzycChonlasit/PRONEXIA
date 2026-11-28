@@ -1,0 +1,23 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model ExperimentRun {
+  id             String   @id @default(uuid()) @db.Uuid
+  saveRequestId  String   @unique(map: "experiment_runs_save_request_id_key") @map("save_request_id") @db.Uuid
+  title          String?  @db.VarChar(120)
+  analysisType   String   @map("analysis_type") @db.VarChar(20)
+  modelVersion   String   @map("model_version") @db.VarChar(64)
+  schemaVersion  Int      @map("schema_version")
+  inputSnapshot  Json     @map("input_snapshot") @db.JsonB
+  resultSnapshot Json     @map("result_snapshot") @db.JsonB
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([createdAt(sort: Desc), id(sort: Desc)], map: "experiment_runs_created_at_id_idx")
+  @@map("experiment_runs")
+}
