@@ -1,0 +1,32 @@
+# Dependencies and generated builds
+node_modules/
+.local/
+.next/
+.nuxt/
+dist/
+build/
+out/
+coverage/
+*.tsbuildinfo
+.turbo/
+playwright-report/
+test-results/
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+# Local databases, backups and diagnostics
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.backup
+backups/
+logs/
+*.log
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
