@@ -137,6 +137,74 @@ These results apply to the exact unstaged integration candidate only. The canoni
 
 R06 extended browser verification on this same candidate. The database-free Playwright run passed 5/5 cases, including evaluation availability and Reports save/history/detail failure handling with retry. The isolated persistence Playwright run passed 1/1 synthetic workflow: uncertain save response followed by same-intent replay, history/detail/reload, reuse as a fresh draft, Escape-cancelled deletion with no DELETE request, keyboard-confirmed deletion, 404 after deletion, and mobile-width overflow check. Both database-backed browser preflight and the integration runner were restricted to `pronexia_test` at `127.0.0.1:55432` as `pronexia_test_app`; it cannot connect to `pronexia_dev`. The browser test removed its synthetic record and the post-run targeted check found no remaining R06 records. These browser results do not replace a separate PostgreSQL process restart test or product acceptance.
 
-## 10. Readiness acceptance (live status)
+## 10. Readiness acceptance (current local evidence)
 
-Pre-publication evidence on 2026-11-28: the canonical local root had no Git repository; the owner-specified public remote was empty and used `main`. The owner authorized the AI-foundation allowlist, one initial commit, and a push. The published files are intended to contain only AI guidance, product requirement references, and pinned upstream skill material; source code, manifests, schemas, tests, environment files, runtime data, and product release artifacts are excluded. The local application scaffold is partial, without installed dependencies or a root lockfile, and has no build/test evidence from this mission. Application implementation and database work require their own current grant. Database connectivity/isolation, product workflows, security, recovery and user value remain unverified.
+### Delivery result — 2026-11-30
+
+**Technical status: PASS for local P0 readiness. Owner acceptance: PENDING.** The owner explicitly confirmed OpenBot work and continuations were closed, transferred exclusive implementation/Git ownership to Codex, and continued the operation-specific grant. Writer safety was checked once after that confirmation. No new branch, worktree, dependency, service, hosted workflow, or infrastructure was created. No push, PR, main merge, deployment, destructive database operation, or benchmark repetition occurred.
+
+The approved roadmap was recovered from the Goal and Campaign documents in Downloads and reconstructed only because its standalone repository copy was unavailable. Its P01–P08 order and the original M01–M16 and G01–G10 acceptance wording are in [PRONEXIA_DELIVERY_ROADMAP](PRONEXIA_DELIVERY_ROADMAP.md). That file is the acceptance index for this delivery.
+
+### Candidate and custody
+
+| Item | Verified identity or disposition |
+|---|---|
+| Canonical checkout | `F:/Projects/PRONEXIA`, branch `dev`, final product commit `6566610d180899bee5157911385e6eabe3077046` |
+| Reviewed R01 candidate | `F:/Projects/PRONEXIA-integration-r01`, branch `task/p0-integration-r01`, commit `adb13dd64326f5b3f52b104d5c98d3ddf1837526`, tree `d0e3cb64b33c0c9c9cd9645322135366159d7668` |
+| Integrated source comparison | At product integration commit `6566610`, candidate-to-dev contained only the reconstructed roadmap; application source matched the independently reviewed candidate. The later docs-only checkpoint adds the current START_HERE and OPERATIONS evidence record. Dev also contains the preserved owner formatting commit. |
+| Main refs | `main` and `origin/main` remain at `ebee4c57b089d3b0ef3c7dbf791a2f5e1d1f1588` |
+| Owner controller | Original bytes preserved in `.local/PRONEXIA-P0-DELIVERY-TAKEOVER-001-controller-owner.ts.backup`; SHA256 `723CBD3A1C508BA5D69A989CE6C3687AD42470047DFA447F0119A97637B9F1CB`. Integration uses the reviewed controller with the owner's formatting preserved. |
+| Owner planning PDF | `docs/PRONEXIA_Product_Planning_Paper.pdf` stayed untracked and byte-identical; SHA256 `952B9357DA789CD239688A173FA4FBB1FC0F014F10E17045B3CE034E0A30D295` |
+| Local generated output | `apps/backend/generated/` stayed untracked and was excluded from staging. No unrelated files were staged. |
+
+The conflict during local `dev` integration was confined to the controller. Its owner version was first backed up and verified by hash; the conflict was resolved to the independently reviewed R01 implementation while preserving the owner formatting. The integrated source identity was then verified against R01. No remote refs were changed.
+
+### Original mission and gate verdicts
+
+| Acceptance | Verdict | Evidence summary |
+|---|---|---|
+| M01 | PASS | Owner-confirmed exclusive transfer, one writer-safety check, canonical/R01 identities, owner-file hashes, excluded generated output, and unchanged main refs recorded above. |
+| M02–M03 | PASS | Independent exact arithmetic and shared contract regressions pass. Gross-margin delta is exactly `−65/9` percentage points for `7/20 → 5/18`; solver fixtures include `[140,150]` at price 1800 and `[117,150]` at price 1900. No frontend re-conversion of percentage points. |
+| M04 | PASS | Regression coverage exercises stale responses and edits/mode transitions; obsolete results cannot be displayed or saved. |
+| M05 | PASS | PostgreSQL 18.4 on `127.0.0.1:55432` verified with isolated `pronexia_dev`/`pronexia_test` databases, separate app/migrator roles, least-privilege grants, migration history, and expected constraints. Both reviewed migrations were applied to dev after preflight; the test database was separately migrated and used for synthetic verification. No dev business record was created. |
+| M06–M07 | PASS | Real PostgreSQL save, same-intent retry/replay, concurrency/conflict, history/detail, pagination, deletion and restart checks passed with synthetic test records. Retry after permanent deletion can recreate a current-model report; this limitation is disclosed and tested. |
+| M08 | PASS | Loopback-only services, same-origin gateway and server-only credential boundary passed positive and negative validation tests. Dev/test cross-connect checks failed as intended; secret and business payloads were not logged. |
+| M09–M10 | PASS | Thai-primary Graphite/Citron shell; manual/synthetic demo, analysis, comparison, feasibility, explanations and provenance were exercised through the real API. Zero, missing, invalid, infeasible and unknown cases retain distinct meanings. |
+| M11 | PASS | Real browser/PostgreSQL journey covered uncertain response and same-intent retry, process restart, stored history/detail, reuse as a fresh draft, explicit reevaluation, Escape-cancelled and confirmed deletion, and targeted cleanup. |
+| M12 | PASS with stated limits | Browser checks covered 320, 390, 768, 1024, 1440 and 1920 px, keyboard focus/navigation, labels, status/error recovery and contrast. Measured text contrast: revenue 6.70:1, gross profit 7.13:1, margin 17.13:1; input boundary 3.85:1. The reviewed screenshot is `test-results/pronexia-takeover-canonical-34496.png`. It is a full-page capture with the sticky header appearing at a scroll seam; source confirms an in-flow sticky header, and no UI change was warranted. Screen-reader certification was not performed. |
+| M13 | PASS | Canonical `npm run verify` exited 0 on the integrated source. The independent Sol advisor returned PASS after reviewing the corrected candidate source and evidence; source identity was reconciled through integration. No hosted GitHub workflow or `dev` branch protection check was configured. |
+| M14 | PASS | Existing production observation and recovery checks were reused; no benchmark was repeated. One representative run: backend/frontend startup 2,138/1,388 ms; restart 2,147/1,392 ms; browser calculate/save/history 436/158/327 ms; process CPU 1.3125/1.5 s; working set 170,414,080/182,358,016 bytes. These are observations, not an SLA or performance claim. Canonical post-integration launch also succeeded (2,603/1,542 ms startup). |
+| M15 | PASS for technical acceptance | Applicable local campaign gates are evidenced below. Owner acceptance and real-user/business-value validation are separate and remain pending/unknown. |
+| M16 | PASS | Canonical app launch and reproduction steps, candidate identities, limitations, and evidence are recorded here and in START_HERE/README. Final docs-only checkpoint is recorded in Git. |
+
+| Mandatory gate | Verdict | Evidence |
+|---|---|---|
+| G01 Preservation and authority | PASS | Confirmed transfer, owner file hashes, excluded local artifacts, clean explicit-path staging, unchanged main refs, no remote changes. |
+| G02 F01/F03/F04/F06 | PASS | Real manual/demo, analysis, scenario comparison, input context and provenance. |
+| G03 F05/F07 | PASS | Signed/exact feasibility bounds, unknown/empty/infeasible semantics, ratios, explanations and units. |
+| G04 Current-result safety | PASS | Out-of-order, edit, mode/demo transition and pending-save regressions. |
+| G05 F08 real persistence | PASS | Isolated PostgreSQL recomputation, immutable versioned save, retry/concurrency/conflict and process restart. |
+| G06 F08 retrieval/reuse/delete | PASS | Bounded history, original detail, reuse without auto-save, cancel unchanged and confirmed synthetic deletion. |
+| G07 Local security and data isolation | PASS | Loopback binding, gateway boundary, payload validation, safe errors, role and database isolation. |
+| G08 Approved usable UX | PASS with stated limits | Thai-primary working P0 navigation and real responsive/keyboard/focus/contrast/status checks; screen-reader certification remains unperformed. |
+| G09 Mandatory engineering verification | PASS | Local lint/typecheck/unit/oracle/contracts/build/DB/security/browser and independent review gates passed. No hosted CI gate was configured for this local-only operation. |
+| G10 Reproducible delivery | PASS | Pinned root lockfile, successful canonical production build/launch, observed recovery/resource behavior and updated canonical docs. |
+
+### Verification commands and observed results
+
+| Command / observation | Result |
+|---|---|
+| `npm run verify` (canonical root, after integration) | Exit 0. Lint and typecheck passed; 54 unit tests passed with 12 DB-only cases intentionally skipped in that stage; 17 gateway/display checks passed; production build passed; integration suite 56 passed including real PostgreSQL cases; 6 database-free browser E2E and 2 real-DB E2E passed. Suite counts overlap; they are not summed. |
+| `npm run build` | Exit 0; contract build, Prisma generation, backend build and frontend production build passed. |
+| Existing isolated PostgreSQL integration and Reports browser suites | Passed against `pronexia_test`; verified database target could not connect to `pronexia_dev`. Synthetic records were removed and targeted cleanup was verified. |
+| Canonical production launcher + loopback Chrome probe | Passed from `dev`. Health endpoint reported database available; Thai analysis rendered revenue 200,000 THB and gross profit 70,000 THB. No external origin was contacted. Both app processes were stopped and the local ports released. |
+| Responsive/browser observations | 320/390/768/1024/1440/1920 px; keyboard and Reports confirmation workflows passed. Full-page screenshot reviewed with the sticky-header capture caveat above. |
+| Non-fatal output | Next emitted its pages-directory advisory and Playwright emitted a `NO_COLOR` warning. Neither caused a failed check. |
+
+The canonical production launch used the existing `.env` and the provisioned local database. Do not commit that configuration. Reports require the database; deterministic evaluation still works without it. Exact dependencies remain pinned; this mission did not upgrade them. The runtime font fallback observed on this machine is Leelawadee UI/Tahoma. The exact legacy DS02 acceptance wording AC10–AC16 was not recovered; this is recorded as a historical evidence limitation, not represented as a completed owner visual review.
+
+Skills applied: `engineering:documentation`, `engineering:code-review`, `diagnosing-bugs`, `tdd`, `codebase-design`, `frontend-design`, `vercel-react-best-practices`, and `prisma-cli` (resolved Prisma 7.10.1). Native bounded Luna execution covered financial/contracts and delivery preflight; the configured read-only Sol advisor independently reviewed the corrected candidate and returned PASS. Workers completed and released. No configuration was changed or AI modernization restarted.
+
+### Earlier status retained as history
+
+The foundation and pre-takeover candidate notes above are historical snapshots, not current status. Their statements that application delivery was unauthorized/incomplete, the old candidate could not be integrated, or calculator preservation remained a delivery gate are superseded by the later owner-confirmed takeover scope, verified candidate, current acceptance matrix, and local integration. This delivery does not claim owner acceptance, real-user value, public release readiness, or screen-reader certification. The project remains local-only and unlicensed for public distribution.
