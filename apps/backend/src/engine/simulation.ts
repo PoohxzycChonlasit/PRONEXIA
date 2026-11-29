@@ -5,6 +5,7 @@ import type {
   FinancialResult,
   FeasibilityInput,
 } from "@pronexia/contracts";
+import { CURRENT_MODEL_VERSION } from "@pronexia/contracts";
 import { addRatios, ceilDiv, discountPrice, floorDiv, ratio, subtractRatios } from "./integer.js";
 
 type CaseInput = {
@@ -81,6 +82,9 @@ function compare(input: ComparisonInput): EvaluationResult {
       ? null
       : scenarioGrossProfit - baselineGrossProfit;
   const marginDelta = subtractRatios(scenario.grossMargin, baseline.grossMargin);
+  const marginDeltaPercentagePoints = marginDelta === null
+    ? null
+    : ratio(BigInt(marginDelta.numerator) * 100n, BigInt(marginDelta.denominator));
 
   return {
     analysisType: "COMPARISON",
@@ -92,12 +96,16 @@ function compare(input: ComparisonInput): EvaluationResult {
       revenueRelative: baselineRevenue > 0n ? ratio(deltaRevenue, baselineRevenue) : null,
       cogsSatang:
         baselineCogs === null || scenarioCogs === null ? null : (scenarioCogs - baselineCogs).toString(),
+      cogsRelative:
+        baselineCogs === null || baselineCogs <= 0n || scenarioCogs === null
+          ? null
+          : ratio(scenarioCogs - baselineCogs, baselineCogs),
       grossProfitSatang: deltaGrossProfit?.toString() ?? null,
       grossProfitRelative:
         baselineGrossProfit === null || baselineGrossProfit <= 0n || deltaGrossProfit === null
           ? null
           : ratio(deltaGrossProfit, baselineGrossProfit),
-      grossMarginPercentagePoints: marginDelta,
+      grossMarginPercentagePoints: marginDeltaPercentagePoints,
       remainingStock:
         baseline.remainingStock === null || scenario.remainingStock === null
           ? null
@@ -117,12 +125,17 @@ function solveFeasibility(input: FeasibilityInput): EvaluationResult {
       bounds: { kind: "UNKNOWN", minimum: null, maximum: null },
       knownConstraints: [],
       limitations: ["NO_TARGET_SELECTED"],
+      maxGrossProfitSatang: null,
+      shortfallGrossProfitSatang: null,
     };
   }
 
   const price = BigInt(input.unitPriceSatang);
   let minimum = 0n;
-  let maximum = input.availableStock === null ? null : BigInt(input.availableStock);
+  const stockConstraint = input.stockConstraint ?? (input.availableStock === null ? "UNKNOWN" : "APPLICABLE");
+  const stockIsUnknown = stockConstraint === "UNKNOWN";
+  const stockIsApplicable = stockConstraint === "APPLICABLE";
+  let maximum = stockIsApplicable && input.availableStock !== null ? BigInt(input.availableStock) : null;
   const knownConstraints: string[] = [];
   const limitations: string[] = [];
   let unknownConstraint = false;
@@ -138,9 +151,11 @@ function solveFeasibility(input: FeasibilityInput): EvaluationResult {
   if (hasProfitTarget) {
     const target = BigInt(input.minimumGrossProfitSatang!);
     if (input.unitCostSatang === null) {
-      unknownConstraint = true;
-      limitations.push("UNIT_COST_UNKNOWN_FOR_GROSS_PROFIT_TARGET");
-      if (target > 0n) {
+      if (maximum !== 0n) {
+        unknownConstraint = true;
+        limitations.push("UNIT_COST_UNKNOWN_FOR_GROSS_PROFIT_TARGET");
+      }
+      if (target > 0n && maximum !== 0n) {
         if (price === 0n) contradiction = "GROSS_PROFIT_TARGET_WITH_ZERO_PRICE";
         else minimum = minimum > ceilDiv(target, price) ? minimum : ceilDiv(target, price);
       }
@@ -160,27 +175,50 @@ function solveFeasibility(input: FeasibilityInput): EvaluationResult {
     }
   }
 
-  if (input.availableStock === null) {
+  if (stockIsUnknown) {
     limitations.push("STOCK_UNKNOWN_BOUNDS_APPLY_ONLY_TO_KNOWN_CONSTRAINTS");
-  } else {
+  }
+  if (stockIsApplicable) {
     knownConstraints.push("AVAILABLE_STOCK");
   }
 
   if (maximum !== null && maximum < 0n) contradiction ??= "NO_NON_NEGATIVE_QUANTITY_SATISFIES_TARGETS";
   if (maximum !== null && minimum > maximum) contradiction ??= "MINIMUM_QUANTITY_EXCEEDS_MAXIMUM";
 
+  const maxGrossProfit = stockIsApplicable && input.availableStock !== null && input.unitCostSatang !== null
+    ? (() => {
+        const unitProfit = price - BigInt(input.unitCostSatang);
+        const stockProfit = unitProfit * BigInt(input.availableStock);
+        return stockProfit > 0n ? stockProfit : 0n;
+      })()
+    : stockIsApplicable && input.availableStock === 0
+      ? 0n
+      : null;
+  const shortfall = maxGrossProfit !== null && hasProfitTarget
+    ? (BigInt(input.minimumGrossProfitSatang!) - maxGrossProfit > 0n
+        ? BigInt(input.minimumGrossProfitSatang!) - maxGrossProfit
+        : 0n)
+    : null;
+
+  if (maxGrossProfit !== null && hasProfitTarget && BigInt(input.minimumGrossProfitSatang!) > maxGrossProfit) {
+    contradiction ??= "MAXIMUM_GROSS_PROFIT_BELOW_TARGET";
+  }
+
   if (contradiction) {
     return {
       analysisType: "FEASIBILITY",
       status: "INFEASIBLE",
-      completeness: unknownConstraint ? "PARTIAL" : "COMPLETE",
+      completeness: unknownConstraint || stockIsUnknown ? "PARTIAL" : "COMPLETE",
       bounds: { kind: "EMPTY", reason: contradiction },
       knownConstraints,
       limitations,
+      maxGrossProfitSatang: maxGrossProfit?.toString() ?? null,
+      shortfallGrossProfitSatang: shortfall?.toString() ?? null,
     };
   }
 
-  const bounds = unknownConstraint
+  const partial = unknownConstraint || stockIsUnknown;
+  const bounds = partial
     ? {
         kind: "UNKNOWN" as const,
         minimum: minimum.toString(),
@@ -192,13 +230,17 @@ function solveFeasibility(input: FeasibilityInput): EvaluationResult {
 
   return {
     analysisType: "FEASIBILITY",
-    status: unknownConstraint ? "NOT_EVALUATED" : "FEASIBLE",
-    completeness: unknownConstraint || input.availableStock === null ? "PARTIAL" : "COMPLETE",
+    status: partial ? "PARTIAL" : "FEASIBLE",
+    completeness: partial ? "PARTIAL" : "COMPLETE",
     bounds,
     knownConstraints,
     limitations,
+    maxGrossProfitSatang: maxGrossProfit?.toString() ?? null,
+    shortfallGrossProfitSatang: shortfall?.toString() ?? null,
   };
 }
+
+export { CURRENT_MODEL_VERSION };
 
 export function evaluate(input: EvaluationInput): EvaluationResult {
   switch (input.analysisType) {

@@ -34,6 +34,7 @@ describe("Core Simulation Acceptance & Brute-Force Oracle", () => {
     expect(res.scenario.grossProfitSatang).toBe("6000000");
     expect(res.delta.grossProfitRelative).toEqual({ numerator: "-1", denominator: "7" });
     expect(res.scenario.grossMargin).toEqual({ numerator: "5", denominator: "18" });
+    expect(res.delta.grossMarginPercentagePoints).toEqual({ numerator: "-65", denominator: "9" });
   });
 
   it("verifies target feasibility acceptance case [140, 150]", () => {

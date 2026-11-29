@@ -91,6 +91,7 @@ describe("DecisionsController (HTTP + GatewayGuard)", () => {
   });
 
   it("returns 400 VALIDATION_ERROR on malformed input", async () => {
+    const requestId = randomUUID();
     const res = await fetch(`${baseUrl}/api/v1/decisions/evaluate`, {
       method: "POST",
       headers: {
@@ -98,12 +99,29 @@ describe("DecisionsController (HTTP + GatewayGuard)", () => {
         "x-pronexia-internal-secret": config.internalApiSecret,
       },
       body: JSON.stringify({
-        requestId: randomUUID(),
+        requestId,
         input: { analysisType: "ANALYSIS", productName: "", unitPriceSatang: "abc" },
       }),
     });
     expect(res.status).toBe(400);
     const data = await res.json();
     expect(data.error.code).toBe("VALIDATION_ERROR");
+    expect(data.error.requestId).toBe(requestId);
+  });
+
+  it("does not reflect a malformed attacker-controlled correlation id", async () => {
+    const res = await fetch(`${baseUrl}/api/v1/decisions/evaluate`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-pronexia-internal-secret": config.internalApiSecret,
+      },
+      body: JSON.stringify({ requestId: "not-a-uuid", input: {} }),
+    });
+    expect(res.status).toBe(400);
+    const data = await res.json();
+    expect(data.error.code).toBe("VALIDATION_ERROR");
+    expect(data.error.requestId).not.toBe("not-a-uuid");
+    expect(data.error.requestId).toMatch(/^[0-9a-f-]{36}$/i);
   });
 });
