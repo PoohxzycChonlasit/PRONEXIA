@@ -1,1 +1,36 @@
 @import "tailwindcss";
+
+:root {
+  --px-graphite: #171d19;
+  --px-citron: #d8f675;
+  --px-canvas: #f1f2ee;
+  --px-forest: #275b3c;
+  --px-revenue: #3b82f6;
+  --px-profit: #22c55e;
+  --px-cost: #f59e0b;
+  --px-inventory: #8b5cf6;
+  --px-revenue-text: #1d4ed8;
+  --px-profit-text: #166534;
+  --px-cost-text: #874611;
+  --px-negative: #b91c1c;
+  --px-unknown: #64748b;
+}
+
+html { color-scheme: light; }
+body {
+  background: var(--px-canvas);
+  color: var(--px-graphite);
+  font-family: "Anuphan", "Noto Sans Thai", "Leelawadee UI", Tahoma, sans-serif;
+}
+main :where(input:not([type="checkbox"]):not([type="radio"]), select, textarea):enabled:not(:focus) {
+  border-color: #79857b;
+}
+:focus-visible { outline: 2px solid var(--px-forest); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

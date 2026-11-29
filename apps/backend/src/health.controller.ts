@@ -1,13 +1,16 @@
 import { Controller, Get } from "@nestjs/common";
 import { HealthResponseSchema } from "@pronexia/contracts";
+import { DatabaseService } from "./database/database.service.js";
 
 @Controller("api/v1/health")
 export class HealthController {
+  constructor(private readonly database: DatabaseService) {}
+
   @Get()
-  getHealth() {
+  async getHealth() {
     return HealthResponseSchema.parse({
       status: "ok",
-      database: "unavailable",
+      database: await this.database.isAvailable() ? "available" : "unavailable",
     });
   }
 }

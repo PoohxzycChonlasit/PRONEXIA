@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import {
+  CURRENT_MODEL_VERSION,
   EvaluateRequestSchema,
   EvaluationEnvelopeSchema,
   type EvaluationEnvelope,
@@ -23,13 +24,16 @@ export class DecisionsController {
   evaluateDecision(@Body() body: unknown): EvaluationEnvelope {
     const parsed = EvaluateRequestSchema.safeParse(body);
     if (!parsed.success) {
-      const requestId =
+      const candidateRequestId =
         typeof body === 'object' &&
         body !== null &&
         'requestId' in body &&
         typeof (body as { requestId: unknown }).requestId === 'string'
           ? (body as { requestId: string }).requestId
-          : randomUUID();
+          : undefined;
+      const requestId = candidateRequestId && EvaluateRequestSchema.shape.requestId.safeParse(candidateRequestId).success
+        ? candidateRequestId
+        : randomUUID();
       throw new BadRequestException({
         error: {
           code: 'VALIDATION_ERROR',
@@ -46,7 +50,7 @@ export class DecisionsController {
     const resultSnapshot = evaluate(parsed.data.input);
     return EvaluationEnvelopeSchema.parse({
       requestId: parsed.data.requestId,
-      modelVersion: '1.0.0',
+      modelVersion: CURRENT_MODEL_VERSION,
       schemaVersion: 1,
       inputSnapshot: parsed.data.input,
       resultSnapshot,

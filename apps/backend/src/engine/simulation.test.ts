@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ComparisonInputSchema, EvaluationInputSchema, type EvaluationInput } from "@pronexia/contracts";
+import { ComparisonInputSchema, EvaluationInputSchema, type FeasibilityInput } from "@pronexia/contracts";
 import { evaluate } from "./simulation.js";
 
 const context = {
@@ -17,7 +17,7 @@ function feasibility(
   stock: number | null,
   revenue: bigint | null,
   grossProfit: bigint | null,
-): EvaluationInput {
+): FeasibilityInput {
   return {
     analysisType: "FEASIBILITY",
     context,
@@ -60,8 +60,11 @@ describe("deterministic financial engine", () => {
     expect(result.scenario.grossProfitSatang).toBe("6000000");
     expect(result.scenario.grossMargin).toEqual({ numerator: "5", denominator: "18" });
     expect(result.delta.revenueSatang).toBe("1600000");
+    expect(result.delta.revenueRelative).toEqual({ numerator: "2", denominator: "25" });
+    expect(result.delta.cogsSatang).toBe("2600000");
+    expect(result.delta.cogsRelative).toEqual({ numerator: "1", denominator: "5" });
     expect(result.delta.grossProfitSatang).toBe("-1000000");
-    expect(result.delta.grossMarginPercentagePoints).toEqual({ numerator: "-13", denominator: "180" });
+    expect(result.delta.grossMarginPercentagePoints).toEqual({ numerator: "-65", denominator: "9" });
   });
 
   it("preserves unknown cost at zero quantity while resolving zero COGS and profit", () => {
@@ -132,6 +135,19 @@ describe("deterministic financial engine", () => {
     expect(impossible.bounds.kind).toBe("EMPTY");
   });
 
+  it("matches exact feasible and integer-ceiling gross-profit capacity fixtures", () => {
+    const feasible = evaluate(feasibility(180_000n, 130_000n, 150, null, 7_000_000n));
+    if (feasible.analysisType !== "FEASIBILITY") throw new Error("Expected feasibility result");
+    expect(feasible.bounds).toEqual({ kind: "FINITE", minimum: "140", maximum: "150" });
+    expect(feasible.maxGrossProfitSatang).toBe("7500000");
+    expect(feasible.shortfallGrossProfitSatang).toBe("0");
+
+    const ceiling = evaluate(feasibility(190_000n, 130_000n, 150, null, 7_000_000n));
+    if (ceiling.analysisType !== "FEASIBILITY") throw new Error("Expected feasibility result");
+    expect(ceiling.bounds).toEqual({ kind: "FINITE", minimum: "117", maximum: "150" });
+    expect(ceiling.maxGrossProfitSatang).toBe("9000000");
+  });
+
   it("does not call selling all stock the maximum when each unit loses money", () => {
     const result = evaluate(feasibility(10_000n, 10_500n, 10, null, null));
     if (result.analysisType !== "FEASIBILITY") throw new Error("Expected feasibility result");
@@ -142,6 +158,40 @@ describe("deterministic financial engine", () => {
     expect(targeted.bounds).toEqual({ kind: "FINITE", minimum: "0", maximum: "1" });
   });
 
+  it("proves zero-stock zero-profit with unknown cost without imputing cost", () => {
+    const result = evaluate(feasibility(180_000n, null, 0, null, 0n));
+    if (result.analysisType !== "FEASIBILITY") throw new Error("Expected feasibility result");
+    expect(result.status).toBe("FEASIBLE");
+    expect(result.bounds).toEqual({ kind: "FINITE", minimum: "0", maximum: "0" });
+    expect(result.completeness).toBe("COMPLETE");
+    expect(result.maxGrossProfitSatang).toBe("0");
+  });
+
+  it("reports the stock-limited maximum gross profit and exact target shortfall", () => {
+    const result = evaluate(feasibility(180_000n, 130_000n, 100, null, 7_000_000n));
+    if (result.analysisType !== "FEASIBILITY") throw new Error("Expected feasibility result");
+    expect(result.status).toBe("INFEASIBLE");
+    expect(result.bounds.kind).toBe("EMPTY");
+    expect(result.maxGrossProfitSatang).toBe("5000000");
+    expect(result.shortfallGrossProfitSatang).toBe("2000000");
+  });
+
+  it("reports zero maximum profit for a negative unit margin", () => {
+    const result = evaluate(feasibility(1_000n, 1_500n, 5, null, -1_200n));
+    if (result.analysisType !== "FEASIBILITY") throw new Error("Expected feasibility result");
+    expect(result.bounds).toEqual({ kind: "FINITE", minimum: "0", maximum: "2" });
+    expect(result.maxGrossProfitSatang).toBe("0");
+    expect(result.shortfallGrossProfitSatang).toBe("0");
+  });
+
+  it("distinguishes meaningful feasibility with unknown cost from no selected target", () => {
+    const result = evaluate(feasibility(180_000n, null, 150, null, 7_000_000n));
+    if (result.analysisType !== "FEASIBILITY") throw new Error("Expected feasibility result");
+    expect(result.status).toBe("PARTIAL");
+    expect(result.completeness).toBe("PARTIAL");
+    expect(result.bounds).toEqual({ kind: "UNKNOWN", minimum: "39", maximum: "150" });
+  });
+
   it("proves zero-price revenue targets impossible and keeps huge bounds as strings", () => {
     const zeroPrice = evaluate(feasibility(0n, null, null, 1n, null));
     if (zeroPrice.analysisType !== "FEASIBILITY") throw new Error("Expected feasibility result");
@@ -149,8 +199,23 @@ describe("deterministic financial engine", () => {
 
     const huge = evaluate(feasibility(1n, null, null, null, 10n ** 21n));
     if (huge.analysisType !== "FEASIBILITY") throw new Error("Expected feasibility result");
-    expect(huge.status).toBe("NOT_EVALUATED");
+    expect(huge.status).toBe("PARTIAL");
     expect(huge.bounds).toEqual({ kind: "UNKNOWN", minimum: "1000000000000000000000", maximum: null });
+  });
+
+  it("distinguishes unknown stock from a non-applicable stock constraint", () => {
+    const unknown = evaluate(feasibility(1_000n, 500n, null, 2_000n, null));
+    if (unknown.analysisType !== "FEASIBILITY") throw new Error("Expected feasibility result");
+    expect(unknown.status).toBe("PARTIAL");
+    expect(unknown.bounds).toEqual({ kind: "UNKNOWN", minimum: "2", maximum: null });
+
+    const notApplicable = evaluate({
+      ...feasibility(1_000n, 500n, null, 2_000n, null),
+      stockConstraint: "NOT_APPLICABLE",
+    });
+    if (notApplicable.analysisType !== "FEASIBILITY") throw new Error("Expected feasibility result");
+    expect(notApplicable.status).toBe("FEASIBLE");
+    expect(notApplicable.bounds).toEqual({ kind: "UNBOUNDED", minimum: "2" });
   });
 
   it("matches an independent exhaustive integer oracle across small signed cases", () => {

@@ -1,0 +1,351 @@
+import "reflect-metadata";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { NestFactory } from "@nestjs/core";
+import type { INestApplication } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
+import { Prisma } from "../../generated/prisma/client.js";
+import { CURRENT_MODEL_VERSION, LEGACY_MODEL_VERSION, type EvaluationInput, type ExperimentRecord } from "@pronexia/contracts";
+import { evaluate } from "../engine/simulation.js";
+import { DatabaseService } from "../database/database.service.js";
+import { verifyIsolatedTestTarget } from "../database/test-database-guard.js";
+import { ApiFault } from "./api-fault.js";
+import { ExperimentsService } from "./experiments.service.js";
+import { AppModule } from "../app.module.js";
+import type { BackendConfig } from "../config.js";
+
+const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
+const REQUIRE_DB_INTEGRATION = process.env.PRONEXIA_REQUIRE_DB_INTEGRATION === "1";
+if (REQUIRE_DB_INTEGRATION && !TEST_DATABASE_URL) {
+  throw new Error("Required PostgreSQL integration run has no TEST_DATABASE_URL");
+}
+
+const integration = TEST_DATABASE_URL ? describe : describe.skip;
+const config: BackendConfig = {
+  host: "127.0.0.1",
+  port: 0,
+  appOrigin: "http://127.0.0.1:3000",
+  internalApiSecret: "integration-test-only-gateway-secret",
+};
+
+const baseInput = {
+  analysisType: "ANALYSIS" as const,
+  context: {
+    currency: "THB" as const,
+    taxBasis: "EX_VAT" as const,
+    horizonDays: 30,
+    productLabel: "Integration fixture",
+    source: "MANUAL" as const,
+    quantityEvidence: "ASSUMPTION" as const,
+  },
+  unitPriceSatang: "200000",
+  unitCostSatang: "130000",
+  salesQuantity: 100,
+  availableStock: { units: 150, compatible: true },
+} satisfies EvaluationInput;
+
+function makeSaveRequest(options: {
+  saveRequestId?: string;
+  input?: EvaluationInput;
+  title?: string | null;
+  modelVersion?: typeof CURRENT_MODEL_VERSION | typeof LEGACY_MODEL_VERSION;
+} = {}) {
+  const inputSnapshot = options.input ?? baseInput;
+  return {
+    saveRequestId: options.saveRequestId ?? randomUUID(),
+    title: options.title === undefined ? "Integration synthetic run" : options.title,
+    evaluation: {
+      requestId: randomUUID(),
+      modelVersion: options.modelVersion ?? CURRENT_MODEL_VERSION,
+      schemaVersion: 1,
+      inputSnapshot,
+      resultSnapshot: evaluate(inputSnapshot),
+    },
+  };
+}
+
+integration("ExperimentsController (isolated real PostgreSQL)", () => {
+  let app: INestApplication;
+  let baseUrl: string;
+  let database: DatabaseService;
+  const createdRecordIds = new Set<string>();
+
+  async function request(path: string, init: RequestInit = {}) {
+    return fetch(`${baseUrl}/api/v1/experiments${path}`, {
+      ...init,
+      headers: {
+        "content-type": "application/json",
+        origin: config.appOrigin,
+        "x-pronexia-internal-secret": config.internalApiSecret,
+        ...init.headers,
+      },
+    });
+  }
+
+  async function startHttpApp() {
+    app = await NestFactory.create(AppModule.register(config), { abortOnError: false });
+    await app.listen(0, "127.0.0.1");
+    const address = app.getHttpServer().address();
+    if (typeof address !== "object" || address === null) throw new Error("Integration server did not bind a TCP port");
+    config.port = address.port;
+    baseUrl = `http://127.0.0.1:${address.port}`;
+    database = app.get(DatabaseService);
+  }
+
+  async function save(input: ReturnType<typeof makeSaveRequest>): Promise<{ response: Response; record: ExperimentRecord | null }> {
+    const response = await request("", { method: "POST", body: JSON.stringify(input) });
+    if (response.status === 200 || response.status === 201) {
+      const record = await response.json() as ExperimentRecord;
+      createdRecordIds.add(record.id);
+      return { response, record };
+    }
+    return { response, record: null };
+  }
+
+  function dbJson(value: object): Prisma.InputJsonValue {
+    return value as Prisma.InputJsonObject;
+  }
+
+  async function insertSyntheticRecord(overrides: {
+    saveRequestId?: string;
+    createdAt?: Date;
+    schemaVersion?: number;
+    inputSnapshot?: object;
+    resultSnapshot?: object;
+  } = {}): Promise<string> {
+    const id = randomUUID();
+    const inputSnapshot = baseInput;
+    const resultSnapshot = evaluate(inputSnapshot);
+    await database.requireClient().experimentRun.create({
+      data: {
+        id,
+        saveRequestId: overrides.saveRequestId ?? randomUUID(),
+        title: "Database-only synthetic fixture",
+        analysisType: "ANALYSIS",
+        modelVersion: LEGACY_MODEL_VERSION,
+        schemaVersion: 1,
+        inputSnapshot: dbJson(overrides.inputSnapshot ?? inputSnapshot),
+        resultSnapshot: dbJson(overrides.resultSnapshot ?? resultSnapshot),
+        ...(overrides.createdAt ? { createdAt: overrides.createdAt } : {}),
+        ...(overrides.schemaVersion !== undefined ? { schemaVersion: overrides.schemaVersion } : {}),
+      },
+    });
+    createdRecordIds.add(id);
+    return id;
+  }
+
+  beforeAll(async () => {
+    if (!TEST_DATABASE_URL) throw new Error("TEST_DATABASE_URL is required for this suite");
+    await verifyIsolatedTestTarget(TEST_DATABASE_URL, "pronexia_test_app");
+    // Set only after the guard has verified host, port, database, role, data directory,
+    // role privileges, and denial of dev-database connections.
+    process.env.DATABASE_URL = TEST_DATABASE_URL;
+    await startHttpApp();
+  }, 15_000);
+
+  afterEach(async () => {
+    for (const id of createdRecordIds) {
+      await request(`/${id}`, { method: "DELETE" }).catch(() => undefined);
+    }
+    createdRecordIds.clear();
+  });
+
+  afterAll(async () => {
+    await app?.close();
+  });
+
+  it("saves the server-recomputed result and replays the same intent without a duplicate", async () => {
+    const intent = makeSaveRequest();
+    const originalResult = intent.evaluation.resultSnapshot;
+    if (originalResult.analysisType !== "ANALYSIS") throw new Error("Expected analysis fixture");
+    const fakeResult = {
+      ...intent,
+      evaluation: {
+        ...intent.evaluation,
+        resultSnapshot: {
+          ...originalResult,
+          result: {
+            ...originalResult.result,
+            grossProfitSatang: "999999999",
+          },
+        },
+      },
+    };
+    const first = await save(fakeResult);
+    expect(first.response.status).toBe(201);
+    expect(first.record?.resultSnapshot.analysisType === "ANALYSIS"
+      ? first.record.resultSnapshot.result.grossProfitSatang
+      : undefined).toBe("7000000");
+
+    const replay = await save(fakeResult);
+    expect(replay.response.status).toBe(200);
+    expect(replay.record?.id).toBe(first.record?.id);
+    expect(replay.record?.createdAt).toBe(first.record?.createdAt);
+    expect(await database.requireClient().experimentRun.count({ where: { saveRequestId: intent.saveRequestId } })).toBe(1);
+  });
+
+  it("serializes concurrent identical saves into one row and returns the winner", async () => {
+    const intent = makeSaveRequest();
+    const responses = await Promise.all(Array.from({ length: 6 }, () => save(intent)));
+    expect(responses.every(({ response }) => response.status === 200 || response.status === 201)).toBe(true);
+    expect(new Set(responses.map(({ record }) => record?.id)).size).toBe(1);
+    expect(responses.filter(({ response }) => response.status === 201)).toHaveLength(1);
+    expect(await database.requireClient().experimentRun.count({ where: { saveRequestId: intent.saveRequestId } })).toBe(1);
+  });
+
+  it("rejects conflicting reuse of a save ID and leaves the original snapshot unchanged", async () => {
+    const intent = makeSaveRequest();
+    const first = await save(intent);
+    expect(first.response.status).toBe(201);
+    const conflict = await save({ ...intent, title: "Different synthetic intent" });
+    expect(conflict.response.status).toBe(409);
+    const detail = await request(`/${first.record!.id}`);
+    expect(detail.status).toBe(200);
+    const record = await detail.json();
+    expect(record.title).toBe(intent.title);
+    expect(await database.requireClient().experimentRun.count({ where: { saveRequestId: intent.saveRequestId } })).toBe(1);
+  });
+
+  it("retains authoritative snapshots across an application restart for reuse", async () => {
+    const intent = makeSaveRequest();
+    const created = await save(intent);
+    expect(created.response.status).toBe(201);
+    await app.close();
+    await startHttpApp();
+
+    const detailResponse = await request(`/${created.record!.id}`);
+    expect(detailResponse.status).toBe(200);
+    const detail = await detailResponse.json() as ExperimentRecord;
+    expect(detail.inputSnapshot).toEqual(intent.evaluation.inputSnapshot);
+    expect(detail.resultSnapshot).toEqual(evaluate(intent.evaluation.inputSnapshot));
+    expect(detail.analysisType).toBe(intent.evaluation.inputSnapshot.analysisType);
+  });
+
+  it("paginates tied timestamps by descending timestamp and UUID without duplicates", async () => {
+    const tiedTime = new Date("2000-01-01T00:00:00.000Z");
+    const ids = await Promise.all(Array.from({ length: 5 }, () => insertSyntheticRecord({ createdAt: tiedTime })));
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    for (let pageNumber = 0; pageNumber < 200; pageNumber += 1) {
+      const query = new URLSearchParams({ limit: "2", ...(cursor ? { cursor } : {}) });
+      const response = await request(`?${query.toString()}`);
+      expect(response.status).toBe(200);
+      const page = await response.json() as { items: Array<{ id: string }>; nextCursor: string | null };
+      seen.push(...page.items.map((item) => item.id));
+      cursor = page.nextCursor ?? undefined;
+      if (!cursor) break;
+      if (pageNumber === 199) throw new Error("History pagination exceeded the bounded test loop");
+    }
+    const fixturesInOrder = seen.filter((id) => ids.includes(id));
+    expect(fixturesInOrder).toEqual([...ids].sort((left, right) => left === right ? 0 : left < right ? 1 : -1));
+    expect(new Set(seen).size).toBe(seen.length);
+  });
+
+  it("reports unsupported and corrupt stored snapshots without reinterpretation", async () => {
+    const unsupportedId = await insertSyntheticRecord({ schemaVersion: 2 });
+    const unsupported = await request(`/${unsupportedId}`);
+    expect(unsupported.status).toBe(409);
+    expect((await unsupported.json()).error.code).toBe("UNSUPPORTED_SNAPSHOT_VERSION");
+
+    const corruptId = await insertSyntheticRecord({ inputSnapshot: {}, resultSnapshot: {} });
+    const corrupt = await request(`/${corruptId}`);
+    expect(corrupt.status).toBe(500);
+    expect((await corrupt.json()).error.code).toBe("INVALID_STORED_SNAPSHOT");
+  });
+
+  it("deletes only the requested record and reports actual persistence availability", async () => {
+    const first = await save(makeSaveRequest());
+    const second = await save(makeSaveRequest());
+    expect(first.response.status).toBe(201);
+    expect(second.response.status).toBe(201);
+
+    const removed = await request(`/${first.record!.id}`, { method: "DELETE" });
+    expect(removed.status).toBe(204);
+    createdRecordIds.delete(first.record!.id);
+    expect((await request(`/${first.record!.id}`)).status).toBe(404);
+    expect((await request(`/${second.record!.id}`)).status).toBe(200);
+    expect(await database.requireClient().experimentRun.count({ where: { id: second.record!.id } })).toBe(1);
+    expect(await database.isAvailable()).toBe(true);
+  });
+
+  it("replays historical saves without recomputation and refuses new saves from an old model", async () => {
+    const saveRequestId = randomUUID();
+    const id = await insertSyntheticRecord({ saveRequestId });
+    const legacy = makeSaveRequest({ saveRequestId, title: "Database-only synthetic fixture", modelVersion: LEGACY_MODEL_VERSION });
+    const first = await request(`/${id}`);
+    expect(first.status).toBe(200);
+    const original = await first.json() as ExperimentRecord;
+    const replay = await save(legacy);
+    expect(replay.response.status).toBe(200);
+    expect(replay.record).toEqual(original);
+
+    const freshId = randomUUID();
+    const stale = await save({ ...legacy, saveRequestId: freshId });
+    expect(stale.response.status).toBe(409);
+    expect(await database.requireClient().experimentRun.count({ where: { saveRequestId: freshId } })).toBe(0);
+  });
+
+  it("can recreate a deleted run when the original current-model save intent is retried", async () => {
+    const intent = makeSaveRequest();
+    const first = await save(intent);
+    expect(first.response.status).toBe(201);
+    expect((await request(`/${first.record!.id}`, { method: "DELETE" })).status).toBe(204);
+    createdRecordIds.delete(first.record!.id);
+
+    const recreated = await save(intent);
+    expect(recreated.response.status).toBe(201);
+    expect(recreated.record!.id).not.toBe(first.record!.id);
+    expect(recreated.record!.resultSnapshot).toEqual(first.record!.resultSnapshot);
+    expect(await database.requireClient().experimentRun.count({ where: { saveRequestId: intent.saveRequestId } })).toBe(1);
+  });
+
+  it("commits only one record when two concurrent intents use the same request ID", async () => {
+    const saveRequestId = randomUUID();
+    const results = await Promise.all([
+      save(makeSaveRequest({ saveRequestId, title: "Synthetic concurrent A" })),
+      save(makeSaveRequest({ saveRequestId, title: "Synthetic concurrent B" })),
+    ]);
+    expect(results.map(({ response }) => response.status).sort()).toEqual([201, 409]);
+    expect(await database.requireClient().experimentRun.count({ where: { saveRequestId } })).toBe(1);
+  });
+
+  it("saves meaningful partial feasibility while preserving an unknown cost", async () => {
+    const input = {
+      analysisType: "FEASIBILITY",
+      context: baseInput.context,
+      unitPriceSatang: "1000",
+      unitCostSatang: null,
+      availableStock: 10,
+      minimumRevenueSatang: null,
+      minimumGrossProfitSatang: "2000",
+    } satisfies EvaluationInput;
+    const saved = await save(makeSaveRequest({ input }));
+    expect(saved.response.status).toBe(201);
+    expect(saved.record?.inputSnapshot).toEqual(input);
+    expect(saved.record?.resultSnapshot).toMatchObject({
+      analysisType: "FEASIBILITY",
+      status: "PARTIAL",
+      bounds: { kind: "UNKNOWN", minimum: "2", maximum: "10" },
+    });
+  });
+
+  it("rejects target-free feasibility and reports missing persistence instead of success", async () => {
+    const countBefore = await database.requireClient().experimentRun.count();
+    const noTarget = makeSaveRequest({
+      input: {
+        analysisType: "FEASIBILITY",
+        context: baseInput.context,
+        unitPriceSatang: "200000",
+        unitCostSatang: null,
+        availableStock: 150,
+        minimumRevenueSatang: null,
+        minimumGrossProfitSatang: null,
+      } satisfies EvaluationInput,
+    });
+    const response = await save(noTarget);
+    expect(response.response.status).toBe(422);
+    expect(await database.requireClient().experimentRun.count()).toBe(countBefore);
+
+    const noDatabaseService = new ExperimentsService(new DatabaseService(""));
+    await expect(noDatabaseService.save(makeSaveRequest())).rejects.toBeInstanceOf(ApiFault);
+  });
+});

@@ -25,7 +25,7 @@ Retailers frequently run seasonal promotions or markdowns without knowing the ex
 | **Revenue** | **200,000.00 THB** | **216,000.00 THB** | **+16,000.00 THB** |
 | **COGS** | 130,000.00 THB | 156,000.00 THB | +26,000.00 THB |
 | **Gross Profit** | **70,000.00 THB** | **60,000.00 THB** | **-10,000.00 THB (-1/7)** |
-| **Gross Margin** | **35% (7/20)** | **27.78% (5/18)** | **-13/180 pp** |
+| **Gross Margin** | **35% (7/20)** | **27.78% (5/18)** | **-65/9 pp** |
 
 Even with +20% unit volume, total gross profit drops by **10,000.00 THB (-1/7)**. Target Feasibility shows that at 1,800 THB with 150 units in stock, achieving at least 70,000.00 THB gross profit requires **`[140, 150]` units**.
 
@@ -43,15 +43,15 @@ Even with +20% unit volume, total gross profit drops by **10,000.00 THB (-1/7)**
 
 ## Implemented Features & Current Limitations
 
-### Implemented & Verified
+### Local workflows
 - **Financial Analysis (`ANALYSIS`):** Manual and synthetic Fashion & Apparel demo inputs, unknown unit cost support, exact `BigInt` satang arithmetic, exact rational gross margin, and explicit assumptions/limitations.
 - **Scenario Comparison (`COMPARISON`):** Baseline vs. editable scenario with direct price or discount-percentage (`DISCOUNT_BPS`) pricing, absolute/relative deltas, and percentage-point margin deltas.
-- **Target Feasibility (`FEASIBILITY`):** Optional revenue and signed gross profit targets, stock constraints, and exact integer feasibility intervals (`FINITE`, `UNBOUNDED`, `UNKNOWN`, `EMPTY`, `NOT_EVALUATED`).
+- **Target Feasibility (`FEASIBILITY`):** Optional revenue and signed gross profit targets, stock constraints, and exact integer feasibility intervals. The result distinguishes incomplete inputs, infeasible bounds and an omitted target.
 - **Same-Origin Gateway & Security:** Loopback-bound NestJS API (`127.0.0.1:3001`) protected by `GatewayGuard` (`Host`, `Origin`, and timing-safe `x-pronexia-internal-secret`) behind a Next.js App Router proxy (`/api/v1/decisions/evaluate`).
 - **Design System (`/design-system`):** Interactive Graphite, Citron, Canvas, and Forest component showcase.
 
 ### Current Limitations
-- **Database Persistence:** `ExperimentRun` is modeled in [apps/backend/prisma/schema.prisma](apps/backend/prisma/schema.prisma), but PostgreSQL migrations, save/history/reuse/delete endpoints, and DB integration tests are **not yet implemented**.
+- **Persistence:** Evaluation works without PostgreSQL. Reports require the isolated database. A delayed retry after a confirmed deletion can recreate a current-model report because idempotency lasts for the lifetime of the stored row.
 - **Scope:** Single-user local MVP; no POS/ERP integration, no authentication, and no demand forecasting.
 
 ---
@@ -70,10 +70,10 @@ flowchart LR
 
 ## Technology Stack & Project Structure
 
-- **Frontend:** Next.js `16.4.6` (App Router, Turbopack), React `19.3.1`, Tailwind CSS `4.3.5`
+- **Frontend:** Next.js `16.4.6` (App Router, webpack production build), React `19.3.1`, Tailwind CSS `4.3.5`
 - **Backend:** NestJS `11.2.12`, TypeScript `~5.9.3`, Node.js `v24.15.0`
 - **Shared Contracts:** Zod `4.6.7` (`@pronexia/contracts`)
-- **Database (Schema Ready, Persistence Deferred):** PostgreSQL + Prisma `^7.10.1`
+- **Database:** PostgreSQL and Prisma `7.10.1`
 - **Testing & Quality:** Vitest `5.1.2`, ESLint `9.39.5`
 
 ```text
@@ -87,37 +87,21 @@ docs/         # Canonical project docs (START_HERE, DESIGN, OPERATIONS, DEPENDEN
 
 ---
 
-## Verified Installation & Launch
+## Local installation and launch
+
+Use Node 24 and the root lockfile. Copy `.env.example` to `.env` and set a random server-only `INTERNAL_API_SECRET`. For Reports, use the provisioned PRONEXIA PostgreSQL listener and the separate app and migrator credentials described in [Engineering operations](docs/OPERATIONS.md).
 
 ```powershell
-# 1. Install dependencies from root lockfile
-npm install
-
-# 2. Build contracts, backend, and frontend
-npm run build:contracts
-npm run build:backend
-npm run build:frontend
-
-# 3. Configure local environment variables (use a strong random secret)
-$env:INTERNAL_API_SECRET="pronexia-local-dev-secret-2026"
-$env:BACKEND_HOST="127.0.0.1"
-$env:BACKEND_PORT="3001"
-$env:BACKEND_URL="http://127.0.0.1:3001"
-$env:APP_ORIGIN="http://127.0.0.1:3000"
-
-# 4. Terminal 1 — Start NestJS Backend
-node apps/backend/dist/src/main.js
-
-# 5. Terminal 2 — Start Next.js Frontend
-node ./node_modules/next/dist/bin/next start apps/frontend --hostname 127.0.0.1 --port 3000
+npm ci
+npm run db:migrate
+npm run build
 ```
 
-### Verification Commands
-```powershell
-npm run lint
-npm run typecheck
-npm test
-```
+Run the migration when the verified dev database is configured. Start the backend with `npm run start:backend` and the frontend with `npm run start:frontend` in separate terminals. Open [Decision Lab](http://127.0.0.1:3000/). Stop both processes from their terminals.
+
+To try the synthetic workflow, load the cotton-shirt example. Analysis should report THB 200,000 revenue and THB 70,000 gross profit. Comparison shows a margin change of −65/9 percentage points. Feasibility shows 140–150 units for the default target. Save explicitly, then open Reports and try reusing that snapshot. Reuse requires another evaluation before saving. Use a synthetic report to try canceling and confirming deletion.
+
+Set the isolated test credentials in `.env.test` and run `npm run db:migrate:test` before `npm run verify`. Browser verification uses an existing Chrome installation.
 
 ---
 

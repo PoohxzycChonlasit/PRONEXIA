@@ -89,7 +89,12 @@ export function useEvaluationLifecycle() {
         }
 
         const parsed = EvaluationEnvelopeSchema.safeParse(data);
-        if (!parsed.success) {
+        if (
+          !parsed.success ||
+          parsed.data.requestId !== requestId ||
+          parsed.data.inputSnapshot.analysisType !== input.analysisType ||
+          parsed.data.resultSnapshot.analysisType !== input.analysisType
+        ) {
           activeRequestRef.current = null;
           setState({
             status: "ERROR",
