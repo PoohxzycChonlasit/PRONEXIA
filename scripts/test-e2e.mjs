@@ -2,7 +2,6 @@ import { spawn } from "node:child_process";
 import { access } from "node:fs/promises";
 import { once } from "node:events";
 import net from "node:net";
-import { Client } from "pg";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
@@ -43,35 +42,18 @@ async function verifiedTestDatabaseUrl() {
     throw new Error("E2E run refused: TEST_DATABASE_URL must target only pronexia_test_app on 127.0.0.1:55432/pronexia_test");
   }
 
-  const client = new Client({ connectionString: raw, connectionTimeoutMillis: 3000 });
+  const guardUrl = new URL("../apps/backend/dist/src/database/test-database-guard.js", import.meta.url);
   try {
-    await client.connect();
-    const { rows } = await client.query(`
-      SELECT current_database() AS database, current_user AS user_name,
-             inet_server_addr()::text AS host, inet_server_port() AS port,
-             role.rolsuper AS is_superuser, role.rolcreatedb AS can_create_db,
-             role.rolcreaterole AS can_create_role,
-             has_database_privilege(current_user, 'pronexia_test', 'CONNECT') AS can_connect_test,
-             has_database_privilege(current_user, 'pronexia_dev', 'CONNECT') AS can_connect_dev,
-             has_schema_privilege(current_user, 'public', 'CREATE') AS can_create_schema,
-             has_table_privilege(current_user, 'public.experiment_runs', 'SELECT') AS can_select_records,
-             has_table_privilege(current_user, 'public.experiment_runs', 'INSERT') AS can_insert_records,
-             has_table_privilege(current_user, 'public.experiment_runs', 'UPDATE') AS can_update_records,
-             has_table_privilege(current_user, 'public.experiment_runs', 'DELETE') AS can_delete_records,
-             to_regclass('public.experiment_runs') IS NOT NULL AS table_exists
-        FROM pg_roles AS role WHERE role.rolname = current_user
-    `);
-    const row = rows[0];
-    if (!row || row.database !== "pronexia_test" || row.user_name !== "pronexia_test_app" ||
-        row.host?.split("/")[0] !== "127.0.0.1" || row.port !== 55432 || row.is_superuser ||
-        row.can_create_db || row.can_create_role || !row.can_connect_test || row.can_connect_dev ||
-        row.can_create_schema || !row.can_select_records || !row.can_insert_records ||
-        row.can_update_records || !row.can_delete_records || !row.table_exists) {
-      throw new Error("E2E run refused: live PostgreSQL identity or app-role privileges do not match isolated pronexia_test");
-    }
+    await access(guardUrl);
+  } catch {
+    throw new Error("E2E run refused: run npm run build before starting browser verification");
+  }
+  try {
+    const { verifyIsolatedTestTarget } = await import(guardUrl.href);
+    await verifyIsolatedTestTarget(raw, "pronexia_test_app");
     console.log("E2E database preflight passed: pronexia_test_app on 127.0.0.1:55432/pronexia_test; no dev connection privilege.");
-  } finally {
-    await client.end().catch(() => undefined);
+  } catch {
+    throw new Error("E2E run refused: live PostgreSQL identity or app-role privileges do not match isolated pronexia_test");
   }
   return raw;
 }
