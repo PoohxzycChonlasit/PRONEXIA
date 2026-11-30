@@ -445,3 +445,70 @@ test("F10 sensitivity evaluates, saves, reuses with hydrated inputs, cancels del
   const cleanupIndex = cleanupIds.indexOf(saved.id);
   if (cleanupIndex >= 0) cleanupIds.splice(cleanupIndex, 1);
 });
+
+test("AC07: 21-point F10 boundary payloads pass Next.js gateway -> NestJS -> PostgreSQL for all three axes", async ({ page, request }) => {
+  await page.goto(DECISION_LAB_URL);
+  const thai120 = "ทดสอบขอบเขตภาษาไทย".repeat(6).slice(0, 120);
+  const headers = { "content-type": "application/json", origin: "http://127.0.0.1:3000" };
+  const axes = [
+    {
+      name: "UNIT_PRICE",
+      input: {
+        analysisType: "SENSITIVITY" as const,
+        context: { currency: "THB" as const, taxBasis: "EX_VAT" as const, horizonDays: 366, productLabel: thai120, source: "MANUAL" as const, quantityEvidence: "ASSUMPTION" as const },
+        baseline: { unitPriceSatang: "1000000000000", unitCostSatang: "1", salesQuantity: 1_000_000_000, availableStock: { units: 1_000_000_000, compatible: true } },
+        sweep: { axis: "UNIT_PRICE" as const, valuesSatang: [...Array.from({ length: 20 }, (_, i) => String(i + 1)), "1000000000000"] },
+        minimumGrossProfitSatang: "999999999999999999",
+      },
+    },
+    {
+      name: "UNIT_COST",
+      input: {
+        analysisType: "SENSITIVITY" as const,
+        context: { currency: "THB" as const, taxBasis: "EX_VAT" as const, horizonDays: 366, productLabel: thai120, source: "MANUAL" as const, quantityEvidence: "ASSUMPTION" as const },
+        baseline: { unitPriceSatang: "1", unitCostSatang: "1000000000000", salesQuantity: 1_000_000_000, availableStock: { units: 1_000_000_000, compatible: true } },
+        sweep: { axis: "UNIT_COST" as const, valuesSatang: [...Array.from({ length: 20 }, (_, i) => String(i + 1)), "1000000000000"] },
+        minimumGrossProfitSatang: "-999999999999999999",
+      },
+    },
+    {
+      name: "SALES_QUANTITY",
+      input: {
+        analysisType: "SENSITIVITY" as const,
+        context: { currency: "THB" as const, taxBasis: "EX_VAT" as const, horizonDays: 366, productLabel: thai120, source: "MANUAL" as const, quantityEvidence: "ASSUMPTION" as const },
+        baseline: { unitPriceSatang: "1000000000000", unitCostSatang: "500000000000", salesQuantity: 1_000_000_000, availableStock: { units: 1_000_000_000, compatible: true } },
+        sweep: { axis: "SALES_QUANTITY" as const, values: [...Array.from({ length: 20 }, (_, i) => i), 1_000_000_000] },
+        minimumGrossProfitSatang: "0",
+      },
+    },
+  ];
+
+  for (const axisCase of axes) {
+    const evalBody = JSON.stringify({ requestId: crypto.randomUUID(), input: axisCase.input });
+    expect(Buffer.byteLength(evalBody, "utf8")).toBeLessThan(128 * 1024);
+    const evalRes = await request.post("http://127.0.0.1:3000/api/v1/decisions/evaluate", { headers, data: evalBody });
+    expect(evalRes.status()).toBe(200);
+    const evalText = await evalRes.text();
+    expect(Buffer.byteLength(evalText, "utf8")).toBeLessThan(256 * 1024);
+    const evaluation = JSON.parse(evalText);
+    expect(evaluation.resultSnapshot.points).toHaveLength(21);
+
+    const saveBody = JSON.stringify({ saveRequestId: crypto.randomUUID(), title: thai120, evaluation });
+    expect(Buffer.byteLength(saveBody, "utf8")).toBeLessThan(128 * 1024);
+    const saveRes = await request.post("http://127.0.0.1:3000/api/v1/experiments", { headers, data: saveBody });
+    expect(saveRes.status()).toBe(201);
+    const saveText = await saveRes.text();
+    expect(Buffer.byteLength(saveText, "utf8")).toBeLessThan(256 * 1024);
+    const saved = JSON.parse(saveText) as { id: string };
+    cleanupIds.push(saved.id);
+
+    const historyRes = await request.get("http://127.0.0.1:3000/api/v1/experiments?limit=5", { headers: { origin: "http://127.0.0.1:3000" } });
+    expect(historyRes.status()).toBe(200);
+    expect((await historyRes.json()).items.some((item: { id: string }) => item.id === saved.id)).toBe(true);
+
+    const detailRes = await request.get(`http://127.0.0.1:3000/api/v1/experiments/${saved.id}`, { headers: { origin: "http://127.0.0.1:3000" } });
+    expect(detailRes.status()).toBe(200);
+    const detailText = await detailRes.text();
+    expect(Buffer.byteLength(detailText, "utf8")).toBeLessThan(256 * 1024);
+  }
+});

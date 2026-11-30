@@ -517,4 +517,135 @@ integration("ExperimentsController (isolated real PostgreSQL)", () => {
     const del = await request(`/${saved.id}`, { method: "DELETE" });
     expect(del.status).toBe(204);
   });
+
+  it("AC04: reads, replays, conflicts, and rejects new saves for a frozen literal F09 1.2.0 record", async () => {
+    const frozenSaveRequestId = randomUUID();
+    const frozenId = randomUUID();
+    const frozenInput = {
+      analysisType: "INVERSE_PRICING",
+      context: {
+        currency: "THB",
+        taxBasis: "EX_VAT",
+        horizonDays: 30,
+        productLabel: "Frozen 1.2.0 F09 Fixture",
+        source: "DEMO",
+        quantityEvidence: "ASSUMPTION",
+      },
+      salesQuantity: 100,
+      unitCostSatang: "130000",
+      minimumGrossProfitSatang: "7000000",
+      minimumUnitPriceSatang: null,
+      maximumUnitPriceSatang: null,
+    } as const;
+    const frozenResult = {
+      analysisType: "INVERSE_PRICING",
+      status: "FEASIBLE",
+      completeness: "COMPLETE",
+      businessFeasible: true,
+      supportedFeasible: true,
+      minimumRequiredUnitPriceSatang: "200000",
+      recommendedUnitPriceSatang: "200000",
+      businessPriceInterval: {
+        kind: "UNBOUNDED",
+        minimum: { satang: "200000", reasons: ["GROSS_PROFIT_TARGET"] },
+      },
+      supportedPriceInterval: {
+        kind: "FINITE",
+        minimum: { satang: "200000", reasons: ["GROSS_PROFIT_TARGET"] },
+        maximum: { satang: "1000000000000", reasons: ["SUPPORTED_PRICE_CAP"] },
+      },
+      grossProfitSurplusSatang: "0",
+      grossProfitShortfallSatang: "0",
+      result: {
+        unitPriceSatang: "200000",
+        unitCostSatang: "130000",
+        salesQuantity: 100,
+        revenueSatang: "20000000",
+        cogsSatang: "13000000",
+        grossProfitSatang: "7000000",
+        grossMargin: { numerator: "7", denominator: "20" },
+        remainingStock: null,
+        completeness: "COMPLETE",
+        unavailable: [],
+      },
+      limitations: [],
+    } as const;
+
+    await database.requireClient().experimentRun.create({
+      data: {
+        id: frozenId,
+        saveRequestId: frozenSaveRequestId,
+        title: "Frozen 1.2.0 F09",
+        analysisType: "INVERSE_PRICING",
+        modelVersion: "1.2.0",
+        schemaVersion: 1,
+        inputSnapshot: dbJson(frozenInput),
+        resultSnapshot: dbJson(frozenResult),
+      },
+    });
+    createdRecordIds.add(frozenId);
+    const countBefore = await database.requireClient().experimentRun.count();
+
+    const detail = await request(`/${frozenId}`);
+    expect(detail.status).toBe(200);
+    const detailBody = await detail.json() as ExperimentRecord;
+    expect(detailBody.modelVersion).toBe("1.2.0");
+    expect(detailBody.inputSnapshot).toEqual(frozenInput);
+    expect(detailBody.resultSnapshot).toEqual(frozenResult);
+
+    const replay = await request("", {
+      method: "POST",
+      body: JSON.stringify({
+        saveRequestId: frozenSaveRequestId,
+        title: "Frozen 1.2.0 F09",
+        evaluation: {
+          requestId: randomUUID(),
+          modelVersion: "1.2.0",
+          schemaVersion: 1,
+          inputSnapshot: frozenInput,
+          resultSnapshot: frozenResult,
+        },
+      }),
+    });
+    expect(replay.status).toBe(200);
+    expect((await replay.json() as ExperimentRecord).id).toBe(frozenId);
+
+    const conflict = await request("", {
+      method: "POST",
+      body: JSON.stringify({
+        saveRequestId: frozenSaveRequestId,
+        title: "Changed 1.2.0 Title",
+        evaluation: {
+          requestId: randomUUID(),
+          modelVersion: "1.2.0",
+          schemaVersion: 1,
+          inputSnapshot: frozenInput,
+          resultSnapshot: frozenResult,
+        },
+      }),
+    });
+    expect(conflict.status).toBe(409);
+
+    const staleNewSave = await request("", {
+      method: "POST",
+      body: JSON.stringify({
+        saveRequestId: randomUUID(),
+        title: "New 1.2.0 Save",
+        evaluation: {
+          requestId: randomUUID(),
+          modelVersion: "1.2.0",
+          schemaVersion: 1,
+          inputSnapshot: frozenInput,
+          resultSnapshot: frozenResult,
+        },
+      }),
+    });
+    expect(staleNewSave.status).toBe(409);
+
+    expect(await database.requireClient().experimentRun.count()).toBe(countBefore);
+    const afterDetail = await request(`/${frozenId}`);
+    const afterBody = await afterDetail.json() as ExperimentRecord;
+    expect(afterBody.inputSnapshot).toEqual(frozenInput);
+    expect(afterBody.resultSnapshot).toEqual(frozenResult);
+  });
 });
