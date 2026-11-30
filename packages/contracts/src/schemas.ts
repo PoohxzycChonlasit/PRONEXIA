@@ -3,15 +3,22 @@ import { z } from "zod";
 const UNSIGNED_INTEGER = /^(0|[1-9]\d*)$/;
 const SIGNED_INTEGER = /^(0|-?[1-9]\d*)$/;
 const MAX_INPUT_DIGITS = 100;
+const MAX_DERIVED_INTEGER_CHARS = MAX_INPUT_DIGITS + 2;
 const MAX_UNIT_PRICE_SATANG = 1_000_000_000_000n;
 
-export const CURRENT_MODEL_VERSION = "1.1.0" as const;
 export const LEGACY_MODEL_VERSION = "1.0.0" as const;
+export const PREVIOUS_MODEL_VERSION = "1.1.0" as const;
+export const CURRENT_MODEL_VERSION = "1.2.0" as const;
+export const SUPPORTED_MODEL_VERSIONS = [
+  LEGACY_MODEL_VERSION,
+  PREVIOUS_MODEL_VERSION,
+  CURRENT_MODEL_VERSION,
+] as const;
 
-function integerString(pattern: RegExp, label: string) {
+function integerString(pattern: RegExp, label: string, maximumCharacters = MAX_INPUT_DIGITS + 1) {
   return z
     .string()
-    .max(MAX_INPUT_DIGITS + 1, `${label} is too long`)
+    .max(maximumCharacters, `${label} is too long`)
     .regex(pattern, `${label} must be a canonical integer string`);
 }
 
@@ -30,6 +37,8 @@ export const UnitMoneySchema = NonNegativeMoneySchema.refine(
 );
 
 export const SignedMoneySchema = integerString(SIGNED_INTEGER, "Money");
+export const DerivedSignedMoneySchema = integerString(SIGNED_INTEGER, "Derived money", MAX_DERIVED_INTEGER_CHARS);
+export const DerivedNonNegativeMoneySchema = integerString(UNSIGNED_INTEGER, "Derived money", MAX_DERIVED_INTEGER_CHARS);
 export const NonNegativeIntegerSchema = z.number().int().safe().min(0).max(1_000_000_000);
 
 const StockSchema = z
@@ -123,10 +132,36 @@ export const FeasibilityInputSchema = z.strictObject({
   }
 });
 
+/** Optional business bounds are supported unit prices; the mathematical threshold can exceed this capped input domain. */
+export const InversePricingInputSchema = z.strictObject({
+  analysisType: z.literal("INVERSE_PRICING"),
+  context: ContextSchema,
+  salesQuantity: NonNegativeIntegerSchema,
+  unitCostSatang: UnitMoneySchema.nullable(),
+  minimumGrossProfitSatang: SignedMoneySchema.nullable(),
+  minimumUnitPriceSatang: UnitMoneySchema.nullish(),
+  maximumUnitPriceSatang: UnitMoneySchema.nullish(),
+}).superRefine((input, context) => {
+  if (
+    input.minimumUnitPriceSatang !== null &&
+    input.minimumUnitPriceSatang !== undefined &&
+    input.maximumUnitPriceSatang !== null &&
+    input.maximumUnitPriceSatang !== undefined &&
+    BigInt(input.minimumUnitPriceSatang) > BigInt(input.maximumUnitPriceSatang)
+  ) {
+    context.addIssue({
+      code: "custom",
+      path: ["maximumUnitPriceSatang"],
+      message: "Minimum business price cannot exceed maximum business price",
+    });
+  }
+});
+
 export const EvaluationInputSchema = z.discriminatedUnion("analysisType", [
   AnalysisInputSchema,
   ComparisonInputSchema,
   FeasibilityInputSchema,
+  InversePricingInputSchema,
 ]);
 
 export const RatioSchema = z
@@ -189,6 +224,60 @@ const BoundResultSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("EMPTY"), reason: z.string().min(1).max(80) }),
 ]);
 
+const PriceEndpointReasonSchema = z.enum([
+  "NONNEGATIVE_PRICE_FLOOR",
+  "USER_MINIMUM_PRICE",
+  "GROSS_PROFIT_TARGET",
+  "USER_MAXIMUM_PRICE",
+  "SUPPORTED_PRICE_CAP",
+]);
+
+const EmptyPriceIntervalReasonSchema = z.enum([
+  "POSITIVE_TARGET_WITH_ZERO_QUANTITY",
+  "MINIMUM_PRICE_EXCEEDS_USER_MAXIMUM",
+  "MINIMUM_PRICE_EXCEEDS_SUPPORTED_CAP",
+  "TARGET_EXCEEDS_MAXIMUM_POSSIBLE_GROSS_PROFIT",
+]);
+
+const BusinessPriceEndpointSchema = z.strictObject({
+  satang: DerivedNonNegativeMoneySchema,
+  reasons: z.array(PriceEndpointReasonSchema).min(1).max(5),
+});
+
+const SupportedPriceEndpointSchema = z.strictObject({
+  satang: UnitMoneySchema,
+  reasons: z.array(PriceEndpointReasonSchema).min(1).max(5),
+});
+
+const BusinessPriceIntervalSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("FINITE"), minimum: BusinessPriceEndpointSchema, maximum: BusinessPriceEndpointSchema }),
+  z.strictObject({ kind: z.literal("UNBOUNDED"), minimum: BusinessPriceEndpointSchema }),
+  z.strictObject({
+    kind: z.literal("EMPTY"),
+    reason: EmptyPriceIntervalReasonSchema,
+    minimum: BusinessPriceEndpointSchema.nullable(),
+    maximum: BusinessPriceEndpointSchema.nullable(),
+  }),
+  z.strictObject({ kind: z.literal("UNKNOWN"), reason: z.literal("UNIT_COST_UNKNOWN_FOR_INVERSE_PRICING") }),
+  z.strictObject({ kind: z.literal("NOT_EVALUATED"), reason: z.literal("NO_TARGET_SELECTED") }),
+]);
+
+const SupportedPriceIntervalSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("FINITE"), minimum: SupportedPriceEndpointSchema, maximum: SupportedPriceEndpointSchema }),
+  z.strictObject({
+    kind: z.literal("EMPTY"),
+    reason: EmptyPriceIntervalReasonSchema,
+    minimum: SupportedPriceEndpointSchema.nullable(),
+    maximum: SupportedPriceEndpointSchema.nullable(),
+  }),
+  z.strictObject({ kind: z.literal("UNKNOWN"), reason: z.literal("UNIT_COST_UNKNOWN_FOR_INVERSE_PRICING") }),
+  z.strictObject({ kind: z.literal("NOT_EVALUATED"), reason: z.literal("NO_TARGET_SELECTED") }),
+]);
+
+const InverseFinancialResultSchema = FinancialResultSchema.extend({
+  unitPriceSatang: UnitMoneySchema.nullable(),
+});
+
 export const EvaluationResultSchema = z.discriminatedUnion("analysisType", [
   z.strictObject({ analysisType: z.literal("ANALYSIS"), result: FinancialResultSchema }),
   z.strictObject({
@@ -207,6 +296,21 @@ export const EvaluationResultSchema = z.discriminatedUnion("analysisType", [
     limitations: z.array(z.string().min(1).max(160)),
     maxGrossProfitSatang: NonNegativeMoneySchema.nullable().optional(),
     shortfallGrossProfitSatang: NonNegativeMoneySchema.nullable().optional(),
+  }),
+  z.strictObject({
+    analysisType: z.literal("INVERSE_PRICING"),
+    status: z.enum(["FEASIBLE", "INFEASIBLE", "PARTIAL", "NOT_EVALUATED"]),
+    completeness: z.enum(["COMPLETE", "PARTIAL"]),
+    businessFeasible: z.boolean().nullable(),
+    supportedFeasible: z.boolean().nullable(),
+    minimumRequiredUnitPriceSatang: DerivedSignedMoneySchema.nullable(),
+    recommendedUnitPriceSatang: UnitMoneySchema.nullable(),
+    businessPriceInterval: BusinessPriceIntervalSchema,
+    supportedPriceInterval: SupportedPriceIntervalSchema,
+    grossProfitSurplusSatang: DerivedNonNegativeMoneySchema.nullable(),
+    grossProfitShortfallSatang: DerivedNonNegativeMoneySchema.nullable(),
+    result: InverseFinancialResultSchema.nullable(),
+    limitations: z.array(z.string().min(1).max(160)),
   }),
 ]);
 
@@ -230,6 +334,13 @@ function refineModelSnapshotShape(
     if (legacy && hasStockConstraint) {
       addIssue(["inputSnapshot", "stockConstraint"], "Legacy model cannot store stock constraint intent");
     }
+  }
+
+  if (inputSnapshot.analysisType === "INVERSE_PRICING" && modelVersion !== CURRENT_MODEL_VERSION) {
+    addIssue(["inputSnapshot", "analysisType"], "Inverse pricing requires the current model");
+  }
+  if (resultSnapshot.analysisType === "INVERSE_PRICING" && modelVersion !== CURRENT_MODEL_VERSION) {
+    addIssue(["resultSnapshot", "analysisType"], "Inverse pricing requires the current model");
   }
 
   if (resultSnapshot.analysisType === "COMPARISON") {
@@ -261,10 +372,108 @@ function refineModelSnapshotShape(
   }
 }
 
+function refineInversePricingSnapshotPair(
+  inputSnapshot: z.infer<typeof EvaluationInputSchema>,
+  resultSnapshot: z.infer<typeof EvaluationResultSchema>,
+  context: z.RefinementCtx,
+) {
+  if (inputSnapshot.analysisType !== "INVERSE_PRICING" || resultSnapshot.analysisType !== "INVERSE_PRICING") return;
+  const addIssue = (path: Array<string>, message: string) => {
+    context.addIssue({ code: "custom", path, message });
+  };
+  const businessIntervalKind = resultSnapshot.businessPriceInterval.kind;
+  const expectedBusinessFeasible = businessIntervalKind === "FINITE" || businessIntervalKind === "UNBOUNDED"
+    ? true
+    : businessIntervalKind === "EMPTY" ? false : null;
+  const supportedIntervalKind = resultSnapshot.supportedPriceInterval.kind;
+  const expectedSupportedFeasible = supportedIntervalKind === "FINITE"
+    ? true
+    : supportedIntervalKind === "EMPTY" ? false : null;
+  if (resultSnapshot.businessFeasible !== expectedBusinessFeasible) {
+    addIssue(["resultSnapshot", "businessFeasible"], "Business feasibility must match its price interval");
+  }
+  if (resultSnapshot.supportedFeasible !== expectedSupportedFeasible) {
+    addIssue(["resultSnapshot", "supportedFeasible"], "Supported feasibility must match its price interval");
+  }
+
+  const targetMissing = inputSnapshot.minimumGrossProfitSatang === null;
+  if ((targetMissing) !== (resultSnapshot.status === "NOT_EVALUATED")) {
+    addIssue(["resultSnapshot", "status"], "A missing target must be not evaluated");
+  }
+  if (targetMissing && resultSnapshot.completeness !== "COMPLETE") {
+    addIssue(["resultSnapshot", "completeness"], "A missing target is fully evaluated as not selected");
+  }
+  if (targetMissing && (businessIntervalKind !== "NOT_EVALUATED" || supportedIntervalKind !== "NOT_EVALUATED")) {
+    addIssue(["resultSnapshot", "businessPriceInterval"], "A missing target must not produce price intervals");
+  }
+  if (!targetMissing && (businessIntervalKind === "NOT_EVALUATED" || supportedIntervalKind === "NOT_EVALUATED")) {
+    addIssue(["resultSnapshot", "businessPriceInterval"], "A selected target must produce price interval states");
+  }
+
+  if (resultSnapshot.recommendedUnitPriceSatang !== null) {
+    if (inputSnapshot.salesQuantity === 0) {
+      addIssue(["resultSnapshot", "recommendedUnitPriceSatang"], "Zero quantity cannot recommend a price");
+    }
+    if (supportedIntervalKind !== "FINITE" || resultSnapshot.supportedPriceInterval.minimum.satang !== resultSnapshot.recommendedUnitPriceSatang) {
+      addIssue(["resultSnapshot", "recommendedUnitPriceSatang"], "Recommendation must be the supported interval minimum");
+    }
+    if (resultSnapshot.result?.unitPriceSatang !== resultSnapshot.recommendedUnitPriceSatang) {
+      addIssue(["resultSnapshot", "result", "unitPriceSatang"], "Recommended price must match the evaluated price");
+    }
+  } else if (resultSnapshot.result !== null) {
+    if (inputSnapshot.salesQuantity > 0 || resultSnapshot.result.unitPriceSatang !== null) {
+      addIssue(["resultSnapshot", "result"], "Only zero quantity may report exact totals without a recommended price");
+    }
+  }
+
+  const costUnknownAtPositiveQuantity = inputSnapshot.salesQuantity > 0 && inputSnapshot.unitCostSatang === null && !targetMissing;
+  if (costUnknownAtPositiveQuantity || targetMissing) {
+    if (resultSnapshot.grossProfitSurplusSatang !== null || resultSnapshot.grossProfitShortfallSatang !== null) {
+      addIssue(["resultSnapshot", "grossProfitSurplusSatang"], "Unknown or unselected targets cannot report exact surplus or shortfall");
+    }
+    if (costUnknownAtPositiveQuantity && resultSnapshot.completeness !== "PARTIAL") {
+      addIssue(["resultSnapshot", "completeness"], "Unknown cost at positive quantity is incomplete");
+    }
+  } else {
+    if (resultSnapshot.grossProfitSurplusSatang === null || resultSnapshot.grossProfitShortfallSatang === null) {
+      addIssue(["resultSnapshot", "grossProfitShortfallSatang"], "Known-cost inverse pricing requires exact surplus and shortfall values");
+    } else if (BigInt(resultSnapshot.grossProfitSurplusSatang) > 0n && BigInt(resultSnapshot.grossProfitShortfallSatang) > 0n) {
+      addIssue(["resultSnapshot", "grossProfitSurplusSatang"], "Surplus and shortfall cannot both be positive");
+    }
+  }
+
+  if (inputSnapshot.salesQuantity === 0 && !targetMissing) {
+    const expectedStatus = BigInt(inputSnapshot.minimumGrossProfitSatang!) <= 0n ? "FEASIBLE" : "INFEASIBLE";
+    if (resultSnapshot.status !== expectedStatus || resultSnapshot.completeness !== "COMPLETE") {
+      addIssue(["resultSnapshot", "status"], "Zero-quantity status and completeness must match the signed target");
+    }
+    const financialResult = resultSnapshot.result;
+    if (
+      !financialResult || financialResult.unitPriceSatang !== null || financialResult.revenueSatang !== "0" ||
+      financialResult.cogsSatang !== "0" || financialResult.grossProfitSatang !== "0" || financialResult.grossMargin !== null
+    ) {
+      addIssue(["resultSnapshot", "result"], "Zero quantity must preserve exact zero totals without a price recommendation");
+    }
+  } else if (!targetMissing && inputSnapshot.unitCostSatang === null) {
+    const expectedStatus = businessIntervalKind === "EMPTY" ? "INFEASIBLE" : "PARTIAL";
+    if (resultSnapshot.status !== expectedStatus || resultSnapshot.completeness !== "PARTIAL") {
+      addIssue(["resultSnapshot", "status"], "Unknown cost must produce partial completeness and a status matching business feasibility");
+    }
+  } else if (!targetMissing) {
+    const expectedStatus = businessIntervalKind === "EMPTY"
+      ? "INFEASIBLE"
+      : supportedIntervalKind === "FINITE" ? "FEASIBLE" : "PARTIAL";
+    if (businessIntervalKind === "UNKNOWN" || supportedIntervalKind === "UNKNOWN" ||
+      resultSnapshot.status !== expectedStatus || resultSnapshot.completeness !== "COMPLETE") {
+      addIssue(["resultSnapshot", "status"], "Known-cost status and completeness must match the resolved price intervals");
+    }
+  }
+}
+
 export const EvaluationEnvelopeSchema = z
   .strictObject({
     requestId: z.string().uuid(),
-    modelVersion: z.enum([LEGACY_MODEL_VERSION, CURRENT_MODEL_VERSION]),
+    modelVersion: z.enum(SUPPORTED_MODEL_VERSIONS),
     schemaVersion: z.literal(1),
     inputSnapshot: EvaluationInputSchema,
     resultSnapshot: EvaluationResultSchema,
@@ -274,6 +483,7 @@ export const EvaluationEnvelopeSchema = z
       context.addIssue({ code: "custom", message: "Input and result analysis types must match" });
     }
     refineModelSnapshotShape(envelope.modelVersion, envelope.inputSnapshot, envelope.resultSnapshot, context);
+    refineInversePricingSnapshotPair(envelope.inputSnapshot, envelope.resultSnapshot, context);
   });
 
 export const EvaluateRequestSchema = z.strictObject({
@@ -293,7 +503,7 @@ export const ExperimentSummarySchema = z.strictObject({
   id: ExperimentIdSchema,
   saveRequestId: z.string().uuid(),
   title: z.string().trim().min(1).max(120).nullable(),
-  analysisType: z.enum(["ANALYSIS", "COMPARISON", "FEASIBILITY"]),
+  analysisType: z.enum(["ANALYSIS", "COMPARISON", "FEASIBILITY", "INVERSE_PRICING"]),
   modelVersion: z.string().min(1).max(64),
   schemaVersion: z.number().int().positive(),
   createdAt: z.string().datetime(),
@@ -308,8 +518,8 @@ export const ExperimentRecordSchema = z.strictObject({
   id: ExperimentIdSchema,
   saveRequestId: z.string().uuid(),
   title: z.string().trim().min(1).max(120).nullable(),
-  analysisType: z.enum(["ANALYSIS", "COMPARISON", "FEASIBILITY"]),
-  modelVersion: z.enum([LEGACY_MODEL_VERSION, CURRENT_MODEL_VERSION]),
+  analysisType: z.enum(["ANALYSIS", "COMPARISON", "FEASIBILITY", "INVERSE_PRICING"]),
+  modelVersion: z.enum(SUPPORTED_MODEL_VERSIONS),
   schemaVersion: z.literal(1),
   inputSnapshot: EvaluationInputSchema,
   resultSnapshot: EvaluationResultSchema,
@@ -330,6 +540,7 @@ export const ExperimentRecordSchema = z.strictObject({
     });
   }
   refineModelSnapshotShape(record.modelVersion, record.inputSnapshot, record.resultSnapshot, context);
+  refineInversePricingSnapshotPair(record.inputSnapshot, record.resultSnapshot, context);
 });
 
 export const HistoryResponseSchema = z.strictObject({
@@ -357,9 +568,11 @@ export const ApiErrorSchema = z.strictObject({
 export type AnalysisInput = z.infer<typeof AnalysisInputSchema>;
 export type ComparisonInput = z.infer<typeof ComparisonInputSchema>;
 export type FeasibilityInput = z.infer<typeof FeasibilityInputSchema>;
+export type InversePricingInput = z.infer<typeof InversePricingInputSchema>;
 export type EvaluationInput = z.infer<typeof EvaluationInputSchema>;
 export type FinancialResult = z.infer<typeof FinancialResultSchema>;
 export type EvaluationResult = z.infer<typeof EvaluationResultSchema>;
+export type InversePricingResult = Extract<EvaluationResult, { analysisType: "INVERSE_PRICING" }>;
 export type EvaluationEnvelope = z.infer<typeof EvaluationEnvelopeSchema>;
 export type SaveRequest = z.infer<typeof SaveRequestSchema>;
 export type HistoryResponse = z.infer<typeof HistoryResponseSchema>;

@@ -1,8 +1,278 @@
 import { describe, expect, it } from "vitest";
 import { canonicalJson, saveIntentMatchesRecord } from "./save-intent.js";
-import { CURRENT_MODEL_VERSION, EvaluationEnvelopeSchema, EvaluationInputSchema, ExperimentDetailResponseSchema, ExperimentSummarySchema, HistoryResponseSchema, LEGACY_MODEL_VERSION, NonNegativeMoneySchema, RatioSchema, SaveRequestSchema } from "./schemas.js";
+import { CURRENT_MODEL_VERSION, EvaluationEnvelopeSchema, EvaluationInputSchema, EvaluationResultSchema, ExperimentDetailResponseSchema, ExperimentSummarySchema, HistoryResponseSchema, LEGACY_MODEL_VERSION, NonNegativeMoneySchema, PREVIOUS_MODEL_VERSION, RatioSchema, SaveRequestSchema, SUPPORTED_MODEL_VERSIONS } from "./schemas.js";
+
+const inversePricingInput = {
+  analysisType: "INVERSE_PRICING" as const,
+  context: { currency: "THB" as const, taxBasis: "EX_VAT" as const, horizonDays: 30, productLabel: null, source: "MANUAL" as const, quantityEvidence: "ASSUMPTION" as const },
+  salesQuantity: 5,
+  unitCostSatang: "13000",
+  minimumGrossProfitSatang: "50000",
+  minimumUnitPriceSatang: null,
+  maximumUnitPriceSatang: null,
+};
 
 describe("shared wire contracts", () => {
+  it("accepts explicit inverse-pricing inputs and rejects missing or contradictory values", () => {
+    expect(EvaluationInputSchema.safeParse(inversePricingInput).success).toBe(true);
+    expect(EvaluationInputSchema.safeParse({ ...inversePricingInput, salesQuantity: 0, unitCostSatang: null, minimumGrossProfitSatang: "0" }).success).toBe(true);
+    expect(EvaluationInputSchema.safeParse({ ...inversePricingInput, minimumUnitPriceSatang: "1000000000001" }).success).toBe(false);
+    expect(EvaluationInputSchema.safeParse({ ...inversePricingInput, maximumUnitPriceSatang: undefined }).success).toBe(true);
+    expect(EvaluationInputSchema.safeParse({ ...inversePricingInput, minimumUnitPriceSatang: undefined }).success).toBe(true);
+    expect(EvaluationInputSchema.safeParse({ ...inversePricingInput, maximumUnitPriceSatang: "1000000000000" }).success).toBe(true);
+    expect(EvaluationInputSchema.safeParse({ ...inversePricingInput, maximumUnitPriceSatang: "1000000000001" }).success).toBe(false);
+    expect(EvaluationInputSchema.safeParse({ ...inversePricingInput, unitCostSatang: "1000000000001" }).success).toBe(false);
+    expect(EvaluationInputSchema.safeParse({ ...inversePricingInput, minimumGrossProfitSatang: undefined }).success).toBe(false);
+    expect(EvaluationInputSchema.safeParse({ ...inversePricingInput, unitCostSatang: undefined }).success).toBe(false);
+    expect(EvaluationInputSchema.safeParse({ ...inversePricingInput, salesQuantity: -1 }).success).toBe(false);
+    expect(EvaluationInputSchema.safeParse({ ...inversePricingInput, salesQuantity: 1_000_000_001 }).success).toBe(false);
+    expect(EvaluationInputSchema.safeParse({ ...inversePricingInput, salesQuantity: 1.5 }).success).toBe(false);
+    expect(EvaluationInputSchema.safeParse({ ...inversePricingInput, salesQuantity: Number.MAX_SAFE_INTEGER + 1 }).success).toBe(false);
+    expect(EvaluationInputSchema.safeParse({ ...inversePricingInput, minimumUnitPriceSatang: "200", maximumUnitPriceSatang: "199" }).success).toBe(false);
+    expect(EvaluationInputSchema.safeParse({ ...inversePricingInput, minimumUnitPriceSatang: "-1" }).success).toBe(false);
+  });
+
+  it("versions inverse-pricing snapshots at 1.2 while retaining 1.1 historical parsing", () => {
+    expect(CURRENT_MODEL_VERSION).toBe("1.2.0");
+    expect(PREVIOUS_MODEL_VERSION).toBe("1.1.0");
+    expect(SUPPORTED_MODEL_VERSIONS).toEqual(["1.0.0", "1.1.0", "1.2.0"]);
+    const envelope = {
+      requestId: "123e4567-e89b-42d3-a456-426614174101",
+      modelVersion: "1.2.0",
+      schemaVersion: 1,
+      inputSnapshot: inversePricingInput,
+      resultSnapshot: {
+        analysisType: "INVERSE_PRICING",
+        status: "FEASIBLE",
+        completeness: "COMPLETE",
+        businessFeasible: true,
+        supportedFeasible: true,
+        minimumRequiredUnitPriceSatang: "23000",
+        recommendedUnitPriceSatang: "23000",
+        businessPriceInterval: {
+          kind: "UNBOUNDED",
+          minimum: { satang: "23000", reasons: ["GROSS_PROFIT_TARGET"] },
+        },
+        supportedPriceInterval: {
+          kind: "FINITE",
+          minimum: { satang: "23000", reasons: ["GROSS_PROFIT_TARGET"] },
+          maximum: { satang: "1000000000000", reasons: ["SUPPORTED_PRICE_CAP"] },
+        },
+        grossProfitSurplusSatang: "0",
+        grossProfitShortfallSatang: "0",
+        result: {
+          unitPriceSatang: "23000",
+          unitCostSatang: "13000",
+          salesQuantity: 5,
+          revenueSatang: "115000",
+          cogsSatang: "65000",
+          grossProfitSatang: "50000",
+          grossMargin: { numerator: "10", denominator: "23" },
+          remainingStock: null,
+          completeness: "COMPLETE",
+          unavailable: [],
+        },
+        limitations: [],
+      },
+    };
+    const currentParse = EvaluationEnvelopeSchema.safeParse(envelope);
+    expect(currentParse.success, currentParse.success ? "" : JSON.stringify(currentParse.error.issues)).toBe(true);
+    expect(EvaluationEnvelopeSchema.safeParse({ ...envelope, modelVersion: "1.0.0" }).success).toBe(false);
+    expect(EvaluationEnvelopeSchema.safeParse({ ...envelope, modelVersion: "1.1.0" }).success).toBe(false);
+
+    const previousAnalysis = {
+      analysisType: "ANALYSIS",
+      context: inversePricingInput.context,
+      unitPriceSatang: "23000",
+      unitCostSatang: "13000",
+      salesQuantity: 5,
+      availableStock: null,
+    };
+    const previousResult = {
+      analysisType: "ANALYSIS",
+      result: {
+        unitPriceSatang: "23000",
+        unitCostSatang: "13000",
+        salesQuantity: 5,
+        revenueSatang: "115000",
+        cogsSatang: "65000",
+        grossProfitSatang: "50000",
+        grossMargin: { numerator: "10", denominator: "23" },
+        remainingStock: null,
+        completeness: "COMPLETE",
+        unavailable: [{ metric: "remainingStock", reason: "STOCK_UNKNOWN" }],
+      },
+    };
+    expect(EvaluationEnvelopeSchema.safeParse({
+      ...envelope,
+      modelVersion: "1.1.0",
+      inputSnapshot: previousAnalysis,
+      resultSnapshot: previousResult,
+    }).success).toBe(true);
+
+    const zeroQuantity = {
+      ...envelope,
+      inputSnapshot: { ...inversePricingInput, salesQuantity: 0, unitCostSatang: null, minimumGrossProfitSatang: "0" },
+      resultSnapshot: {
+        analysisType: "INVERSE_PRICING",
+        status: "FEASIBLE",
+        completeness: "COMPLETE",
+        businessFeasible: true,
+        supportedFeasible: true,
+        minimumRequiredUnitPriceSatang: null,
+        recommendedUnitPriceSatang: null,
+        businessPriceInterval: {
+          kind: "UNBOUNDED",
+          minimum: { satang: "0", reasons: ["NONNEGATIVE_PRICE_FLOOR"] },
+        },
+        supportedPriceInterval: {
+          kind: "FINITE",
+          minimum: { satang: "0", reasons: ["NONNEGATIVE_PRICE_FLOOR"] },
+          maximum: { satang: "1000000000000", reasons: ["SUPPORTED_PRICE_CAP"] },
+        },
+        grossProfitSurplusSatang: "0",
+        grossProfitShortfallSatang: "0",
+        result: {
+          unitPriceSatang: null,
+          unitCostSatang: null,
+          salesQuantity: 0,
+          revenueSatang: "0",
+          cogsSatang: "0",
+          grossProfitSatang: "0",
+          grossMargin: null,
+          remainingStock: null,
+          completeness: "COMPLETE",
+          unavailable: [{ metric: "grossMargin", reason: "ZERO_REVENUE" }],
+        },
+        limitations: [],
+      },
+    };
+    expect(EvaluationEnvelopeSchema.safeParse(zeroQuantity).success).toBe(true);
+
+    const notEvaluated = {
+      ...envelope,
+      inputSnapshot: { ...inversePricingInput, minimumGrossProfitSatang: null },
+      resultSnapshot: {
+        analysisType: "INVERSE_PRICING",
+        status: "NOT_EVALUATED",
+        completeness: "COMPLETE",
+        businessFeasible: null,
+        supportedFeasible: null,
+        minimumRequiredUnitPriceSatang: null,
+        recommendedUnitPriceSatang: null,
+        businessPriceInterval: { kind: "NOT_EVALUATED", reason: "NO_TARGET_SELECTED" },
+        supportedPriceInterval: { kind: "NOT_EVALUATED", reason: "NO_TARGET_SELECTED" },
+        grossProfitSurplusSatang: null,
+        grossProfitShortfallSatang: null,
+        result: null,
+        limitations: ["NO_TARGET_SELECTED"],
+      },
+    };
+    expect(EvaluationEnvelopeSchema.safeParse(notEvaluated).success).toBe(true);
+    expect(EvaluationEnvelopeSchema.safeParse({
+      ...notEvaluated,
+      resultSnapshot: { ...notEvaluated.resultSnapshot, status: "FEASIBLE" },
+    }).success).toBe(false);
+
+    const unknownCost = {
+      ...envelope,
+      inputSnapshot: { ...inversePricingInput, unitCostSatang: null },
+      resultSnapshot: {
+        analysisType: "INVERSE_PRICING",
+        status: "PARTIAL",
+        completeness: "PARTIAL",
+        businessFeasible: null,
+        supportedFeasible: null,
+        minimumRequiredUnitPriceSatang: null,
+        recommendedUnitPriceSatang: null,
+        businessPriceInterval: { kind: "UNKNOWN", reason: "UNIT_COST_UNKNOWN_FOR_INVERSE_PRICING" },
+        supportedPriceInterval: { kind: "UNKNOWN", reason: "UNIT_COST_UNKNOWN_FOR_INVERSE_PRICING" },
+        grossProfitSurplusSatang: null,
+        grossProfitShortfallSatang: null,
+        result: null,
+        limitations: ["UNIT_COST_UNKNOWN_FOR_INVERSE_PRICING"],
+      },
+    };
+    expect(EvaluationEnvelopeSchema.safeParse(unknownCost).success).toBe(true);
+    expect(EvaluationEnvelopeSchema.safeParse({
+      ...unknownCost,
+      resultSnapshot: { ...unknownCost.resultSnapshot, status: "FEASIBLE" },
+    }).success).toBe(false);
+    expect(EvaluationEnvelopeSchema.safeParse({
+      ...unknownCost,
+      resultSnapshot: { ...unknownCost.resultSnapshot, result: zeroQuantity.resultSnapshot.result },
+    }).success).toBe(false);
+
+    const aboveSupportedDomain = {
+      ...envelope,
+      inputSnapshot: { ...inversePricingInput, salesQuantity: 1, unitCostSatang: "0", minimumGrossProfitSatang: "1000000000001" },
+      resultSnapshot: {
+        analysisType: "INVERSE_PRICING",
+        status: "PARTIAL",
+        completeness: "COMPLETE",
+        businessFeasible: true,
+        supportedFeasible: false,
+        minimumRequiredUnitPriceSatang: "1000000000001",
+        recommendedUnitPriceSatang: null,
+        businessPriceInterval: {
+          kind: "UNBOUNDED",
+          minimum: { satang: "1000000000001", reasons: ["GROSS_PROFIT_TARGET"] },
+        },
+        supportedPriceInterval: {
+          kind: "EMPTY",
+          reason: "MINIMUM_PRICE_EXCEEDS_SUPPORTED_CAP",
+          minimum: null,
+          maximum: { satang: "1000000000000", reasons: ["SUPPORTED_PRICE_CAP"] },
+        },
+        grossProfitSurplusSatang: "0",
+        grossProfitShortfallSatang: "1",
+        result: null,
+        limitations: ["MINIMUM_REQUIRED_PRICE_OUTSIDE_SUPPORTED_DOMAIN"],
+      },
+    };
+    expect(EvaluationEnvelopeSchema.safeParse(aboveSupportedDomain).success).toBe(true);
+    expect(EvaluationResultSchema.safeParse({
+      ...aboveSupportedDomain.resultSnapshot,
+      minimumRequiredUnitPriceSatang: `1${"0".repeat(101)}`,
+      businessPriceInterval: {
+        kind: "UNBOUNDED",
+        minimum: { satang: `1${"0".repeat(101)}`, reasons: ["GROSS_PROFIT_TARGET"] },
+      },
+      grossProfitShortfallSatang: "9".repeat(102),
+    }).success).toBe(true);
+    expect(EvaluationResultSchema.safeParse({
+      ...aboveSupportedDomain.resultSnapshot,
+      supportedPriceInterval: {
+        kind: "UNBOUNDED",
+        minimum: { satang: "0", reasons: ["NONNEGATIVE_PRICE_FLOOR"] },
+      },
+    }).success).toBe(false);
+
+    const record = {
+      id: "123e4567-e89b-42d3-a456-426614174102",
+      saveRequestId: "123e4567-e89b-42d3-a456-426614174103",
+      title: "Inverse pricing reference",
+      analysisType: "INVERSE_PRICING",
+      modelVersion: CURRENT_MODEL_VERSION,
+      schemaVersion: 1,
+      inputSnapshot: inversePricingInput,
+      resultSnapshot: envelope.resultSnapshot,
+      createdAt: "2026-11-30T00:00:00.000Z",
+    };
+    const summary = {
+      id: record.id,
+      saveRequestId: record.saveRequestId,
+      title: record.title,
+      analysisType: record.analysisType,
+      modelVersion: record.modelVersion,
+      schemaVersion: record.schemaVersion,
+      createdAt: record.createdAt,
+    };
+    expect(ExperimentDetailResponseSchema.safeParse(record).success).toBe(true);
+    expect(ExperimentSummarySchema.safeParse(summary).success).toBe(true);
+    expect(HistoryResponseSchema.safeParse({ items: [summary], nextCursor: null }).success).toBe(true);
+  });
+
   it("compares canonical JSON without losing array order or null intent", () => {
     expect(canonicalJson({ amount: "1", optional: null })).toBe(canonicalJson({ optional: null, amount: "1" }));
     expect(canonicalJson([1, 2])).not.toBe(canonicalJson([2, 1]));
@@ -192,6 +462,7 @@ describe("shared wire contracts", () => {
       resultSnapshot: { ...comparisonResult, delta: { ...comparisonResult.delta, cogsRelative: null } },
     };
     expect(EvaluationEnvelopeSchema.safeParse(currentComparison).success).toBe(true);
+    expect(EvaluationEnvelopeSchema.safeParse({ ...currentComparison, modelVersion: PREVIOUS_MODEL_VERSION }).success).toBe(true);
     expect(EvaluationEnvelopeSchema.safeParse({ ...currentComparison, resultSnapshot: comparisonResult }).success).toBe(false);
     expect(EvaluationEnvelopeSchema.safeParse({ ...currentComparison, modelVersion: LEGACY_MODEL_VERSION }).success).toBe(false);
 
@@ -217,6 +488,7 @@ describe("shared wire contracts", () => {
     };
     const currentFeasibility = { ...envelopeBase, modelVersion: CURRENT_MODEL_VERSION, inputSnapshot: feasibilityInput, resultSnapshot: feasibilityResult };
     expect(EvaluationEnvelopeSchema.safeParse(currentFeasibility).success).toBe(true);
+    expect(EvaluationEnvelopeSchema.safeParse({ ...currentFeasibility, modelVersion: PREVIOUS_MODEL_VERSION }).success).toBe(true);
     expect(EvaluationEnvelopeSchema.safeParse({ ...currentFeasibility, inputSnapshot: { ...feasibilityInput, stockConstraint: undefined } }).success).toBe(true);
     expect(EvaluationEnvelopeSchema.safeParse({ ...currentFeasibility, resultSnapshot: { ...feasibilityResult, maxGrossProfitSatang: undefined } }).success).toBe(false);
     expect(EvaluationEnvelopeSchema.safeParse({ ...currentFeasibility, modelVersion: LEGACY_MODEL_VERSION }).success).toBe(false);
@@ -233,6 +505,7 @@ describe("shared wire contracts", () => {
     expect(ExperimentDetailResponseSchema.safeParse({ ...recordBase, analysisType: "COMPARISON", modelVersion: CURRENT_MODEL_VERSION, inputSnapshot: comparisonInput, resultSnapshot: comparisonResult }).success).toBe(false);
     expect(ExperimentDetailResponseSchema.safeParse({ ...recordBase, analysisType: "COMPARISON", modelVersion: LEGACY_MODEL_VERSION, inputSnapshot: comparisonInput, resultSnapshot: currentComparison.resultSnapshot }).success).toBe(false);
     expect(ExperimentDetailResponseSchema.safeParse({ ...recordBase, analysisType: "FEASIBILITY", modelVersion: CURRENT_MODEL_VERSION, inputSnapshot: feasibilityInput, resultSnapshot: feasibilityResult }).success).toBe(true);
+    expect(ExperimentDetailResponseSchema.safeParse({ ...recordBase, analysisType: "FEASIBILITY", modelVersion: PREVIOUS_MODEL_VERSION, inputSnapshot: feasibilityInput, resultSnapshot: feasibilityResult }).success).toBe(true);
     expect(ExperimentDetailResponseSchema.safeParse({ ...recordBase, analysisType: "FEASIBILITY", modelVersion: LEGACY_MODEL_VERSION, inputSnapshot: feasibilityInput, resultSnapshot: { ...feasibilityResult, maxGrossProfitSatang: undefined, shortfallGrossProfitSatang: undefined } }).success).toBe(false);
     expect(ExperimentDetailResponseSchema.safeParse({ ...recordBase, analysisType: "FEASIBILITY", modelVersion: "9.9.9", inputSnapshot: feasibilityInput, resultSnapshot: feasibilityResult }).success).toBe(false);
     expect(ExperimentDetailResponseSchema.safeParse({ ...recordBase, schemaVersion: 2, analysisType: "FEASIBILITY", modelVersion: CURRENT_MODEL_VERSION, inputSnapshot: feasibilityInput, resultSnapshot: feasibilityResult }).success).toBe(false);

@@ -5,12 +5,13 @@ import { formatRatioPercent, formatSatangInput, formatSatangToThb, parseThbToSat
 import { useEvaluationLifecycle } from "../hooks/useEvaluationLifecycle";
 import { ComparisonPanel } from "./ComparisonPanel";
 import { FeasibilityPanel } from "./FeasibilityPanel";
+import { InversePricingPanel } from "./InversePricingPanel";
 import { ReportSaveControl } from "./ReportSaveControl";
 import { useDraftTransfer } from "./DraftTransfer";
 import { DsButton } from "./ds/primitives";
 
 type FormSource = "MANUAL" | "DEMO";
-type StudioMode = "ANALYSIS" | "COMPARISON" | "FEASIBILITY";
+type StudioMode = "ANALYSIS" | "COMPARISON" | "FEASIBILITY" | "INVERSE_PRICING";
 
 function chartWidthPercent(value: string, scale: string) {
   if (BigInt(scale) === 0n) return 0;
@@ -154,6 +155,7 @@ export function DecisionStudio({ hidden = false }: { hidden?: boolean }) {
               ["ANALYSIS", "วิเคราะห์การเงิน"],
               ["COMPARISON", "เปรียบเทียบทางเลือก"],
               ["FEASIBILITY", "ประเมินเป้าหมาย"],
+              ["INVERSE_PRICING", "หาราคาตามเป้ากำไร"],
             ] as const
           ).map(([key, label]) => (
             <DsButton
@@ -182,6 +184,9 @@ export function DecisionStudio({ hidden = false }: { hidden?: boolean }) {
       </div>
       <div hidden={mode !== "FEASIBILITY"}>
         <FeasibilityPanel active={mode === "FEASIBILITY"} initialInput={reusedInput?.analysisType === "FEASIBILITY" ? reusedInput : undefined} />
+      </div>
+      <div hidden={mode !== "INVERSE_PRICING"}>
+        <InversePricingPanel active={mode === "INVERSE_PRICING"} initialInput={reusedInput?.analysisType === "INVERSE_PRICING" ? reusedInput : undefined} />
       </div>
       <div hidden={mode !== "ANALYSIS"}>
 

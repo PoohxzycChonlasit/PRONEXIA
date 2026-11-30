@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import {
   CURRENT_MODEL_VERSION,
-  LEGACY_MODEL_VERSION,
+  SUPPORTED_MODEL_VERSIONS,
   EvaluationInputSchema,
   EvaluationResultSchema,
   ExperimentDetailResponseSchema,
@@ -77,7 +77,7 @@ export class ExperimentsService {
   }
 
   private async readRecord(row: ExperimentRun): Promise<ExperimentRecord> {
-    if ((row.modelVersion !== CURRENT_MODEL_VERSION && row.modelVersion !== LEGACY_MODEL_VERSION) || row.schemaVersion !== SCHEMA_VERSION) {
+    if (!(SUPPORTED_MODEL_VERSIONS as readonly string[]).includes(row.modelVersion) || row.schemaVersion !== SCHEMA_VERSION) {
       throw new ApiFault(409, "UNSUPPORTED_SNAPSHOT_VERSION", "This saved analysis version is not supported");
     }
     const input = EvaluationInputSchema.safeParse(row.inputSnapshot);
@@ -146,8 +146,11 @@ export class ExperimentsService {
       if (!canonicalJsonEqual(request.evaluation.resultSnapshot, authoritativeResult)) {
         throw new ApiFault(409, "REVIEWED_RESULT_MISMATCH", "The reviewed result does not match the current server evaluation", request.saveRequestId);
       }
-      if (authoritativeResult.analysisType === "FEASIBILITY" && authoritativeResult.status === "NOT_EVALUATED") {
-        throw new ApiFault(422, "ANALYSIS_NOT_SAVEABLE", "Choose a feasibility target before saving", request.saveRequestId);
+      const isUnevaluated =
+        (authoritativeResult.analysisType === "FEASIBILITY" || authoritativeResult.analysisType === "INVERSE_PRICING") &&
+        authoritativeResult.status === "NOT_EVALUATED";
+      if (isUnevaluated) {
+        throw new ApiFault(422, "ANALYSIS_NOT_SAVEABLE", "Choose a target before saving", request.saveRequestId);
       }
 
       const created = await prisma.experimentRun.create({

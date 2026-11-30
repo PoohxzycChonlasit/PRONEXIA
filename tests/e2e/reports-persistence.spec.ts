@@ -225,3 +225,162 @@ test("comparison report reuse preserves incompatible stock and price intent", as
   await expect(page.getByRole("table", { name: "ผลการเงินและสต็อกของฐานและทางเลือก" })).toBeVisible();
   expect(reevaluatedScenarioStock).toEqual({ units: 100, compatible: false });
 });
+
+test("inverse pricing saves its exact bounds, reuses as a new draft, and supports keyboard and responsive use", async ({ page }) => {
+  const title = `F09 synthetic ${crypto.randomUUID()}`;
+  let reevaluatedInput: Record<string, unknown> | null = null;
+
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().includes("/api/v1/decisions/evaluate")) {
+      reevaluatedInput = (request.postDataJSON() as { input: Record<string, unknown> }).input;
+    }
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(DECISION_LAB_URL);
+  const mode = page.getByRole("button", { name: "หาราคาตามเป้ากำไร" });
+  await mode.focus();
+  await page.keyboard.press("Enter");
+  await expect(mode).toHaveAttribute("aria-pressed", "true");
+  const demo = page.getByRole("button", { name: "ใส่ข้อมูลสังเคราะห์" });
+  await demo.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#inverse-pricing-cost")).toHaveValue("1300");
+  await expect(page.locator("#inverse-pricing-quantity")).toHaveValue("100");
+  await expect(page.locator("#inverse-pricing-target")).toHaveValue("70000");
+
+  const calculate = page.getByRole("button", { name: "คำนวณราคาตามเป้ากำไร" });
+  await calculate.focus();
+  const calculateOutline = await calculate.evaluate((button) => parseFloat(getComputedStyle(button).outlineWidth));
+  expect(calculateOutline).toBeGreaterThanOrEqual(2);
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("inverse-pricing-recommended-price")).toHaveText("2,000.00 THB");
+  await expect(page.getByTestId("inverse-pricing-gross-profit")).toHaveText("70,000.00 THB");
+  await expect(page.getByTestId("inverse-pricing-surplus")).toHaveText("0.00 THB");
+  await expect(page.getByTestId("inverse-pricing-shortfall")).toHaveText("0.00 THB");
+  expect(reevaluatedInput).toMatchObject({
+    analysisType: "INVERSE_PRICING",
+    salesQuantity: 100,
+    unitCostSatang: "130000",
+    minimumGrossProfitSatang: "7000000",
+    minimumUnitPriceSatang: null,
+    maximumUnitPriceSatang: null,
+  });
+
+  const priceBounds = page.getByRole("img", { name: /กรอบราคาธุรกิจ/ });
+  for (const width of [320, 390, 768, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(priceBounds).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `F09 page width at ${width}px`).toBeLessThanOrEqual(width);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await priceBounds.focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(priceBounds).toBeFocused();
+  const chartFocus = await priceBounds.evaluate((element) => parseFloat(getComputedStyle(element).outlineWidth));
+  expect(chartFocus).toBeGreaterThanOrEqual(2);
+
+  await page.locator("#inverse-pricing-report-title").fill(title);
+  const saveResponsePromise = page.waitForResponse((response) =>
+    response.request().method() === "POST" && new URL(response.url()).pathname === "/api/v1/experiments",
+  );
+  await page.getByRole("button", { name: "บันทึกรายงาน" }).click();
+  const saveResponse = await saveResponsePromise;
+  expect([200, 201]).toContain(saveResponse.status());
+  const savedRecord = await saveResponse.json() as { id: string };
+  cleanupIds.push(savedRecord.id);
+  await expect(page.getByRole("region", { name: "บันทึกผลการวิเคราะห์" }).getByRole("status")).toContainText("บันทึกผลการวิเคราะห์แล้ว");
+
+  await page.getByRole("navigation", { name: "พื้นที่ทำงานหลัก" }).getByRole("link", { name: "รายงาน", exact: true }).click();
+  const row = page.getByRole("row").filter({ hasText: title });
+  await expect(row).toBeVisible({ timeout: 20_000 });
+  await expect(row).toContainText("หาราคาตามเป้ากำไร");
+  await expect(row).toContainText("1.2.0");
+  await row.getByRole("link", { name: title }).click();
+  await expect(page.locator("main:visible h1")).toHaveText(title);
+  await expect(page.getByText("ผลคำนวณราคาตามเป้ากำไร · ภาพบันทึกเดิม")).toBeVisible();
+  const savedResult = page.getByRole("region", { name: "ผลที่บันทึกไว้" });
+  await expect(savedResult.getByText("ราคาขั้นต่ำที่ระบบรองรับ")).toBeVisible();
+  await expect(savedResult.getByText("ช่วงราคาที่ระบบรองรับ")).toBeVisible();
+  await expect(savedResult.getByText("กำไรขั้นต้นสูงกว่าเป้า")).toBeVisible();
+  await expect(savedResult.getByText("กำไรขั้นต้นที่ยังขาดจากเป้า")).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "ข้อมูลและสมมติฐานของรายงาน" }).getByText("จำนวนขายคงที่")).toBeVisible();
+
+  await page.getByRole("button", { name: "ใช้ข้อมูลนี้เป็นร่างใหม่" }).click();
+  const replaceDialog = page.getByRole("dialog", { name: "แทนที่แบบร่างปัจจุบันหรือไม่" });
+  await expect(replaceDialog).toBeVisible();
+  const replaceButton = replaceDialog.getByRole("button", { name: "แทนที่แบบร่าง" });
+  await replaceButton.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(DECISION_LAB_URL);
+  await expect(page.getByRole("button", { name: "หาราคาตามเป้ากำไร" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#inverse-pricing-cost")).toHaveValue("1300");
+  await expect(page.locator("#inverse-pricing-quantity")).toHaveValue("100");
+  await expect(page.locator("#inverse-pricing-target")).toHaveValue("70000");
+  await expect(page.getByTestId("inverse-pricing-result-content")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "บันทึกรายงาน" })).toBeDisabled();
+  await page.getByRole("button", { name: "คำนวณราคาตามเป้ากำไร" }).click();
+  await expect(page.getByTestId("inverse-pricing-recommended-price")).toHaveText("2,000.00 THB");
+  expect(reevaluatedInput).toMatchObject({
+    analysisType: "INVERSE_PRICING",
+    salesQuantity: 100,
+    unitCostSatang: "130000",
+    minimumGrossProfitSatang: "7000000",
+  });
+
+  await page.getByRole("navigation", { name: "พื้นที่ทำงานหลัก" }).getByRole("link", { name: "รายงาน", exact: true }).click();
+  await expect(row).toBeVisible({ timeout: 20_000 });
+  const deleteButton = row.getByRole("button", { name: `ลบรายงาน ${title}` });
+  await deleteButton.focus();
+  await page.keyboard.press("Enter");
+  const deleteDialog = page.getByRole("dialog", { name: "ลบรายงานนี้หรือไม่" });
+  await expect(deleteDialog).toBeVisible();
+  const confirmDelete = deleteDialog.getByRole("button", { name: "ยืนยันลบ" });
+  await confirmDelete.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toContainText("ลบรายงานที่เลือกแล้ว");
+  await expect(row).toHaveCount(0);
+  const cleanupIndex = cleanupIds.indexOf(savedRecord.id);
+  if (cleanupIndex >= 0) cleanupIds.splice(cleanupIndex, 1);
+});
+
+test("F09 zero-quantity finite interval wording survives in the saved report detail", async ({ page }) => {
+  const title = `F09 zero quantity ${crypto.randomUUID()}`;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(DECISION_LAB_URL);
+  await page.getByRole("button", { name: "หาราคาตามเป้ากำไร" }).click();
+  await page.getByRole("button", { name: "ใส่ข้อมูลสังเคราะห์" }).click();
+  await page.locator("#inverse-pricing-quantity").fill("0");
+  await page.locator("#inverse-pricing-target").fill("0");
+  await page.getByRole("button", { name: "คำนวณราคาตามเป้ากำไร" }).click();
+  await expect(page.getByTestId("inverse-pricing-recommended-price")).toHaveText("ไม่ต้องเลือกราคาเมื่อจำนวนขายเป็นศูนย์");
+
+  await page.locator("#inverse-pricing-report-title").fill(title);
+  const saveResponsePromise = page.waitForResponse((response) =>
+    response.request().method() === "POST" && new URL(response.url()).pathname === "/api/v1/experiments",
+  );
+  await page.getByRole("button", { name: "บันทึกรายงาน" }).click();
+  const saveResponse = await saveResponsePromise;
+  expect([200, 201]).toContain(saveResponse.status());
+  const savedRecord = await saveResponse.json() as { id: string };
+  cleanupIds.push(savedRecord.id);
+
+  await page.getByRole("navigation", { name: "พื้นที่ทำงานหลัก" }).getByRole("link", { name: "รายงาน", exact: true }).click();
+  const row = page.getByRole("row").filter({ hasText: title });
+  await expect(row).toBeVisible({ timeout: 20_000 });
+  await row.getByRole("link", { name: title }).click();
+  const savedResult = page.getByRole("region", { name: "ผลที่บันทึกไว้" });
+  await expect(savedResult.getByText("ไม่ต้องเลือกราคาเมื่อจำนวนขายเป็นศูนย์", { exact: true })).toBeVisible();
+
+  await page.getByRole("navigation", { name: "พื้นที่ทำงานหลัก" }).getByRole("link", { name: "รายงาน", exact: true }).click();
+  const deleteButton = row.getByRole("button", { name: `ลบรายงาน ${title}` });
+  await deleteButton.click();
+  const deleteDialog = page.getByRole("dialog", { name: "ลบรายงานนี้หรือไม่" });
+  await expect(deleteDialog).toBeVisible();
+  await deleteDialog.getByRole("button", { name: "ยืนยันลบ" }).click();
+  await expect(page.getByRole("status")).toContainText("ลบรายงานที่เลือกแล้ว");
+  await expect(row).toHaveCount(0);
+  const cleanupIndex = cleanupIds.indexOf(savedRecord.id);
+  if (cleanupIndex >= 0) cleanupIds.splice(cleanupIndex, 1);
+});

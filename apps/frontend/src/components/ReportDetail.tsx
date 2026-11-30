@@ -45,6 +45,62 @@ function profitTone(value: string | null) {
   return BigInt(value) < 0n ? "text-[var(--px-negative-text)]" : "text-[var(--px-forest)]";
 }
 
+type InversePricingResult = Extract<ExperimentRecord["resultSnapshot"], { analysisType: "INVERSE_PRICING" }>;
+
+const endpointReasonText: Record<string, string> = {
+  NONNEGATIVE_PRICE_FLOOR: "ราคาต้องไม่ต่ำกว่าศูนย์",
+  USER_MINIMUM_PRICE: "ราคาขั้นต่ำของธุรกิจ",
+  GROSS_PROFIT_TARGET: "เป้ากำไรขั้นต้น",
+  USER_MAXIMUM_PRICE: "ราคาสูงสุดของธุรกิจ",
+  SUPPORTED_PRICE_CAP: "ขีดจำกัดราคาที่ระบบรองรับ",
+};
+
+const emptyIntervalReasonText: Record<string, string> = {
+  POSITIVE_TARGET_WITH_ZERO_QUANTITY: "จำนวนขายเป็นศูนย์ จึงทำกำไรตามเป้าที่เป็นบวกไม่ได้",
+  MINIMUM_PRICE_EXCEEDS_USER_MAXIMUM: "ราคาขั้นต่ำที่ต้องใช้สูงกว่าราคาสูงสุดของธุรกิจ",
+  MINIMUM_PRICE_EXCEEDS_SUPPORTED_CAP: "ราคาขั้นต่ำที่ต้องใช้สูงกว่าขีดจำกัดราคาที่ระบบรองรับ",
+  TARGET_EXCEEDS_MAXIMUM_POSSIBLE_GROSS_PROFIT: "เป้ากำไรสูงกว่ากำไรสูงสุดภายในเพดานราคาที่ระบุ",
+};
+
+function savedEndpointDescription(endpoint: { satang: string; reasons: string[] }) {
+  return `${formatSatangToThb(endpoint.satang)} · ${endpoint.reasons.map((reason) => endpointReasonText[reason] ?? reason).join(" / ")}`;
+}
+
+function savedIntervalDescription(interval: InversePricingResult["businessPriceInterval"]) {
+  if (interval.kind === "FINITE") {
+    return `ตั้งแต่ ${savedEndpointDescription(interval.minimum)} ถึง ${savedEndpointDescription(interval.maximum)}`;
+  }
+  if (interval.kind === "UNBOUNDED") return `ตั้งแต่ ${savedEndpointDescription(interval.minimum)} ขึ้นไป ไม่มีเพดานธุรกิจที่ระบุ`;
+  if (interval.kind === "EMPTY") {
+    const floor = interval.minimum ? ` · ค่าขั้นต่ำ ${savedEndpointDescription(interval.minimum)}` : "";
+    const cap = interval.maximum ? ` · เพดาน ${savedEndpointDescription(interval.maximum)}` : "";
+    return `ไม่มีช่วงราคา: ${emptyIntervalReasonText[interval.reason] ?? interval.reason}${floor}${cap}`;
+  }
+  if (interval.kind === "UNKNOWN") return "ยังระบุช่วงราคาไม่ได้ เพราะไม่ทราบต้นทุนต่อชิ้น";
+  return "ยังไม่ได้เลือกเป้ากำไรขั้นต้น";
+}
+
+function savedInverseStatus(result: InversePricingResult) {
+  if (result.status === "NOT_EVALUATED") return "ยังไม่ได้เลือกเป้ากำไรขั้นต้น";
+  if (result.status === "INFEASIBLE") return savedIntervalDescription(result.businessPriceInterval);
+  if (result.status === "PARTIAL" && result.supportedPriceInterval.kind === "EMPTY") {
+    return `เป้าหมายเกินขอบเขตราคาที่ระบบรองรับ: ${savedIntervalDescription(result.supportedPriceInterval)}`;
+  }
+  if (result.status === "PARTIAL") return "ยังระบุช่วงราคาหรือผลการเงินได้ไม่ครบ เพราะยังไม่ทราบต้นทุนต่อชิ้น";
+  return "มีช่วงราคาที่เป็นไปตามเป้ากำไรและขอบเขตที่ระบุ";
+}
+
+function savedInverseLimitation(code: string) {
+  if (code === "NO_TARGET_SELECTED") return "ยังไม่ได้เลือกเป้ากำไร จึงไม่มีช่วงราคาหรือผลการเงินให้บันทึก";
+  if (code === "POSITIVE_GROSS_PROFIT_TARGET_WITH_ZERO_QUANTITY") return "จำนวนขายเป็นศูนย์ ทำให้กำไรขั้นต้นเป็นศูนย์ไม่ว่าราคาต่อชิ้นจะเป็นเท่าใด";
+  if (code === "UNIT_COST_UNKNOWN_FOR_INVERSE_PRICING") return "ยังไม่ทราบต้นทุนต่อชิ้น จึงคำนวณราคาที่ทำให้ถึงเป้ากำไรไม่ได้";
+  if (code === "MINIMUM_REQUIRED_PRICE_EXCEEDS_BUSINESS_MAXIMUM") return "ราคาที่ต้องใช้สูงกว่าราคาสูงสุดของธุรกิจที่ระบุ";
+  if (code === "MINIMUM_REQUIRED_PRICE_OUTSIDE_SUPPORTED_DOMAIN") return "ราคาที่ต้องใช้สูงกว่าขีดจำกัดราคาที่ระบบรองรับ";
+  if (code === "BUSINESS_PRICE_BOUNDS_OUTSIDE_SUPPORTED_DOMAIN") return "ขอบเขตราคาของธุรกิจอยู่นอกช่วงราคาที่ระบบรองรับ";
+  if (code === "TARGET_EXCEEDS_MAXIMUM_POSSIBLE_GROSS_PROFIT") return "เป้ากำไรสูงกว่ากำไรสูงสุดภายในเพดานราคาที่ระบุ";
+  return code;
+}
+
 export function ReportDetail() {
   const params = useParams<{ id: string }>();
   const id = params.id;
@@ -106,7 +162,7 @@ export function ReportDetail() {
 
   const input = record.inputSnapshot;
   const result = record.resultSnapshot;
-  const analysisTitle = { ANALYSIS: "ผลวิเคราะห์การเงิน", COMPARISON: "ผลเปรียบเทียบทางเลือก", FEASIBILITY: "ผลประเมินเป้าหมาย" }[result.analysisType];
+  const analysisTitle = { ANALYSIS: "ผลวิเคราะห์การเงิน", COMPARISON: "ผลเปรียบเทียบทางเลือก", FEASIBILITY: "ผลประเมินเป้าหมาย", INVERSE_PRICING: "ผลคำนวณราคาตามเป้ากำไร" }[result.analysisType];
 
   function reuse() {
     if (saveInFlight) return;
@@ -223,6 +279,31 @@ export function ReportDetail() {
                 {result.limitations.map((limitation) => <Metric key={limitation} label="ข้อจำกัด" value={formatFeasibilityNote(limitation)} />)}
               </dl>
             </>}
+
+            {result.analysisType === "INVERSE_PRICING" && input.analysisType === "INVERSE_PRICING" && <>
+              <dl className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
+                <LeadMetric label="สถานะตามเงื่อนไข" value={savedInverseStatus(result)} valueClassName={result.status === "INFEASIBLE" ? "text-[var(--px-negative-text)]" : result.status === "PARTIAL" ? "text-[var(--px-unknown-text)]" : "text-[var(--px-forest)]"} />
+                <LeadMetric label="ราคาขั้นต่ำที่ระบบรองรับ" value={input.salesQuantity === 0 && result.status === "FEASIBLE" && result.supportedPriceInterval.kind === "FINITE" ? "ไม่ต้องเลือกราคาเมื่อจำนวนขายเป็นศูนย์" : result.recommendedUnitPriceSatang === null ? "ไม่มีราคาที่ระบบแสดงได้" : formatSatangToThb(result.recommendedUnitPriceSatang)} />
+              </dl>
+              <dl className="mt-4 grid min-w-0 gap-x-8 sm:grid-cols-2">
+                <Metric label="เป้ากำไรขั้นต้นขั้นต่ำ" value={input.minimumGrossProfitSatang === null ? "ไม่ได้กำหนด" : formatSatangToThb(input.minimumGrossProfitSatang)} />
+                <Metric label="ราคาขั้นต่ำจากเป้ากำไร ก่อนใช้กรอบธุรกิจ" value={result.minimumRequiredUnitPriceSatang === null ? "ยังระบุไม่ได้" : formatSatangToThb(result.minimumRequiredUnitPriceSatang)} />
+                <Metric label="ช่วงราคาตามกรอบธุรกิจ" value={savedIntervalDescription(result.businessPriceInterval)} />
+                <Metric label="ช่วงราคาที่ระบบรองรับ" value={savedIntervalDescription(result.supportedPriceInterval)} />
+                <Metric label="กำไรขั้นต้นสูงกว่าเป้า" value={result.grossProfitSurplusSatang === null ? "ยังระบุไม่ได้" : formatSatangToThb(result.grossProfitSurplusSatang)} />
+                <Metric label="กำไรขั้นต้นที่ยังขาดจากเป้า" value={result.grossProfitShortfallSatang === null ? "ยังระบุไม่ได้" : formatSatangToThb(result.grossProfitShortfallSatang)} />
+                {result.result && <>
+                  <Metric label="ราคาที่ใช้คำนวณ" value={result.result.unitPriceSatang === null ? "ไม่มีราคาที่ต้องระบุเมื่อจำนวนขายเป็นศูนย์" : formatSatangToThb(result.result.unitPriceSatang)} />
+                  <Metric label="รายรับ" value={formatSatangToThb(result.result.revenueSatang)} />
+                  <Metric label="ต้นทุนขาย" value={result.result.cogsSatang === null ? "ยังระบุไม่ได้" : formatSatangToThb(result.result.cogsSatang)} />
+                  <Metric label="กำไรขั้นต้น" value={result.result.grossProfitSatang === null ? "ยังระบุไม่ได้" : formatSatangToThb(result.result.grossProfitSatang)} valueClassName={profitTone(result.result.grossProfitSatang)} />
+                  <Metric label="อัตรากำไรขั้นต้น" value={result.result.grossMargin === null ? "คำนวณไม่ได้ เพราะรายรับเป็นศูนย์" : formatRatioPercent(result.result.grossMargin)} />
+                  <Metric label="ความครบถ้วนของผล" value={result.result.completeness === "COMPLETE" ? "ครบถ้วน" : "บางส่วน"} />
+                </>}
+                {result.limitations.map((limitation) => <Metric key={limitation} label="ข้อจำกัด" value={savedInverseLimitation(limitation)} />)}
+              </dl>
+              <p className="mt-4 rounded-lg border-l-2 border-[var(--px-citron)] bg-[var(--px-surface-raised)] p-4 text-sm leading-6">จำนวนขายในภาพบันทึกเป็นสมมติฐานคงที่ ผลนี้ไม่จำลองการตอบสนองของลูกค้าต่อราคา และไม่ใช่การพยากรณ์หรือข้อสรุปเชิงสาเหตุ</p>
+            </>}
         </section>
 
         <aside className="min-w-0 space-y-4" aria-label="ข้อมูลและสมมติฐานของรายงาน">
@@ -252,6 +333,13 @@ export function ReportDetail() {
                 <Metric label="สต็อกที่ระบุ" value={input.availableStock === null ? "ไม่ระบุ" : `${input.availableStock.toLocaleString("th-TH")} ชิ้น`} />
                 <Metric label="เป้ารายได้ขั้นต่ำ" value={input.minimumRevenueSatang === null ? "ไม่ได้กำหนด" : formatSatangToThb(input.minimumRevenueSatang)} />
                 <Metric label="เป้ากำไรขั้นต้นขั้นต่ำ" value={input.minimumGrossProfitSatang === null ? "ไม่ได้กำหนด" : formatSatangToThb(input.minimumGrossProfitSatang)} />
+              </>}
+              {input.analysisType === "INVERSE_PRICING" && <>
+                <Metric label="ต้นทุนต่อชิ้น" value={input.unitCostSatang === null ? "ไม่ทราบ" : formatSatangToThb(input.unitCostSatang)} />
+                <Metric label="จำนวนขายคงที่" value={`${input.salesQuantity.toLocaleString("th-TH")} ชิ้น`} />
+                <Metric label="เป้ากำไรขั้นต้นขั้นต่ำ" value={input.minimumGrossProfitSatang === null ? "ไม่ได้กำหนด" : formatSatangToThb(input.minimumGrossProfitSatang)} />
+                <Metric label="ราคาขั้นต่ำของธุรกิจ" value={input.minimumUnitPriceSatang == null ? "ไม่ได้กำหนด" : formatSatangToThb(input.minimumUnitPriceSatang)} />
+                <Metric label="ราคาสูงสุดของธุรกิจ" value={input.maximumUnitPriceSatang == null ? "ไม่ได้กำหนด" : formatSatangToThb(input.maximumUnitPriceSatang)} />
               </>}
             </dl>
           </section>

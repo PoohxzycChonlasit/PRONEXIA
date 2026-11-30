@@ -49,11 +49,13 @@ The current Experience V2 Home is at `http://127.0.0.1:3000/`; Decision Lab anal
 - **Financial Analysis (`ANALYSIS`):** Manual and synthetic Fashion & Apparel demo inputs, unknown unit cost support, exact `BigInt` satang arithmetic, exact rational gross margin, and explicit assumptions/limitations.
 - **Scenario Comparison (`COMPARISON`):** Baseline vs. editable scenario with direct price or discount-percentage (`DISCOUNT_BPS`) pricing, absolute/relative deltas, and percentage-point margin deltas.
 - **Target Feasibility (`FEASIBILITY`):** Optional revenue and signed gross profit targets, stock constraints, and exact integer feasibility intervals. The result distinguishes incomplete inputs, infeasible bounds and an omitted target.
+- **Inverse Pricing (`INVERSE_PRICING`):** Exact supported and business price intervals for a fixed quantity, unit cost and gross-profit target, with explicit bounds and assumptions. This is conditional arithmetic, not a demand forecast.
 - **Same-Origin Gateway & Security:** Loopback-bound NestJS API (`127.0.0.1:3001`) protected by `GatewayGuard` (`Host`, `Origin`, and timing-safe `x-pronexia-internal-secret`) behind a Next.js App Router proxy (`/api/v1/decisions/evaluate`).
 - **Design System (`/design-system`):** Interactive Graphite, Citron, Canvas, and Forest component showcase.
 
 ### Current Limitations
 - **Persistence:** Evaluation works without PostgreSQL. Reports require the isolated database. A delayed retry after a confirmed deletion can recreate a current-model report because idempotency lasts for the lifetime of the stored row.
+- **F09 database boundary:** The additive analysis-type migration is applied only to isolated `pronexia_test`. `pronexia_dev` has not been migrated for F09; do not use the standard `.env`/dev database for F09 persistence or claim the F09 save workflow is ready there.
 - **Scope:** Single-user local MVP; no POS/ERP integration, no authentication, and no demand forecasting.
 
 ### HTTPS-origin compatibility
@@ -108,6 +110,18 @@ Run the migration only when setting up an authorized, verified dev database. For
 To try the synthetic workflow, load the cotton-shirt example. Analysis should report THB 200,000 revenue and THB 70,000 gross profit. Comparison shows a margin change of −65/9 percentage points. Feasibility shows 140–150 units for the default target. Save explicitly, then open Reports and try reusing that snapshot. Reuse requires another evaluation before saving. Use a synthetic report to try canceling and confirming deletion.
 
 Set the isolated test credentials in `.env.test` and run `npm run db:migrate:test` before `npm run verify`. Browser verification uses an existing Chrome installation.
+
+For an F09 walkthrough, use only the verified `pronexia_test` target. The additive F09 constraint is not installed in `pronexia_dev`; the standard `.env` backend command must not be used for F09 persistence. Use the built production app and confirm loopback ports 3000 and 3001 are free. The backend command below calls the existing `verifyIsolatedTestTarget` guard in the same process before assigning the database URL or importing the application; it refuses a missing or unexpected test target, a role that can connect to dev, or mismatched privileges. It performs no migration. Keep `APP_ORIGIN` and `INTERNAL_API_SECRET` consistent with `.env` for both processes and do not supply conflicting shell overrides.
+
+```powershell
+# Terminal 1 — verify the live test target before connecting the application.
+node --env-file-if-exists=.env --env-file-if-exists=.env.test --input-type=module -e "const url=process.env.TEST_DATABASE_URL; if(!url) throw Error('TEST_DATABASE_URL is required'); const {verifyIsolatedTestTarget}=await import('./apps/backend/dist/src/database/test-database-guard.js'); await verifyIsolatedTestTarget(url,'pronexia_test_app'); process.env.DATABASE_URL=url; process.env.MIGRATION_DATABASE_URL=''; process.env.TEST_DATABASE_URL=''; process.env.TEST_MIGRATION_DATABASE_URL=''; await import('./apps/backend/dist/src/main.js')"
+
+# Terminal 2 — frontend uses the normal same-origin gateway settings only.
+npm run start:frontend
+```
+
+Open `http://127.0.0.1:3000/decision-lab`. Stop each process with `Ctrl+C` in its own terminal. Backend health is `http://127.0.0.1:3001/api/v1/health`. Do not run `npm run db:migrate` for this walkthrough.
 
 ---
 

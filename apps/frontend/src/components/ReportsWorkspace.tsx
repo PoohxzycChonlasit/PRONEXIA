@@ -11,7 +11,7 @@ import {
 } from "@pronexia/contracts";
 import { DsButton, DsNotice } from "./ds/primitives";
 
-const MODE_LABELS = { ANALYSIS: "วิเคราะห์การเงิน", COMPARISON: "เปรียบเทียบทางเลือก", FEASIBILITY: "ประเมินเป้าหมาย" };
+const MODE_LABELS = { ANALYSIS: "วิเคราะห์การเงิน", COMPARISON: "เปรียบเทียบทางเลือก", FEASIBILITY: "ประเมินเป้าหมาย", INVERSE_PRICING: "หาราคาตามเป้ากำไร" };
 const dateFormat = new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" });
 
 export function ReportsWorkspace() {

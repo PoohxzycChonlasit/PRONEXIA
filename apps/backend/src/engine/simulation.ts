@@ -4,28 +4,51 @@ import type {
   EvaluationResult,
   FinancialResult,
   FeasibilityInput,
+  InversePricingInput,
 } from "@pronexia/contracts";
 import { CURRENT_MODEL_VERSION } from "@pronexia/contracts";
 import { addRatios, ceilDiv, discountPrice, floorDiv, ratio, subtractRatios } from "./integer.js";
 
 type CaseInput = {
-  unitPriceSatang: string;
+  unitPriceSatang: string | null;
   unitCostSatang: string | null;
   salesQuantity: number;
   availableStock: { units: number; compatible: boolean } | null;
 };
 
+type CaseOptions = {
+  allowUnpricedZeroQuantity?: boolean;
+  includeStockMetrics?: boolean;
+};
+
+type InverseFinancialResult = Omit<FinancialResult, "unitPriceSatang"> & { unitPriceSatang: string | null };
+
+function evaluateCase(
+  input: CaseInput & { unitPriceSatang: string },
+  quantityEvidence: "ASSUMPTION" | "REPORTED_OBSERVATION",
+  options?: CaseOptions,
+): FinancialResult;
+function evaluateCase(
+  input: CaseInput & { unitPriceSatang: null },
+  quantityEvidence: "ASSUMPTION" | "REPORTED_OBSERVATION",
+  options: CaseOptions & { allowUnpricedZeroQuantity: true },
+): InverseFinancialResult;
+
 function evaluateCase(
   input: CaseInput,
   quantityEvidence: "ASSUMPTION" | "REPORTED_OBSERVATION",
-): FinancialResult {
-  const price = BigInt(input.unitPriceSatang);
+  options: CaseOptions = {},
+): FinancialResult | InverseFinancialResult {
+  if (input.unitPriceSatang === null && (!options.allowUnpricedZeroQuantity || input.salesQuantity !== 0)) {
+    throw new RangeError("An unpriced case requires zero quantity");
+  }
+  const price = input.unitPriceSatang === null ? 0n : BigInt(input.unitPriceSatang);
   const quantity = BigInt(input.salesQuantity);
   const cost = input.unitCostSatang === null ? null : BigInt(input.unitCostSatang);
   const revenue = price * quantity;
   const cogs = cost === null ? (quantity === 0n ? 0n : null) : cost * quantity;
   const grossProfit = cogs === null ? null : revenue - cogs;
-  const stock = input.availableStock;
+  const stock = options.includeStockMetrics === false ? null : input.availableStock;
   const historicalExceedsCurrent =
     quantityEvidence === "REPORTED_OBSERVATION" && stock?.compatible === true && input.salesQuantity > stock.units;
   const remainingStock =
@@ -36,9 +59,11 @@ function evaluateCase(
   if (grossProfit === null) unavailable.push({ metric: "grossProfit", reason: "UNIT_COST_UNKNOWN" });
   if (revenue === 0n) unavailable.push({ metric: "grossMargin", reason: "ZERO_REVENUE" });
   else if (grossProfit === null) unavailable.push({ metric: "grossMargin", reason: "GROSS_PROFIT_UNKNOWN" });
-  if (stock === null) unavailable.push({ metric: "remainingStock", reason: "STOCK_UNKNOWN" });
-  else if (!stock.compatible) unavailable.push({ metric: "remainingStock", reason: "STOCK_CONTEXT_INCOMPATIBLE" });
-  else if (historicalExceedsCurrent) unavailable.push({ metric: "remainingStock", reason: "HISTORICAL_SALES_EXCEED_CURRENT_STOCK" });
+  if (options.includeStockMetrics !== false) {
+    if (stock === null) unavailable.push({ metric: "remainingStock", reason: "STOCK_UNKNOWN" });
+    else if (!stock.compatible) unavailable.push({ metric: "remainingStock", reason: "STOCK_CONTEXT_INCOMPATIBLE" });
+    else if (historicalExceedsCurrent) unavailable.push({ metric: "remainingStock", reason: "HISTORICAL_SALES_EXCEED_CURRENT_STOCK" });
+  }
 
   return {
     unitPriceSatang: input.unitPriceSatang,
@@ -240,6 +265,297 @@ function solveFeasibility(input: FeasibilityInput): EvaluationResult {
   };
 }
 
+const MAX_SUPPORTED_UNIT_PRICE_SATANG = 1_000_000_000_000n;
+
+type PriceEndpointReason =
+  | "NONNEGATIVE_PRICE_FLOOR"
+  | "USER_MINIMUM_PRICE"
+  | "GROSS_PROFIT_TARGET"
+  | "USER_MAXIMUM_PRICE"
+  | "SUPPORTED_PRICE_CAP";
+type EmptyPriceIntervalReason =
+  | "POSITIVE_TARGET_WITH_ZERO_QUANTITY"
+  | "MINIMUM_PRICE_EXCEEDS_USER_MAXIMUM"
+  | "MINIMUM_PRICE_EXCEEDS_SUPPORTED_CAP"
+  | "TARGET_EXCEEDS_MAXIMUM_POSSIBLE_GROSS_PROFIT";
+
+type PriceEndpoint = { satang: string; reasons: PriceEndpointReason[] };
+type BusinessPriceInterval =
+  | { kind: "FINITE"; minimum: PriceEndpoint; maximum: PriceEndpoint }
+  | { kind: "UNBOUNDED"; minimum: PriceEndpoint }
+  | { kind: "EMPTY"; reason: EmptyPriceIntervalReason; minimum: PriceEndpoint | null; maximum: PriceEndpoint | null }
+  | { kind: "UNKNOWN"; reason: "UNIT_COST_UNKNOWN_FOR_INVERSE_PRICING" }
+  | { kind: "NOT_EVALUATED"; reason: "NO_TARGET_SELECTED" };
+type SupportedPriceEndpoint = PriceEndpoint;
+type SupportedPriceInterval =
+  | { kind: "FINITE"; minimum: SupportedPriceEndpoint; maximum: SupportedPriceEndpoint }
+  | { kind: "EMPTY"; reason: EmptyPriceIntervalReason; minimum: SupportedPriceEndpoint | null; maximum: SupportedPriceEndpoint | null }
+  | { kind: "UNKNOWN"; reason: "UNIT_COST_UNKNOWN_FOR_INVERSE_PRICING" }
+  | { kind: "NOT_EVALUATED"; reason: "NO_TARGET_SELECTED" };
+
+type EndpointCandidate = { value: bigint; reason: PriceEndpointReason };
+
+function maximumPriceEndpoint(candidates: EndpointCandidate[]): PriceEndpoint {
+  const value = candidates.reduce((maximum, candidate) => candidate.value > maximum ? candidate.value : maximum, candidates[0]!.value);
+  return {
+    satang: value.toString(),
+    reasons: candidates.filter((candidate) => candidate.value === value).map((candidate) => candidate.reason),
+  };
+}
+
+function minimumPriceEndpoint(candidates: EndpointCandidate[]): PriceEndpoint {
+  const value = candidates.reduce((minimum, candidate) => candidate.value < minimum ? candidate.value : minimum, candidates[0]!.value);
+  return {
+    satang: value.toString(),
+    reasons: candidates.filter((candidate) => candidate.value === value).map((candidate) => candidate.reason),
+  };
+}
+
+function businessLowerEndpoint(input: InversePricingInput, minimumRequiredPrice?: bigint): PriceEndpoint {
+  const candidates: EndpointCandidate[] = [
+    { value: 0n, reason: "NONNEGATIVE_PRICE_FLOOR" },
+  ];
+  if (input.minimumUnitPriceSatang !== null && input.minimumUnitPriceSatang !== undefined) {
+    candidates.push({ value: BigInt(input.minimumUnitPriceSatang), reason: "USER_MINIMUM_PRICE" });
+  }
+  if (minimumRequiredPrice !== undefined) {
+    candidates.push({ value: minimumRequiredPrice, reason: "GROSS_PROFIT_TARGET" });
+  }
+  return maximumPriceEndpoint(candidates);
+}
+
+function userMaximumEndpoint(value: bigint): PriceEndpoint {
+  return { satang: value.toString(), reasons: ["USER_MAXIMUM_PRICE"] };
+}
+
+function supportedMaximumEndpoint(userMaximum: bigint | null): PriceEndpoint {
+  const candidates: EndpointCandidate[] = [];
+  if (userMaximum !== null) candidates.push({ value: userMaximum, reason: "USER_MAXIMUM_PRICE" });
+  candidates.push({ value: MAX_SUPPORTED_UNIT_PRICE_SATANG, reason: "SUPPORTED_PRICE_CAP" });
+  return minimumPriceEndpoint(candidates);
+}
+
+function supportedEndpoint(endpoint: PriceEndpoint): SupportedPriceEndpoint {
+  return { satang: endpoint.satang, reasons: endpoint.reasons };
+}
+
+function solveInversePricing(input: InversePricingInput): EvaluationResult {
+  const targetValue = input.minimumGrossProfitSatang;
+  if (targetValue === null) {
+    return {
+      analysisType: "INVERSE_PRICING",
+      status: "NOT_EVALUATED",
+      completeness: "COMPLETE",
+      businessFeasible: null,
+      supportedFeasible: null,
+      minimumRequiredUnitPriceSatang: null,
+      recommendedUnitPriceSatang: null,
+      businessPriceInterval: { kind: "NOT_EVALUATED", reason: "NO_TARGET_SELECTED" },
+      supportedPriceInterval: { kind: "NOT_EVALUATED", reason: "NO_TARGET_SELECTED" },
+      grossProfitSurplusSatang: null,
+      grossProfitShortfallSatang: null,
+      result: null,
+      limitations: ["NO_TARGET_SELECTED"],
+    };
+  }
+
+  const target = BigInt(targetValue);
+  const businessMaximum = input.maximumUnitPriceSatang === null || input.maximumUnitPriceSatang === undefined
+    ? null
+    : BigInt(input.maximumUnitPriceSatang);
+  const upperSupportedEndpoint = supportedMaximumEndpoint(businessMaximum);
+  const upperSupported = BigInt(upperSupportedEndpoint.satang);
+
+  if (input.salesQuantity === 0) {
+    const businessFeasible = target <= 0n;
+    const lowerBusinessEndpoint = businessLowerEndpoint(input);
+    const upperBusinessEndpoint = businessMaximum === null ? null : userMaximumEndpoint(businessMaximum);
+    const businessPriceInterval: BusinessPriceInterval = !businessFeasible
+      ? { kind: "EMPTY", reason: "POSITIVE_TARGET_WITH_ZERO_QUANTITY", minimum: null, maximum: null }
+      : upperBusinessEndpoint === null
+        ? { kind: "UNBOUNDED", minimum: lowerBusinessEndpoint }
+        : { kind: "FINITE", minimum: lowerBusinessEndpoint, maximum: upperBusinessEndpoint };
+    const supportedFeasible = businessFeasible;
+    const supportedPriceInterval: SupportedPriceInterval = !supportedFeasible
+      ? { kind: "EMPTY", reason: "POSITIVE_TARGET_WITH_ZERO_QUANTITY", minimum: null, maximum: null }
+      : {
+          kind: "FINITE",
+          minimum: supportedEndpoint(lowerBusinessEndpoint),
+          maximum: upperSupportedEndpoint,
+        };
+    const result = evaluateCase(
+      {
+        unitPriceSatang: null,
+        unitCostSatang: input.unitCostSatang,
+        salesQuantity: 0,
+        availableStock: null,
+      },
+      input.context.quantityEvidence,
+      { allowUnpricedZeroQuantity: true, includeStockMetrics: false },
+    );
+    const limitations = businessFeasible
+      ? []
+      : ["POSITIVE_GROSS_PROFIT_TARGET_WITH_ZERO_QUANTITY"];
+    const grossProfitSurplus = businessFeasible ? -target : 0n;
+    const grossProfitShortfall = businessFeasible ? 0n : target;
+    return {
+      analysisType: "INVERSE_PRICING",
+      status: businessFeasible ? "FEASIBLE" : "INFEASIBLE",
+      completeness: "COMPLETE",
+      businessFeasible,
+      supportedFeasible,
+      minimumRequiredUnitPriceSatang: null,
+      recommendedUnitPriceSatang: null,
+      businessPriceInterval,
+      supportedPriceInterval,
+      grossProfitSurplusSatang: grossProfitSurplus.toString(),
+      grossProfitShortfallSatang: grossProfitShortfall.toString(),
+      result,
+      limitations,
+    };
+  }
+
+  if (input.unitCostSatang === null) {
+    const quantity = BigInt(input.salesQuantity);
+    const businessImpossible = businessMaximum !== null && target > quantity * businessMaximum;
+    const supportedImpossible = target > quantity * upperSupported;
+    const businessPriceInterval: BusinessPriceInterval = businessImpossible
+      ? {
+          kind: "EMPTY",
+          reason: "TARGET_EXCEEDS_MAXIMUM_POSSIBLE_GROSS_PROFIT",
+          minimum: null,
+          maximum: userMaximumEndpoint(businessMaximum!),
+        }
+      : { kind: "UNKNOWN", reason: "UNIT_COST_UNKNOWN_FOR_INVERSE_PRICING" };
+    const supportedPriceInterval: SupportedPriceInterval = supportedImpossible
+      ? {
+          kind: "EMPTY",
+          reason: "TARGET_EXCEEDS_MAXIMUM_POSSIBLE_GROSS_PROFIT",
+          minimum: null,
+          maximum: upperSupportedEndpoint,
+        }
+      : { kind: "UNKNOWN", reason: "UNIT_COST_UNKNOWN_FOR_INVERSE_PRICING" };
+    return {
+      analysisType: "INVERSE_PRICING",
+      status: businessImpossible ? "INFEASIBLE" : "PARTIAL",
+      completeness: "PARTIAL",
+      businessFeasible: businessImpossible ? false : null,
+      supportedFeasible: supportedImpossible ? false : null,
+      minimumRequiredUnitPriceSatang: null,
+      recommendedUnitPriceSatang: null,
+      businessPriceInterval,
+      supportedPriceInterval,
+      grossProfitSurplusSatang: null,
+      grossProfitShortfallSatang: null,
+      result: null,
+      limitations: businessImpossible || supportedImpossible
+        ? ["TARGET_EXCEEDS_MAXIMUM_POSSIBLE_GROSS_PROFIT"]
+        : ["UNIT_COST_UNKNOWN_FOR_INVERSE_PRICING"],
+    };
+  }
+
+  const quantity = BigInt(input.salesQuantity);
+  const cost = BigInt(input.unitCostSatang);
+  const minimumRequiredPrice = cost + ceilDiv(target, quantity);
+  const lowerBusinessEndpoint = businessLowerEndpoint(input, minimumRequiredPrice);
+  const boundedMinimumPrice = BigInt(lowerBusinessEndpoint.satang);
+  const upperBusinessEndpoint = businessMaximum === null ? null : userMaximumEndpoint(businessMaximum);
+  const businessFeasible = businessMaximum === null || boundedMinimumPrice <= businessMaximum;
+  const businessPriceInterval: BusinessPriceInterval = !businessFeasible
+    ? {
+        kind: "EMPTY",
+        reason: "MINIMUM_PRICE_EXCEEDS_USER_MAXIMUM",
+        minimum: lowerBusinessEndpoint,
+        maximum: upperBusinessEndpoint,
+      }
+    : upperBusinessEndpoint === null
+      ? { kind: "UNBOUNDED", minimum: lowerBusinessEndpoint }
+      : { kind: "FINITE", minimum: lowerBusinessEndpoint, maximum: upperBusinessEndpoint };
+  const supportedFeasible = businessFeasible && boundedMinimumPrice <= upperSupported;
+  const supportedPriceInterval: SupportedPriceInterval = !businessFeasible
+    ? {
+        kind: "EMPTY",
+        reason: "MINIMUM_PRICE_EXCEEDS_USER_MAXIMUM",
+        minimum: null,
+        maximum: upperSupportedEndpoint,
+      }
+    : !supportedFeasible
+      ? {
+          kind: "EMPTY",
+          reason: "MINIMUM_PRICE_EXCEEDS_SUPPORTED_CAP",
+          minimum: null,
+          maximum: upperSupportedEndpoint,
+        }
+      : {
+          kind: "FINITE",
+          minimum: supportedEndpoint(lowerBusinessEndpoint),
+          maximum: upperSupportedEndpoint,
+        };
+  const recommendedPrice = supportedFeasible ? lowerBusinessEndpoint.satang : null;
+  const status = !businessFeasible ? "INFEASIBLE" : supportedFeasible ? "FEASIBLE" : "PARTIAL";
+  const result = recommendedPrice === null
+    ? null
+    : evaluateCase(
+        {
+          unitPriceSatang: recommendedPrice,
+          unitCostSatang: input.unitCostSatang,
+          salesQuantity: input.salesQuantity,
+          availableStock: null,
+        },
+        input.context.quantityEvidence,
+        { includeStockMetrics: false },
+      );
+
+  let grossProfitSurplus: bigint | null = null;
+  let grossProfitShortfall: bigint | null = null;
+  if (result) {
+    const grossProfit = BigInt(result.grossProfitSatang!);
+    grossProfitSurplus = grossProfit > target ? grossProfit - target : 0n;
+    grossProfitShortfall = 0n;
+  } else {
+    const relevantUpper = businessFeasible ? upperSupported : businessMaximum;
+    if (relevantUpper !== null) {
+      const boundaryResult = evaluateCase(
+        {
+          unitPriceSatang: relevantUpper.toString(),
+          unitCostSatang: input.unitCostSatang,
+          salesQuantity: input.salesQuantity,
+          availableStock: null,
+        },
+        input.context.quantityEvidence,
+        { includeStockMetrics: false },
+      );
+      const grossProfit = BigInt(boundaryResult.grossProfitSatang!);
+      grossProfitSurplus = 0n;
+      grossProfitShortfall = target > grossProfit ? target - grossProfit : 0n;
+    }
+  }
+
+  const limitations: string[] = [];
+  if (!businessFeasible) limitations.push("MINIMUM_REQUIRED_PRICE_EXCEEDS_BUSINESS_MAXIMUM");
+  if (businessFeasible && !supportedFeasible) {
+    if (minimumRequiredPrice > MAX_SUPPORTED_UNIT_PRICE_SATANG) {
+      limitations.push("MINIMUM_REQUIRED_PRICE_OUTSIDE_SUPPORTED_DOMAIN");
+    }
+  }
+
+  return {
+    analysisType: "INVERSE_PRICING",
+    status,
+    completeness: "COMPLETE",
+    businessFeasible,
+    supportedFeasible,
+    minimumRequiredUnitPriceSatang: minimumRequiredPrice.toString(),
+    recommendedUnitPriceSatang: recommendedPrice,
+    businessPriceInterval,
+    supportedPriceInterval,
+    grossProfitSurplusSatang: grossProfitSurplus?.toString() ?? null,
+    grossProfitShortfallSatang: grossProfitShortfall?.toString() ?? null,
+    result,
+    limitations,
+  };
+}
+
 export { CURRENT_MODEL_VERSION };
 
 export function evaluate(input: EvaluationInput): EvaluationResult {
@@ -253,6 +569,8 @@ export function evaluate(input: EvaluationInput): EvaluationResult {
       return compare(input);
     case "FEASIBILITY":
       return solveFeasibility(input);
+    case "INVERSE_PRICING":
+      return solveInversePricing(input);
   }
 }
 

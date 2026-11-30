@@ -4,7 +4,7 @@ import { NestFactory } from "@nestjs/core";
 import type { INestApplication } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "../../generated/prisma/client.js";
-import { CURRENT_MODEL_VERSION, LEGACY_MODEL_VERSION, type EvaluationInput, type ExperimentRecord } from "@pronexia/contracts";
+import { CURRENT_MODEL_VERSION, LEGACY_MODEL_VERSION, PREVIOUS_MODEL_VERSION, type EvaluationInput, type ExperimentRecord } from "@pronexia/contracts";
 import { evaluate } from "../engine/simulation.js";
 import { DatabaseService } from "../database/database.service.js";
 import { verifyIsolatedTestTarget } from "../database/test-database-guard.js";
@@ -47,7 +47,7 @@ function makeSaveRequest(options: {
   saveRequestId?: string;
   input?: EvaluationInput;
   title?: string | null;
-  modelVersion?: typeof CURRENT_MODEL_VERSION | typeof LEGACY_MODEL_VERSION;
+  modelVersion?: typeof CURRENT_MODEL_VERSION | typeof PREVIOUS_MODEL_VERSION | typeof LEGACY_MODEL_VERSION;
 } = {}) {
   const inputSnapshot = options.input ?? baseInput;
   return {
@@ -109,6 +109,7 @@ integration("ExperimentsController (isolated real PostgreSQL)", () => {
     saveRequestId?: string;
     createdAt?: Date;
     schemaVersion?: number;
+    modelVersion?: typeof PREVIOUS_MODEL_VERSION | typeof LEGACY_MODEL_VERSION;
     inputSnapshot?: object;
     resultSnapshot?: object;
   } = {}): Promise<string> {
@@ -121,7 +122,7 @@ integration("ExperimentsController (isolated real PostgreSQL)", () => {
         saveRequestId: overrides.saveRequestId ?? randomUUID(),
         title: "Database-only synthetic fixture",
         analysisType: "ANALYSIS",
-        modelVersion: LEGACY_MODEL_VERSION,
+        modelVersion: overrides.modelVersion ?? LEGACY_MODEL_VERSION,
         schemaVersion: 1,
         inputSnapshot: dbJson(overrides.inputSnapshot ?? inputSnapshot),
         resultSnapshot: dbJson(overrides.resultSnapshot ?? resultSnapshot),
@@ -305,10 +306,10 @@ integration("ExperimentsController (isolated real PostgreSQL)", () => {
     expect(await database.isAvailable()).toBe(true);
   });
 
-  it("replays historical saves without recomputation and refuses new saves from an old model", async () => {
+  it.each([LEGACY_MODEL_VERSION, PREVIOUS_MODEL_VERSION])("replays %s saves without recomputation and refuses new saves from an old model", async (modelVersion) => {
     const saveRequestId = randomUUID();
-    const id = await insertSyntheticRecord({ saveRequestId });
-    const legacy = makeSaveRequest({ saveRequestId, title: "Database-only synthetic fixture", modelVersion: LEGACY_MODEL_VERSION });
+    const id = await insertSyntheticRecord({ saveRequestId, modelVersion });
+    const legacy = makeSaveRequest({ saveRequestId, title: "Database-only synthetic fixture", modelVersion });
     const first = await request(`/${id}`);
     expect(first.status).toBe(200);
     const original = await first.json() as ExperimentRecord;
@@ -360,6 +361,67 @@ integration("ExperimentsController (isolated real PostgreSQL)", () => {
     ]);
     expect(results.map(({ response }) => response.status).sort()).toEqual([201, 409]);
     expect(await database.requireClient().experimentRun.count({ where: { saveRequestId } })).toBe(1);
+  });
+
+  it("persists, replays, and reopens an inverse-pricing snapshot without recomputation drift", async () => {
+    const input = {
+      analysisType: "INVERSE_PRICING",
+      context: baseInput.context,
+      unitCostSatang: "130000",
+      salesQuantity: 120,
+      minimumGrossProfitSatang: "7000000",
+      minimumUnitPriceSatang: null,
+      maximumUnitPriceSatang: null,
+    } satisfies EvaluationInput;
+    const intent = makeSaveRequest({ input, title: "F09 synthetic reference" });
+    const first = await save(intent);
+    expect(first.response.status).toBe(201);
+    expect(first.record?.analysisType).toBe("INVERSE_PRICING");
+    expect(first.record?.modelVersion).toBe(CURRENT_MODEL_VERSION);
+    expect(first.record?.inputSnapshot).toEqual(input);
+    expect(first.record?.resultSnapshot).toEqual(intent.evaluation.resultSnapshot);
+
+    const replay = await save(intent);
+    expect(replay.response.status).toBe(200);
+    expect(replay.record).toEqual(first.record);
+
+    const detail = await request(`/${first.record!.id}`);
+    expect(detail.status).toBe(200);
+    expect(await detail.json()).toEqual(first.record);
+  });
+
+  it("rejects a reviewed inverse-pricing result mismatch and refuses unevaluated saves", async () => {
+    const input = {
+      analysisType: "INVERSE_PRICING",
+      context: baseInput.context,
+      unitCostSatang: "130000",
+      salesQuantity: 120,
+      minimumGrossProfitSatang: "7000000",
+      minimumUnitPriceSatang: null,
+      maximumUnitPriceSatang: null,
+    } satisfies EvaluationInput;
+    const intent = makeSaveRequest({ input });
+    const reviewed = intent.evaluation.resultSnapshot;
+    if (reviewed.analysisType !== "INVERSE_PRICING") throw new Error("Expected inverse-pricing fixture");
+    const countBefore = await database.requireClient().experimentRun.count();
+    const mismatch = await save({
+      ...intent,
+      evaluation: {
+        ...intent.evaluation,
+        resultSnapshot: { ...reviewed, minimumRequiredUnitPriceSatang: "188335" },
+      },
+    });
+    expect(mismatch.response.status).toBe(409);
+    expect((await mismatch.response.json()).error.code).toBe("REVIEWED_RESULT_MISMATCH");
+    expect(await database.requireClient().experimentRun.count()).toBe(countBefore);
+
+    const unevaluated = makeSaveRequest({
+      input: { ...input, minimumGrossProfitSatang: null },
+    });
+    const response = await save(unevaluated);
+    expect(response.response.status).toBe(422);
+    expect((await response.response.json()).error.code).toBe("ANALYSIS_NOT_SAVEABLE");
+    expect(await database.requireClient().experimentRun.count()).toBe(countBefore);
   });
 
   it("saves meaningful partial feasibility while preserving an unknown cost", async () => {

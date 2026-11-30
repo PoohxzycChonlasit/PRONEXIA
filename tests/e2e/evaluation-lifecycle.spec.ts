@@ -391,6 +391,177 @@ test("Thai workspace stays usable at approved widths and supports keyboard evalu
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
+test("inverse pricing reference result is exact and edits clear current save eligibility", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(DECISION_LAB_URL);
+  await page.getByRole("button", { name: "หาราคาตามเป้ากำไร" }).click();
+  await page.getByRole("button", { name: "ใส่ข้อมูลสังเคราะห์" }).click();
+  await expect(page.locator("#inverse-pricing-cost")).toHaveValue("1300");
+  await expect(page.locator("#inverse-pricing-quantity")).toHaveValue("100");
+  await expect(page.locator("#inverse-pricing-target")).toHaveValue("70000");
+
+  await page.getByRole("button", { name: "คำนวณราคาตามเป้ากำไร" }).click();
+  await expect(page.getByTestId("inverse-pricing-recommended-price")).toHaveText("2,000.00 THB");
+  await expect(page.getByTestId("inverse-pricing-gross-profit")).toHaveText("70,000.00 THB");
+  await expect(page.getByTestId("inverse-pricing-surplus")).toHaveText("0.00 THB");
+  await expect(page.getByTestId("inverse-pricing-shortfall")).toHaveText("0.00 THB");
+  await expect(page.getByRole("img", { name: /กรอบราคาธุรกิจ/ })).toBeVisible();
+
+  const cost = page.getByRole("textbox", { name: "ต้นทุนต่อชิ้น (บาท)" });
+  const unknownCost = page.getByRole("checkbox", { name: "ยังไม่ทราบต้นทุน" });
+  await unknownCost.check();
+  await expect(cost).toBeDisabled();
+  await expect(page.getByTestId("inverse-pricing-result-content")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "บันทึกรายงาน" })).toBeDisabled();
+
+  await page.getByRole("button", { name: "คำนวณราคาตามเป้ากำไร" }).click();
+  await expect(page.getByTestId("inverse-pricing-status")).toContainText("ไม่ทราบต้นทุนต่อชิ้น");
+  await expect(page.getByRole("button", { name: "บันทึกรายงาน" })).toBeEnabled();
+
+  await unknownCost.uncheck();
+  await expect(cost).toBeEnabled();
+  await expect(page.getByTestId("inverse-pricing-result-content")).toHaveCount(0);
+  await page.getByRole("button", { name: "คำนวณราคาตามเป้ากำไร" }).click();
+  await expect(page.getByTestId("inverse-pricing-recommended-price")).toHaveText("2,000.00 THB");
+
+  await page.locator("#inverse-pricing-ceiling").fill("1900");
+  await page.getByRole("button", { name: "คำนวณราคาตามเป้ากำไร" }).click();
+  await expect(page.getByTestId("inverse-pricing-status")).toContainText("สูงกว่าราคาสูงสุดของธุรกิจ");
+  await expect(page.getByRole("button", { name: "บันทึกรายงาน" })).toBeEnabled();
+
+  await page.locator("#inverse-pricing-ceiling").fill("");
+  await page.getByRole("button", { name: "คำนวณราคาตามเป้ากำไร" }).click();
+  await expect(page.getByTestId("inverse-pricing-recommended-price")).toHaveText("2,000.00 THB");
+
+  await page.locator("#inverse-pricing-target").fill("");
+  await page.getByRole("button", { name: "คำนวณราคาตามเป้ากำไร" }).click();
+  await expect(page.getByTestId("inverse-pricing-status")).toHaveText("ยังไม่ได้เลือกเป้ากำไรขั้นต้น");
+  await expect(page.getByRole("button", { name: "บันทึกรายงาน" })).toBeDisabled();
+
+  await page.locator("#inverse-pricing-quantity").fill("0");
+  await page.locator("#inverse-pricing-target").fill("0");
+  await page.getByRole("button", { name: "คำนวณราคาตามเป้ากำไร" }).click();
+  await expect(page.getByTestId("inverse-pricing-recommended-price")).toHaveText("ไม่ต้องเลือกราคาเมื่อจำนวนขายเป็นศูนย์");
+
+  await page.locator("#inverse-pricing-target").fill("1");
+  await page.getByRole("button", { name: "คำนวณราคาตามเป้ากำไร" }).click();
+  await expect(page.getByTestId("inverse-pricing-status")).toContainText("จำนวนขายเป็นศูนย์");
+  await expect(page.getByTestId("inverse-pricing-recommended-price")).toHaveText("ไม่มีราคาที่ระบบแสดงได้");
+  await expect(page.getByTestId("inverse-pricing-gross-profit")).toHaveText("0.00 THB");
+
+  await page.locator("#inverse-pricing-quantity").fill("100");
+  await page.locator("#inverse-pricing-target").fill("1000000000001");
+  await page.getByRole("button", { name: "คำนวณราคาตามเป้ากำไร" }).click();
+  await expect(page.getByTestId("inverse-pricing-status")).toContainText("ขีดจำกัดราคาที่ระบบรองรับ");
+  await expect(page.getByTestId("inverse-pricing-recommended-price")).toHaveText("ไม่มีราคาที่ระบบแสดงได้");
+  await expect(page.getByRole("button", { name: "บันทึกรายงาน" })).toBeEnabled();
+});
+
+test("F09 current reviewed mismatch clears its result while an older retry preserves a newer one", async ({ page }) => {
+  const saveRequestIds: string[] = [];
+  await page.route("**/api/v1/experiments", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    const intent = route.request().postDataJSON() as { saveRequestId: string };
+    saveRequestIds.push(intent.saveRequestId);
+    if (saveRequestIds.length === 2) {
+      return route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({ error: { code: "TEMPORARY_FAILURE", message: "synthetic uncertain response", requestId: intent.saveRequestId } }),
+      });
+    }
+    return route.fulfill({
+      status: 409,
+      contentType: "application/json",
+      body: JSON.stringify({
+        error: {
+          code: "REVIEWED_RESULT_MISMATCH",
+          message: "ผลที่ส่งมาไม่ตรงกับผลคำนวณจากระบบ",
+          requestId: intent.saveRequestId,
+        },
+      }),
+    });
+  });
+
+  await page.goto(DECISION_LAB_URL);
+  await page.getByRole("button", { name: "หาราคาตามเป้ากำไร" }).click();
+  await page.getByRole("button", { name: "ใส่ข้อมูลสังเคราะห์" }).click();
+  const calculate = page.getByRole("button", { name: "คำนวณราคาตามเป้ากำไร" });
+  const save = page.getByRole("button", { name: "บันทึกรายงาน" });
+  await calculate.click();
+  await expect(page.getByTestId("inverse-pricing-recommended-price")).toHaveText("2,000.00 THB");
+  await save.click();
+
+  await expect(page.locator("main [role='alert']:visible")).toContainText("ผลที่แสดงไม่ตรงกับผลคำนวณจากระบบ");
+  await expect(page.getByTestId("inverse-pricing-result-content")).toHaveCount(0);
+  await expect(save).toBeDisabled();
+  await calculate.click();
+  await expect(page.getByTestId("inverse-pricing-recommended-price")).toHaveText("2,000.00 THB");
+  await expect(save).toBeEnabled();
+
+  await save.click();
+  await expect(page.locator("main [role='alert']:visible")).toContainText("ไม่ทราบว่าบันทึกสำเร็จหรือไม่");
+  const oldRequestId = saveRequestIds[1];
+  expect(oldRequestId).toBeTruthy();
+
+  await page.locator("#inverse-pricing-target").fill("71000");
+  await calculate.click();
+  await expect(page.getByTestId("inverse-pricing-recommended-price")).toHaveText("2,010.00 THB");
+  await expect(page.getByTestId("inverse-pricing-gross-profit")).toHaveText("71,000.00 THB");
+  await page.getByRole("button", { name: "ส่งคำขอบันทึกเดิมอีกครั้ง" }).click();
+  await expect(page.locator("main [role='alert']:visible")).toContainText("ไม่ตรงกับผลคำนวณจากระบบ");
+  expect(saveRequestIds).toHaveLength(3);
+  expect(saveRequestIds[2]).toBe(oldRequestId);
+  await expect(page.getByTestId("inverse-pricing-result-content")).toBeVisible();
+  await expect(page.getByTestId("inverse-pricing-recommended-price")).toHaveText("2,010.00 THB");
+  await expect(save).toBeEnabled();
+});
+
+test("F09 inputs and actions stay locked while a report save is in flight", async ({ page }) => {
+  let releaseSave!: () => void;
+  let markSaveStarted!: () => void;
+  const heldSave = new Promise<void>((resolve) => { releaseSave = resolve; });
+  const saveStarted = new Promise<void>((resolve) => { markSaveStarted = resolve; });
+  await page.route("**/api/v1/experiments", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    const intent = route.request().postDataJSON() as { saveRequestId: string };
+    markSaveStarted();
+    await heldSave;
+    return route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({ error: { code: "TEMPORARY_FAILURE", message: "synthetic uncertain response", requestId: intent.saveRequestId } }),
+    });
+  });
+
+  await page.goto(DECISION_LAB_URL);
+  await page.getByRole("button", { name: "หาราคาตามเป้ากำไร" }).click();
+  await page.getByRole("button", { name: "ใส่ข้อมูลสังเคราะห์" }).click();
+  await page.getByRole("button", { name: "คำนวณราคาตามเป้ากำไร" }).click();
+  await page.getByRole("button", { name: "บันทึกรายงาน" }).click();
+  await saveStarted;
+
+  try {
+    const inputs = page.locator("#inverse-pricing-form fieldset input, #inverse-pricing-form fieldset button, #inverse-pricing-form fieldset select, #inverse-pricing-form fieldset textarea");
+    const controls = await inputs.all();
+    expect(controls.length).toBeGreaterThan(0);
+    for (const control of controls) await expect(control).toBeDisabled();
+    await expect(page.locator("#inverse-pricing-quantity")).toBeDisabled();
+    await expect(page.getByRole("button", { name: "ใส่ข้อมูลสังเคราะห์" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "คำนวณราคาตามเป้ากำไร" })).toBeDisabled();
+    const savingStatus = page.getByTestId("inverse-pricing-saving-status");
+    await expect(savingStatus).toBeVisible();
+    await expect(savingStatus).toContainText("กำลังบันทึกผลชุดที่เลือกไว้");
+    expect(await savingStatus.evaluate((element) => element.closest("fieldset[disabled]") === null)).toBe(true);
+  } finally {
+    releaseSave();
+  }
+
+  await expect(page.locator("main [role='alert']:visible")).toContainText("ไม่ทราบว่าบันทึกสำเร็จหรือไม่");
+  await expect(page.locator("#inverse-pricing-quantity")).toBeEnabled();
+  await expect(page.getByRole("button", { name: "คำนวณราคาตามเป้ากำไร" })).toBeEnabled();
+});
+
 test("Home chart keeps useful plot width when the hero stacks at 1024px", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto(HOME_URL);
