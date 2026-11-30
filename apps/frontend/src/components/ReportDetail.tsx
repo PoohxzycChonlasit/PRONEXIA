@@ -162,7 +162,13 @@ export function ReportDetail() {
 
   const input = record.inputSnapshot;
   const result = record.resultSnapshot;
-  const analysisTitle = { ANALYSIS: "ผลวิเคราะห์การเงิน", COMPARISON: "ผลเปรียบเทียบทางเลือก", FEASIBILITY: "ผลประเมินเป้าหมาย", INVERSE_PRICING: "ผลคำนวณราคาตามเป้ากำไร" }[result.analysisType];
+  const analysisTitle = {
+    ANALYSIS: "ผลวิเคราะห์การเงิน",
+    COMPARISON: "ผลเปรียบเทียบทางเลือก",
+    FEASIBILITY: "ผลประเมินเป้าหมาย",
+    INVERSE_PRICING: "ผลคำนวณราคาตามเป้ากำไร",
+    SENSITIVITY: "ผลวิเคราะห์ความอ่อนไหว",
+  }[result.analysisType];
 
   function reuse() {
     if (saveInFlight) return;
@@ -304,6 +310,43 @@ export function ReportDetail() {
               </dl>
               <p className="mt-4 rounded-lg border-l-2 border-[var(--px-citron)] bg-[var(--px-surface-raised)] p-4 text-sm leading-6">จำนวนขายในภาพบันทึกเป็นสมมติฐานคงที่ ผลนี้ไม่จำลองการตอบสนองของลูกค้าต่อราคา และไม่ใช่การพยากรณ์หรือข้อสรุปเชิงสาเหตุ</p>
             </>}
+
+            {result.analysisType === "SENSITIVITY" && input.analysisType === "SENSITIVITY" && <>
+              <dl className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
+                <LeadMetric label="กำไรขั้นต้นฐาน" value={formatSatangToThb(result.baseline.grossProfitSatang ?? "0")} />
+                <LeadMetric label="เป้ากำไรขั้นต้น" value={result.minimumGrossProfitSatang === null ? "ไม่ได้กำหนด" : formatSatangToThb(result.minimumGrossProfitSatang)} />
+              </dl>
+              <div className="mt-4 overflow-x-auto" tabIndex={0}>
+                <table className="w-full min-w-[520px] border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[var(--px-border)] text-[var(--px-muted)]">
+                      <th className="py-2 pr-3">ค่าแกน ({result.axis})</th>
+                      <th className="py-2 pr-3">กำไรขั้นต้น</th>
+                      <th className="py-2 pr-3">Δ กำไรเทียบฐาน</th>
+                      <th className="py-2 pr-3">ส่วนต่างเทียบเป้า</th>
+                      <th className="py-2">สถานะเป้า</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {result.points.map((pt, idx) => (
+                      <tr key={idx} className={`border-b border-[var(--px-border)] ${pt.isBaseline ? "bg-[var(--px-surface-raised)] font-semibold" : ""}`}>
+                        <td className="py-2 pr-3 tabular-nums">
+                          {result.axis === "SALES_QUANTITY" ? `${Number(pt.axisValue).toLocaleString("th-TH")} ชิ้น` : formatSatangToThb(String(pt.axisValue))}
+                          {pt.isBaseline ? " (ฐาน)" : ""}
+                        </td>
+                        <td className="py-2 pr-3 tabular-nums">{formatSatangToThb(pt.result.grossProfitSatang ?? "0")}</td>
+                        <td className="py-2 pr-3 tabular-nums">{formatSatangToThb(pt.deltaGrossProfitSatang)}</td>
+                        <td className="py-2 pr-3 tabular-nums">{pt.targetHeadroomSatang === null ? "—" : formatSatangToThb(pt.targetHeadroomSatang)}</td>
+                        <td className="py-2">{pt.targetStatus === "MET" ? "ถึงเป้า" : pt.targetStatus === "NOT_MET" ? "ต่ำกว่าเป้า" : "ไม่ระบุเป้า"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="mt-4 rounded-lg border-l-2 border-[var(--px-citron)] bg-[var(--px-surface-raised)] p-4 text-sm leading-6">
+                การวิเคราะห์ความอ่อนไหวปรับเปลี่ยนทีละ 1 ตัวแปรโดยคงสมมติฐานอื่นไว้คงที่ ไม่จำลองความยืดหยุ่นของอุปสงค์และไม่ใช่การพยากรณ์
+              </p>
+            </>}
         </section>
 
         <aside className="min-w-0 space-y-4" aria-label="ข้อมูลและสมมติฐานของรายงาน">
@@ -340,6 +383,15 @@ export function ReportDetail() {
                 <Metric label="เป้ากำไรขั้นต้นขั้นต่ำ" value={input.minimumGrossProfitSatang === null ? "ไม่ได้กำหนด" : formatSatangToThb(input.minimumGrossProfitSatang)} />
                 <Metric label="ราคาขั้นต่ำของธุรกิจ" value={input.minimumUnitPriceSatang == null ? "ไม่ได้กำหนด" : formatSatangToThb(input.minimumUnitPriceSatang)} />
                 <Metric label="ราคาสูงสุดของธุรกิจ" value={input.maximumUnitPriceSatang == null ? "ไม่ได้กำหนด" : formatSatangToThb(input.maximumUnitPriceSatang)} />
+              </>}
+              {input.analysisType === "SENSITIVITY" && <>
+                <Metric label="ราคาขายฐาน" value={formatSatangToThb(input.baseline.unitPriceSatang)} />
+                <Metric label="ต้นทุนฐาน" value={formatSatangToThb(input.baseline.unitCostSatang)} />
+                <Metric label="จำนวนขายฐาน" value={`${input.baseline.salesQuantity.toLocaleString("th-TH")} ชิ้น`} />
+                <Metric label="สต็อกฐาน" value={stockDescription(input.baseline.availableStock)} />
+                <Metric label="แกนที่ทดสอบ" value={input.sweep.axis} />
+                <Metric label="จำนวนจุดทดสอบ" value={`${input.sweep.axis === "SALES_QUANTITY" ? input.sweep.values.length : input.sweep.valuesSatang.length} จุด`} />
+                <Metric label="เป้ากำไรขั้นต้นขั้นต่ำ" value={input.minimumGrossProfitSatang === null ? "ไม่ได้กำหนด" : formatSatangToThb(input.minimumGrossProfitSatang)} />
               </>}
             </dl>
           </section>

@@ -5,6 +5,9 @@ import type {
   FinancialResult,
   FeasibilityInput,
   InversePricingInput,
+  SensitivityInput,
+  SensitivityPointResult,
+  SensitivityResult,
 } from "@pronexia/contracts";
 import { CURRENT_MODEL_VERSION } from "@pronexia/contracts";
 import { addRatios, ceilDiv, discountPrice, floorDiv, ratio, subtractRatios } from "./integer.js";
@@ -556,6 +559,86 @@ function solveInversePricing(input: InversePricingInput): EvaluationResult {
   };
 }
 
+function evaluateSensitivity(input: SensitivityInput): SensitivityResult {
+  const baseline = evaluateCase(input.baseline, input.context.quantityEvidence);
+  const baselineGP = BigInt(baseline.grossProfitSatang!);
+  const target = input.minimumGrossProfitSatang === null ? null : BigInt(input.minimumGrossProfitSatang);
+  const axis = input.sweep.axis;
+  const sweepValues: Array<string | number> =
+    input.sweep.axis === "SALES_QUANTITY" ? input.sweep.values : input.sweep.valuesSatang;
+
+  let baselineIndex = -1;
+  let hasUndefinedMargin = false;
+  const points: SensitivityPointResult[] = sweepValues.map((axisValue, index) => {
+    const pointCase =
+      axis === "UNIT_PRICE"
+        ? { ...input.baseline, unitPriceSatang: axisValue as string }
+        : axis === "UNIT_COST"
+          ? { ...input.baseline, unitCostSatang: axisValue as string }
+          : { ...input.baseline, salesQuantity: axisValue as number };
+
+    const isBaseline =
+      axis === "UNIT_PRICE"
+        ? axisValue === input.baseline.unitPriceSatang
+        : axis === "UNIT_COST"
+          ? axisValue === input.baseline.unitCostSatang
+          : axisValue === input.baseline.salesQuantity;
+
+    if (isBaseline) baselineIndex = index;
+
+    const pointResult = evaluateCase(pointCase, input.context.quantityEvidence);
+    if (pointResult.grossMargin === null) hasUndefinedMargin = true;
+
+    const pointGP = BigInt(pointResult.grossProfitSatang!);
+    const deltaGP = pointGP - baselineGP;
+    const marginDelta = subtractRatios(pointResult.grossMargin, baseline.grossMargin);
+    const deltaMarginPercentagePoints =
+      marginDelta === null
+        ? null
+        : ratio(BigInt(marginDelta.numerator) * 100n, BigInt(marginDelta.denominator));
+
+    let targetHeadroomSatang: string | null = null;
+    let targetStatus: SensitivityPointResult["targetStatus"] = "NOT_SELECTED";
+    if (target !== null) {
+      const headroom = pointGP - target;
+      targetHeadroomSatang = headroom.toString();
+      targetStatus = headroom >= 0n ? "MET" : "NOT_MET";
+    }
+
+    return {
+      axisValue,
+      isBaseline,
+      result: pointResult,
+      deltaGrossProfitSatang: deltaGP.toString(),
+      deltaMarginPercentagePoints,
+      targetHeadroomSatang,
+      targetStatus,
+    };
+  });
+
+  const limitations: string[] = [
+    "One-at-a-time deterministic sensitivity: non-swept assumptions remain fixed; no demand elasticity or forecasting is modeled.",
+  ];
+  if (input.baseline.availableStock === null) {
+    limitations.push("Available stock is unknown; stock availability is not verified.");
+  } else if (!input.baseline.availableStock.compatible) {
+    limitations.push("Available stock context is incompatible; remaining stock is unavailable.");
+  }
+  if (hasUndefinedMargin) {
+    limitations.push("Gross margin and margin delta are undefined where revenue is zero.");
+  }
+
+  return {
+    analysisType: "SENSITIVITY",
+    axis,
+    baselineIndex,
+    minimumGrossProfitSatang: input.minimumGrossProfitSatang,
+    baseline,
+    points,
+    limitations,
+  };
+}
+
 export { CURRENT_MODEL_VERSION };
 
 export function evaluate(input: EvaluationInput): EvaluationResult {
@@ -571,6 +654,8 @@ export function evaluate(input: EvaluationInput): EvaluationResult {
       return solveFeasibility(input);
     case "INVERSE_PRICING":
       return solveInversePricing(input);
+    case "SENSITIVITY":
+      return evaluateSensitivity(input);
   }
 }
 

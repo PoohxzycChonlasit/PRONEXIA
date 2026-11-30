@@ -32,10 +32,10 @@ describe("shared wire contracts", () => {
     expect(EvaluationInputSchema.safeParse({ ...inversePricingInput, minimumUnitPriceSatang: "-1" }).success).toBe(false);
   });
 
-  it("versions inverse-pricing snapshots at 1.2 while retaining 1.1 historical parsing", () => {
-    expect(CURRENT_MODEL_VERSION).toBe("1.2.0");
+  it("versions sensitivity at 1.3 and inverse-pricing at 1.2 while retaining 1.0/1.1 historical parsing", () => {
+    expect(CURRENT_MODEL_VERSION).toBe("1.3.0");
     expect(PREVIOUS_MODEL_VERSION).toBe("1.1.0");
-    expect(SUPPORTED_MODEL_VERSIONS).toEqual(["1.0.0", "1.1.0", "1.2.0"]);
+    expect(SUPPORTED_MODEL_VERSIONS).toEqual(["1.0.0", "1.1.0", "1.2.0", "1.3.0"]);
     const envelope = {
       requestId: "123e4567-e89b-42d3-a456-426614174101",
       modelVersion: "1.2.0",

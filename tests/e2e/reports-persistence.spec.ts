@@ -296,7 +296,7 @@ test("inverse pricing saves its exact bounds, reuses as a new draft, and support
   const row = page.getByRole("row").filter({ hasText: title });
   await expect(row).toBeVisible({ timeout: 20_000 });
   await expect(row).toContainText("หาราคาตามเป้ากำไร");
-  await expect(row).toContainText("1.2.0");
+  await expect(row).toContainText("1.3.0");
   await row.getByRole("link", { name: title }).click();
   await expect(page.locator("main:visible h1")).toHaveText(title);
   await expect(page.getByText("ผลคำนวณราคาตามเป้ากำไร · ภาพบันทึกเดิม")).toBeVisible();
@@ -382,5 +382,66 @@ test("F09 zero-quantity finite interval wording survives in the saved report det
   await expect(page.getByRole("status")).toContainText("ลบรายงานที่เลือกแล้ว");
   await expect(row).toHaveCount(0);
   const cleanupIndex = cleanupIds.indexOf(savedRecord.id);
+  if (cleanupIndex >= 0) cleanupIds.splice(cleanupIndex, 1);
+});
+
+test("F10 sensitivity evaluates, saves, reuses with hydrated inputs, cancels delete, and confirms deletion", async ({ page }) => {
+  const title = `F10 synthetic ${crypto.randomUUID()}`;
+  await page.goto(DECISION_LAB_URL);
+  const mode = page.getByRole("button", { name: "วิเคราะห์ความอ่อนไหว" });
+  await mode.click();
+  await expect(mode).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "ใส่ข้อมูลสังเคราะห์ F10" }).click();
+  await expect(page.locator("#sensitivity-price")).toHaveValue("2000");
+  await expect(page.locator("#sensitivity-cost")).toHaveValue("1300");
+  await expect(page.locator("#sensitivity-quantity")).toHaveValue("100");
+  await expect(page.locator("#sensitivity-sweep")).toHaveValue("1500, 2000, 2500");
+  await expect(page.locator("#sensitivity-target")).toHaveValue("70000");
+
+  await page.getByRole("button", { name: "คำนวณความอ่อนไหว" }).click();
+  await expect(page.getByTestId("sensitivity-baseline-gp")).toHaveText("70,000.00 THB");
+  await expect(page.getByTestId("sensitivity-chart")).toBeVisible();
+
+  await page.locator("#sensitivity-report-title").fill(title);
+  const saveRespPromise = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/v1/experiments");
+  await page.getByRole("button", { name: "บันทึกรายงาน" }).click();
+  const saveResp = await saveRespPromise;
+  expect([200, 201]).toContain(saveResp.status());
+  const saved = await saveResp.json() as { id: string };
+  cleanupIds.push(saved.id);
+
+  await page.getByRole("navigation", { name: "พื้นที่ทำงานหลัก" }).getByRole("link", { name: "รายงาน", exact: true }).click();
+  const row = page.getByRole("row").filter({ hasText: title });
+  await expect(row).toBeVisible({ timeout: 20_000 });
+  await expect(row).toContainText("วิเคราะห์ความอ่อนไหว");
+  await expect(row).toContainText("1.3.0");
+  await row.getByRole("link", { name: title }).click();
+  await expect(page.locator("main:visible h1")).toHaveText(title);
+  await expect(page.getByText("ผลวิเคราะห์ความอ่อนไหว · ภาพบันทึกเดิม")).toBeVisible();
+
+  await page.getByRole("button", { name: "ใช้ข้อมูลนี้เป็นร่างใหม่" }).click();
+  const replaceDialog = page.getByRole("dialog", { name: "แทนที่แบบร่างปัจจุบันหรือไม่" });
+  await expect(replaceDialog).toBeVisible();
+  await replaceDialog.getByRole("button", { name: "แทนที่แบบร่าง" }).click();
+  await expect(page).toHaveURL(DECISION_LAB_URL);
+  await expect(page.getByRole("button", { name: "วิเคราะห์ความอ่อนไหว" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#sensitivity-price")).toHaveValue("2000");
+  await expect(page.locator("#sensitivity-sweep")).toHaveValue("1500, 2000, 2500");
+  await expect(page.getByTestId("sensitivity-result-content")).toHaveCount(0);
+
+  await page.getByRole("navigation", { name: "พื้นที่ทำงานหลัก" }).getByRole("link", { name: "รายงาน", exact: true }).click();
+  await expect(row).toBeVisible({ timeout: 20_000 });
+  await row.getByRole("button", { name: `ลบรายงาน ${title}` }).click();
+  const deleteDialog = page.getByRole("dialog", { name: "ลบรายงานนี้หรือไม่" });
+  await expect(deleteDialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(deleteDialog).toBeHidden();
+  await expect(row).toBeVisible();
+
+  await row.getByRole("button", { name: `ลบรายงาน ${title}` }).click();
+  await expect(deleteDialog).toBeVisible();
+  await deleteDialog.getByRole("button", { name: "ยืนยันลบ" }).click();
+  await expect(row).toHaveCount(0);
+  const cleanupIndex = cleanupIds.indexOf(saved.id);
   if (cleanupIndex >= 0) cleanupIds.splice(cleanupIndex, 1);
 });

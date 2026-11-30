@@ -478,4 +478,43 @@ integration("ExperimentsController (isolated real PostgreSQL)", () => {
     const noDatabaseService = new ExperimentsService(new DatabaseService(""));
     await expect(noDatabaseService.save(makeSaveRequest())).rejects.toBeInstanceOf(ApiFault);
   });
+
+  it("persists, replays, conflicts, reads, and deletes F10 SENSITIVITY reports including 21-point sweeps", async () => {
+    const valuesSatang = Array.from({ length: 21 }, (_, i) => String(100000 + i * 10000));
+    const sensitivityInput: EvaluationInput = {
+      analysisType: "SENSITIVITY",
+      context: { ...baseInput.context, quantityEvidence: "ASSUMPTION" },
+      baseline: {
+        unitPriceSatang: valuesSatang[10],
+        unitCostSatang: "130000",
+        salesQuantity: 100,
+        availableStock: { units: 150, compatible: true },
+      },
+      sweep: { axis: "UNIT_PRICE", valuesSatang },
+      minimumGrossProfitSatang: "7000000",
+    };
+    const req = makeSaveRequest({ input: sensitivityInput, title: "F10 21-point integration" });
+
+    const first = await save(req);
+    expect(first.response.status).toBe(201);
+    const saved = first.record!;
+    expect(saved.analysisType).toBe("SENSITIVITY");
+    expect(saved.modelVersion).toBe("1.3.0");
+    if (saved.resultSnapshot.analysisType !== "SENSITIVITY") throw new Error("Expected SENSITIVITY");
+    expect(saved.resultSnapshot.points).toHaveLength(21);
+
+    const replay = await save(req);
+    expect(replay.response.status).toBe(200);
+    expect(replay.record?.id).toBe(saved.id);
+
+    const conflict = await save({ ...req, title: "Modified title" });
+    expect(conflict.response.status).toBe(409);
+
+    const detail = await request(`/${saved.id}`);
+    expect(detail.status).toBe(200);
+    expect((await detail.json()).analysisType).toBe("SENSITIVITY");
+
+    const del = await request(`/${saved.id}`, { method: "DELETE" });
+    expect(del.status).toBe(204);
+  });
 });

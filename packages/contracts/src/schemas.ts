@@ -8,12 +8,39 @@ const MAX_UNIT_PRICE_SATANG = 1_000_000_000_000n;
 
 export const LEGACY_MODEL_VERSION = "1.0.0" as const;
 export const PREVIOUS_MODEL_VERSION = "1.1.0" as const;
-export const CURRENT_MODEL_VERSION = "1.2.0" as const;
+export const INVERSE_PRICING_MODEL_VERSION = "1.2.0" as const;
+export const CURRENT_MODEL_VERSION = "1.3.0" as const;
 export const SUPPORTED_MODEL_VERSIONS = [
   LEGACY_MODEL_VERSION,
   PREVIOUS_MODEL_VERSION,
+  INVERSE_PRICING_MODEL_VERSION,
   CURRENT_MODEL_VERSION,
 ] as const;
+
+export type SupportedModelVersion = (typeof SUPPORTED_MODEL_VERSIONS)[number];
+export const ANALYSIS_TYPES = [
+  "ANALYSIS",
+  "COMPARISON",
+  "FEASIBILITY",
+  "INVERSE_PRICING",
+  "SENSITIVITY",
+] as const;
+export type AnalysisType = (typeof ANALYSIS_TYPES)[number];
+
+export const MODEL_VERSION_ANALYSIS_TYPES: Record<SupportedModelVersion, readonly AnalysisType[]> = {
+  "1.0.0": ["ANALYSIS", "COMPARISON", "FEASIBILITY"],
+  "1.1.0": ["ANALYSIS", "COMPARISON", "FEASIBILITY"],
+  "1.2.0": ["ANALYSIS", "COMPARISON", "FEASIBILITY", "INVERSE_PRICING"],
+  "1.3.0": ["ANALYSIS", "COMPARISON", "FEASIBILITY", "INVERSE_PRICING", "SENSITIVITY"],
+};
+
+export function isAnalysisTypeSupportedInModelVersion(
+  modelVersion: string,
+  analysisType: AnalysisType,
+): boolean {
+  const allowed = MODEL_VERSION_ANALYSIS_TYPES[modelVersion as SupportedModelVersion];
+  return Array.isArray(allowed) && allowed.includes(analysisType);
+}
 
 function integerString(pattern: RegExp, label: string, maximumCharacters = MAX_INPUT_DIGITS + 1) {
   return z
@@ -157,11 +184,99 @@ export const InversePricingInputSchema = z.strictObject({
   }
 });
 
+export const SensitivityAxisSchema = z.enum(["UNIT_PRICE", "UNIT_COST", "SALES_QUANTITY"]);
+export type SensitivityAxis = z.infer<typeof SensitivityAxisSchema>;
+
+export const SensitivityTargetStatusSchema = z.enum(["MET", "NOT_MET", "NOT_SELECTED"]);
+export type SensitivityTargetStatus = z.infer<typeof SensitivityTargetStatusSchema>;
+
+const SensitivityBaselineInputSchema = z.strictObject({
+  unitPriceSatang: UnitMoneySchema,
+  unitCostSatang: UnitMoneySchema,
+  salesQuantity: NonNegativeIntegerSchema,
+  availableStock: StockSchema,
+});
+
+const SensitivitySweepSchema = z.discriminatedUnion("axis", [
+  z.strictObject({
+    axis: z.literal("UNIT_PRICE"),
+    valuesSatang: z.array(UnitMoneySchema).min(3).max(21),
+  }),
+  z.strictObject({
+    axis: z.literal("UNIT_COST"),
+    valuesSatang: z.array(UnitMoneySchema).min(3).max(21),
+  }),
+  z.strictObject({
+    axis: z.literal("SALES_QUANTITY"),
+    values: z.array(NonNegativeIntegerSchema).min(3).max(21),
+  }),
+]);
+
+export const SensitivityInputSchema = z.strictObject({
+  analysisType: z.literal("SENSITIVITY"),
+  context: ContextSchema.extend({
+    quantityEvidence: z.literal("ASSUMPTION"),
+  }),
+  baseline: SensitivityBaselineInputSchema,
+  sweep: SensitivitySweepSchema,
+  minimumGrossProfitSatang: SignedMoneySchema.nullable(),
+}).superRefine((input, context) => {
+  checkAssumedStock(input.baseline.salesQuantity, input.baseline.availableStock, input.context.quantityEvidence, context);
+
+  if (input.sweep.axis === "SALES_QUANTITY") {
+    const vals = input.sweep.values;
+    for (let i = 1; i < vals.length; i += 1) {
+      if (vals[i] <= vals[i - 1]) {
+        context.addIssue({
+          code: "custom",
+          path: ["sweep", "values"],
+          message: "Sweep values must be strictly ascending and unique",
+        });
+        break;
+      }
+    }
+    const baselineMatches = vals.filter((v) => v === input.baseline.salesQuantity).length;
+    if (baselineMatches !== 1) {
+      context.addIssue({
+        code: "custom",
+        path: ["sweep", "values"],
+        message: "Sweep values must include the baseline sales quantity exactly once",
+      });
+    }
+    for (let i = 0; i < vals.length; i += 1) {
+      checkAssumedStock(vals[i], input.baseline.availableStock, input.context.quantityEvidence, context);
+    }
+  } else {
+    const vals = input.sweep.valuesSatang;
+    for (let i = 1; i < vals.length; i += 1) {
+      if (BigInt(vals[i]) <= BigInt(vals[i - 1])) {
+        context.addIssue({
+          code: "custom",
+          path: ["sweep", "valuesSatang"],
+          message: "Sweep values must be strictly ascending and unique",
+        });
+        break;
+      }
+    }
+    const baselineValue =
+      input.sweep.axis === "UNIT_PRICE" ? input.baseline.unitPriceSatang : input.baseline.unitCostSatang;
+    const baselineMatches = vals.filter((v) => v === baselineValue).length;
+    if (baselineMatches !== 1) {
+      context.addIssue({
+        code: "custom",
+        path: ["sweep", "valuesSatang"],
+        message: "Sweep values must include the baseline axis value exactly once",
+      });
+    }
+  }
+});
+
 export const EvaluationInputSchema = z.discriminatedUnion("analysisType", [
   AnalysisInputSchema,
   ComparisonInputSchema,
   FeasibilityInputSchema,
   InversePricingInputSchema,
+  SensitivityInputSchema,
 ]);
 
 export const RatioSchema = z
@@ -274,6 +389,16 @@ const SupportedPriceIntervalSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("NOT_EVALUATED"), reason: z.literal("NO_TARGET_SELECTED") }),
 ]);
 
+const SensitivityPointResultSchema = z.strictObject({
+  axisValue: z.union([UnitMoneySchema, NonNegativeIntegerSchema]),
+  isBaseline: z.boolean(),
+  result: FinancialResultSchema,
+  deltaGrossProfitSatang: DerivedSignedMoneySchema,
+  deltaMarginPercentagePoints: RatioSchema.nullable(),
+  targetHeadroomSatang: DerivedSignedMoneySchema.nullable(),
+  targetStatus: SensitivityTargetStatusSchema,
+});
+
 const InverseFinancialResultSchema = FinancialResultSchema.extend({
   unitPriceSatang: UnitMoneySchema.nullable(),
 });
@@ -312,6 +437,15 @@ export const EvaluationResultSchema = z.discriminatedUnion("analysisType", [
     result: InverseFinancialResultSchema.nullable(),
     limitations: z.array(z.string().min(1).max(160)),
   }),
+  z.strictObject({
+    analysisType: z.literal("SENSITIVITY"),
+    axis: SensitivityAxisSchema,
+    baselineIndex: z.number().int().min(0).max(20),
+    minimumGrossProfitSatang: SignedMoneySchema.nullable(),
+    baseline: FinancialResultSchema,
+    points: z.array(SensitivityPointResultSchema).min(3).max(21),
+    limitations: z.array(z.string().min(1).max(160)).max(12),
+  }),
 ]);
 
 function hasOwnField(value: object, field: string): boolean {
@@ -336,11 +470,17 @@ function refineModelSnapshotShape(
     }
   }
 
-  if (inputSnapshot.analysisType === "INVERSE_PRICING" && modelVersion !== CURRENT_MODEL_VERSION) {
-    addIssue(["inputSnapshot", "analysisType"], "Inverse pricing requires the current model");
+  if (!isAnalysisTypeSupportedInModelVersion(modelVersion, inputSnapshot.analysisType)) {
+    addIssue(
+      ["inputSnapshot", "analysisType"],
+      `Analysis type ${inputSnapshot.analysisType} is not supported in model version ${modelVersion}`,
+    );
   }
-  if (resultSnapshot.analysisType === "INVERSE_PRICING" && modelVersion !== CURRENT_MODEL_VERSION) {
-    addIssue(["resultSnapshot", "analysisType"], "Inverse pricing requires the current model");
+  if (!isAnalysisTypeSupportedInModelVersion(modelVersion, resultSnapshot.analysisType)) {
+    addIssue(
+      ["resultSnapshot", "analysisType"],
+      `Analysis type ${resultSnapshot.analysisType} is not supported in model version ${modelVersion}`,
+    );
   }
 
   if (resultSnapshot.analysisType === "COMPARISON") {
@@ -470,6 +610,64 @@ function refineInversePricingSnapshotPair(
   }
 }
 
+function refineSensitivitySnapshotPair(
+  inputSnapshot: z.infer<typeof EvaluationInputSchema>,
+  resultSnapshot: z.infer<typeof EvaluationResultSchema>,
+  context: z.RefinementCtx,
+) {
+  if (inputSnapshot.analysisType !== "SENSITIVITY" || resultSnapshot.analysisType !== "SENSITIVITY") return;
+  const addIssue = (path: Array<string | number>, message: string) => {
+    context.addIssue({ code: "custom", path, message });
+  };
+  if (resultSnapshot.axis !== inputSnapshot.sweep.axis) {
+    addIssue(["resultSnapshot", "axis"], "Sensitivity result axis must match input sweep axis");
+    return;
+  }
+  if (resultSnapshot.minimumGrossProfitSatang !== inputSnapshot.minimumGrossProfitSatang) {
+    addIssue(["resultSnapshot", "minimumGrossProfitSatang"], "Sensitivity target must match input target");
+  }
+  const expectedValues: Array<string | number> =
+    inputSnapshot.sweep.axis === "SALES_QUANTITY" ? inputSnapshot.sweep.values : inputSnapshot.sweep.valuesSatang;
+  if (resultSnapshot.points.length !== expectedValues.length) {
+    addIssue(["resultSnapshot", "points"], "Sensitivity point count must match input sweep length");
+    return;
+  }
+  const hasTarget = inputSnapshot.minimumGrossProfitSatang !== null;
+  let baselineCount = 0;
+  for (let i = 0; i < resultSnapshot.points.length; i += 1) {
+    const point = resultSnapshot.points[i];
+    const expectedAxisVal = expectedValues[i];
+    if (point.axisValue !== expectedAxisVal) {
+      addIssue(["resultSnapshot", "points", i, "axisValue"], "Point axis value must match input sweep order");
+    }
+    if (point.isBaseline) baselineCount += 1;
+    if (point.isBaseline !== (i === resultSnapshot.baselineIndex)) {
+      addIssue(["resultSnapshot", "points", i, "isBaseline"], "Point baseline flag must match baselineIndex");
+    }
+    if (inputSnapshot.sweep.axis === "UNIT_PRICE") {
+      if (point.result.unitPriceSatang !== expectedAxisVal || point.result.unitCostSatang !== inputSnapshot.baseline.unitCostSatang || point.result.salesQuantity !== inputSnapshot.baseline.salesQuantity) {
+        addIssue(["resultSnapshot", "points", i, "result"], "UNIT_PRICE sweep must change only unit price");
+      }
+    } else if (inputSnapshot.sweep.axis === "UNIT_COST") {
+      if (point.result.unitCostSatang !== expectedAxisVal || point.result.unitPriceSatang !== inputSnapshot.baseline.unitPriceSatang || point.result.salesQuantity !== inputSnapshot.baseline.salesQuantity) {
+        addIssue(["resultSnapshot", "points", i, "result"], "UNIT_COST sweep must change only unit cost");
+      }
+    } else if (point.result.salesQuantity !== expectedAxisVal || point.result.unitPriceSatang !== inputSnapshot.baseline.unitPriceSatang || point.result.unitCostSatang !== inputSnapshot.baseline.unitCostSatang) {
+      addIssue(["resultSnapshot", "points", i, "result"], "SALES_QUANTITY sweep must change only sales quantity");
+    }
+    if (!hasTarget) {
+      if (point.targetHeadroomSatang !== null || point.targetStatus !== "NOT_SELECTED") {
+        addIssue(["resultSnapshot", "points", i, "targetStatus"], "Null target must produce NOT_SELECTED and null headroom");
+      }
+    } else if (point.targetHeadroomSatang === null || point.targetStatus === "NOT_SELECTED") {
+      addIssue(["resultSnapshot", "points", i, "targetStatus"], "Present target must produce MET or NOT_MET and numeric headroom");
+    }
+  }
+  if (baselineCount !== 1) {
+    addIssue(["resultSnapshot", "baselineIndex"], "Sensitivity result must identify exactly one baseline point");
+  }
+}
+
 export const EvaluationEnvelopeSchema = z
   .strictObject({
     requestId: z.string().uuid(),
@@ -484,6 +682,7 @@ export const EvaluationEnvelopeSchema = z
     }
     refineModelSnapshotShape(envelope.modelVersion, envelope.inputSnapshot, envelope.resultSnapshot, context);
     refineInversePricingSnapshotPair(envelope.inputSnapshot, envelope.resultSnapshot, context);
+    refineSensitivitySnapshotPair(envelope.inputSnapshot, envelope.resultSnapshot, context);
   });
 
 export const EvaluateRequestSchema = z.strictObject({
@@ -503,7 +702,7 @@ export const ExperimentSummarySchema = z.strictObject({
   id: ExperimentIdSchema,
   saveRequestId: z.string().uuid(),
   title: z.string().trim().min(1).max(120).nullable(),
-  analysisType: z.enum(["ANALYSIS", "COMPARISON", "FEASIBILITY", "INVERSE_PRICING"]),
+  analysisType: z.enum(ANALYSIS_TYPES),
   modelVersion: z.string().min(1).max(64),
   schemaVersion: z.number().int().positive(),
   createdAt: z.string().datetime(),
@@ -518,7 +717,7 @@ export const ExperimentRecordSchema = z.strictObject({
   id: ExperimentIdSchema,
   saveRequestId: z.string().uuid(),
   title: z.string().trim().min(1).max(120).nullable(),
-  analysisType: z.enum(["ANALYSIS", "COMPARISON", "FEASIBILITY", "INVERSE_PRICING"]),
+  analysisType: z.enum(ANALYSIS_TYPES),
   modelVersion: z.enum(SUPPORTED_MODEL_VERSIONS),
   schemaVersion: z.literal(1),
   inputSnapshot: EvaluationInputSchema,
@@ -541,6 +740,7 @@ export const ExperimentRecordSchema = z.strictObject({
   }
   refineModelSnapshotShape(record.modelVersion, record.inputSnapshot, record.resultSnapshot, context);
   refineInversePricingSnapshotPair(record.inputSnapshot, record.resultSnapshot, context);
+  refineSensitivitySnapshotPair(record.inputSnapshot, record.resultSnapshot, context);
 });
 
 export const HistoryResponseSchema = z.strictObject({
@@ -569,10 +769,13 @@ export type AnalysisInput = z.infer<typeof AnalysisInputSchema>;
 export type ComparisonInput = z.infer<typeof ComparisonInputSchema>;
 export type FeasibilityInput = z.infer<typeof FeasibilityInputSchema>;
 export type InversePricingInput = z.infer<typeof InversePricingInputSchema>;
+export type SensitivityInput = z.infer<typeof SensitivityInputSchema>;
 export type EvaluationInput = z.infer<typeof EvaluationInputSchema>;
 export type FinancialResult = z.infer<typeof FinancialResultSchema>;
 export type EvaluationResult = z.infer<typeof EvaluationResultSchema>;
 export type InversePricingResult = Extract<EvaluationResult, { analysisType: "INVERSE_PRICING" }>;
+export type SensitivityResult = Extract<EvaluationResult, { analysisType: "SENSITIVITY" }>;
+export type SensitivityPointResult = SensitivityResult["points"][number];
 export type EvaluationEnvelope = z.infer<typeof EvaluationEnvelopeSchema>;
 export type SaveRequest = z.infer<typeof SaveRequestSchema>;
 export type HistoryResponse = z.infer<typeof HistoryResponseSchema>;
