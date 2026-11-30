@@ -13,6 +13,59 @@ afterEach(() => {
 });
 
 describe("experiment gateway boundaries", () => {
+  it("accepts an HTTPS history request with absent Origin but exact Host and fixed upstream", async () => {
+    const httpsOrigin = "https://pronexia.example:8443";
+    vi.stubEnv("APP_ORIGIN", httpsOrigin);
+    vi.stubEnv("INTERNAL_API_SECRET", "test-secret");
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ items: [], nextCursor: null }));
+    vi.stubGlobal("fetch", fetchMock);
+    const request = new NextRequest(`${httpsOrigin}/api/v1/experiments?limit=20`, {
+      headers: {
+        host: "pronexia.example:8443",
+        "x-forwarded-host": "attacker.example",
+        "x-pronexia-internal-secret": "caller-controlled-value",
+      },
+    });
+
+    const response = await proxyExperimentRequest(request, "?limit=20", "GET");
+    expect(response.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("http://127.0.0.1:3001/api/v1/experiments?limit=20");
+    expect(new Headers(init.headers).get("x-pronexia-internal-secret")).toBe("test-secret");
+    expect(init.redirect).toBe("error");
+  });
+
+  it("does not let forwarded headers override a mismatched Host or Origin", async () => {
+    vi.stubEnv("INTERNAL_API_SECRET", "test-secret");
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const request = new NextRequest(`${appOrigin}/api/v1/experiments`, {
+      headers: {
+        host: "attacker.example",
+        origin: "https://attacker.example",
+        "x-forwarded-host": allowedHeaders.host,
+        "x-forwarded-origin": appOrigin,
+      },
+    });
+
+    const response = await proxyExperimentRequest(request, "?limit=20", "GET");
+    expect(response.status).toBe(403);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("rejects a literal null Origin on report writes before forwarding", async () => {
+    vi.stubEnv("INTERNAL_API_SECRET", "test-secret");
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const request = new NextRequest(`${appOrigin}/api/v1/experiments`, {
+      method: "POST",
+      headers: { ...allowedHeaders, origin: "null", "content-type": "application/json" },
+      body: "{}",
+    });
+
+    const response = await proxyExperimentRequest(request, "", "POST", {});
+    expect(response.status).toBe(403);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
   it("rejects an unsafe write without the exact Origin before forwarding", async () => {
     vi.stubEnv("INTERNAL_API_SECRET", "test-secret");
     const fetchSpy = vi.spyOn(globalThis, "fetch");
@@ -65,6 +118,21 @@ describe("experiment gateway boundaries", () => {
     }
   });
 
+  it("rejects malformed request JSON", async () => {
+    const request = new NextRequest(`${appOrigin}/api/v1/experiments`, {
+      method: "POST",
+      headers: { ...allowedHeaders, "content-type": "application/json" },
+      body: "{",
+    });
+
+    const result = await readBoundedJson(request);
+    expect("response" in result).toBe(true);
+    if ("response" in result) {
+      expect(result.response.status).toBe(400);
+      expect((await result.response.json()).error.code).toBe("INVALID_JSON");
+    }
+  });
+
   it("validates upstream errors and returns a sanitized API error", async () => {
     vi.stubEnv("INTERNAL_API_SECRET", "test-secret");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
@@ -112,6 +180,19 @@ describe("experiment gateway boundaries", () => {
     const response = await proxyExperimentRequest(request, "?limit=20", "GET");
     expect(response.status).toBe(200);
     expect((await response.json()).items).toHaveLength(1);
+  });
+
+  it.each([
+    new Response("{", { status: 200 }),
+    new Response(new Uint8Array(256 * 1024 + 1), { status: 200 }),
+  ])("rejects malformed or oversized upstream report bodies", async (upstream) => {
+    vi.stubEnv("INTERNAL_API_SECRET", "test-secret");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(upstream));
+    const request = new NextRequest(`${appOrigin}/api/v1/experiments?limit=20`, { headers: allowedHeaders });
+
+    const response = await proxyExperimentRequest(request, "?limit=20", "GET");
+    expect(response.status).toBe(502);
+    expect(ApiErrorSchema.safeParse(await response.json()).success).toBe(true);
   });
 });
 

@@ -5,40 +5,15 @@ import {
   EvaluationEnvelopeSchema,
 } from "@pronexia/contracts";
 import { NextRequest, NextResponse } from "next/server";
+import { resolveFrontendGatewayConfig } from "./gateway-config";
 
 const MAX_BODY_BYTES = 128 * 1024;
 const MAX_UPSTREAM_BYTES = 256 * 1024;
-const DEFAULT_APP_ORIGIN = "http://127.0.0.1:3000";
-const BACKEND_ORIGIN = "http://127.0.0.1:3001";
 
 function apiErrorResponse(status: number, code: string, message: string, requestId: string = randomUUID()) {
   const correlationId = ApiErrorSchema.shape.error.shape.requestId.parse(requestId);
   const payload = ApiErrorSchema.parse({ error: { code, message, requestId: correlationId } });
   return NextResponse.json(payload, { status, headers: { "cache-control": "no-store" } });
-}
-
-function approvedAppOrigin(): URL | null {
-  const value = process.env.APP_ORIGIN?.trim() || DEFAULT_APP_ORIGIN;
-  try {
-    const parsed = new URL(value);
-    if (
-      parsed.origin !== DEFAULT_APP_ORIGIN || parsed.pathname !== "/" || parsed.search || parsed.hash ||
-      parsed.username || parsed.password
-    ) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-function isSafeBackendUrl(value: string) {
-  try {
-    const parsed = new URL(value);
-    return parsed.origin === BACKEND_ORIGIN && parsed.pathname === "/" && !parsed.search && !parsed.hash &&
-      !parsed.username && !parsed.password;
-  } catch {
-    return false;
-  }
 }
 
 function isAllowedRequest(request: NextRequest, origin: URL) {
@@ -115,16 +90,9 @@ async function readRequestJson(request: NextRequest): Promise<unknown> {
 }
 
 export async function proxyEvaluationRequest(request: NextRequest) {
-  const origin = approvedAppOrigin();
-  if (!origin) return apiErrorResponse(500, "GATEWAY_MISCONFIGURED", "The evaluation gateway origin is not approved.");
-  if (!isAllowedRequest(request, origin)) return apiErrorResponse(403, "INVALID_ORIGIN", "Cross-origin requests are not allowed.");
-
-  const backendUrl = process.env.BACKEND_URL?.trim() || BACKEND_ORIGIN;
-  if (!isSafeBackendUrl(backendUrl)) return apiErrorResponse(500, "GATEWAY_MISCONFIGURED", "The evaluation backend must use the approved loopback endpoint.");
-  const secret = process.env.INTERNAL_API_SECRET?.trim() || "";
-  if (!secret || secret === "replace_with_a_random_server_only_secret") {
-    return apiErrorResponse(500, "GATEWAY_MISCONFIGURED", "The evaluation gateway credential is not configured.");
-  }
+  const config = resolveFrontendGatewayConfig();
+  if (!config) return apiErrorResponse(500, "GATEWAY_MISCONFIGURED", "The evaluation gateway configuration is invalid.");
+  if (!isAllowedRequest(request, config.appOrigin)) return apiErrorResponse(403, "INVALID_ORIGIN", "Cross-origin requests are not allowed.");
 
   let body: unknown;
   try {
@@ -158,9 +126,9 @@ export async function proxyEvaluationRequest(request: NextRequest) {
   }
 
   try {
-    const upstream = await fetch(`${BACKEND_ORIGIN}/api/v1/decisions/evaluate`, {
+    const upstream = await fetch(`${config.backendOrigin}/api/v1/decisions/evaluate`, {
       method: "POST",
-      headers: { "content-type": "application/json", "x-pronexia-internal-secret": secret },
+      headers: { "content-type": "application/json", "x-pronexia-internal-secret": config.internalApiSecret },
       body: JSON.stringify(parsed.data),
       cache: "no-store",
       redirect: "error",

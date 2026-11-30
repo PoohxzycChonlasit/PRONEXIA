@@ -142,6 +142,14 @@ integration("ExperimentsController (isolated real PostgreSQL)", () => {
     await startHttpApp();
   }, 15_000);
 
+  it("rejects direct report access without the frontend gateway credential", async () => {
+    const response = await fetch(`${baseUrl}/api/v1/experiments`, {
+      headers: { origin: config.appOrigin },
+    });
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ error: { code: "UNAUTHORIZED_GATEWAY" } });
+  });
+
   afterEach(async () => {
     for (const id of createdRecordIds) {
       await request(`/${id}`, { method: "DELETE" }).catch(() => undefined);

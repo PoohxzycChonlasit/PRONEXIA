@@ -56,6 +56,10 @@ The current Experience V2 Home is at `http://127.0.0.1:3000/`; Decision Lab anal
 - **Persistence:** Evaluation works without PostgreSQL. Reports require the isolated database. A delayed retry after a confirmed deletion can recreate a current-model report because idempotency lasts for the lifetime of the stored row.
 - **Scope:** Single-user local MVP; no POS/ERP integration, no authentication, and no demand forecasting.
 
+### HTTPS-origin compatibility
+
+The gateways accept an explicit canonical HTTPS `APP_ORIGIN` for a future private reverse-proxy setup; both application services still bind to loopback and the frontend continues to use the fixed loopback backend. A proxy must preserve the configured `Host`; forwarded headers are not used for authorization. This configuration support does not terminate TLS, authenticate users, or authorize public exposure. Hosted access remains blocked until access control, private database isolation, backups, recovery, and deployment rollback are independently approved and verified.
+
 ---
 
 ## Architecture

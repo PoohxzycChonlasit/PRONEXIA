@@ -7,23 +7,11 @@ import {
   saveIntentMatchesRecord,
 } from "@pronexia/contracts";
 import { NextRequest, NextResponse } from "next/server";
+import { resolveFrontendGatewayConfig } from "./gateway-config";
 
 const MAX_BODY_BYTES = 128 * 1024;
 const MAX_UPSTREAM_BYTES = 256 * 1024;
-const APP_ORIGIN_DEFAULT = "http://127.0.0.1:3000";
-const BACKEND_ORIGIN = "http://127.0.0.1:3001";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-function configuredOrigin(value: string, expected: string): URL | null {
-  try {
-    const parsed = new URL(value);
-    const allowed = new URL(expected);
-    if (parsed.origin !== allowed.origin || parsed.pathname !== "/" || parsed.search || parsed.hash || parsed.username || parsed.password) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-}
 
 function apiError(code: string, message: string, requestId: string = randomUUID()) {
   return ApiErrorSchema.parse({ error: { code, message, requestId } });
@@ -38,15 +26,6 @@ function isAllowed(request: NextRequest, method: "GET" | "POST" | "DELETE", orig
   const requestOrigin = request.headers.get("origin");
   if (method === "POST" || method === "DELETE") return requestOrigin === origin.origin;
   return requestOrigin === null || requestOrigin === origin.origin;
-}
-
-function isSafeBackendUrl(value: string) {
-  try {
-    const parsed = new URL(value);
-    return parsed.origin === BACKEND_ORIGIN && parsed.pathname === "/" && !parsed.search && !parsed.hash && !parsed.username && !parsed.password;
-  } catch {
-    return false;
-  }
 }
 
 async function readJsonLimited(response: Response, limit: number): Promise<unknown> {
@@ -102,19 +81,14 @@ function safeUpstreamError(status: number, payload: unknown, method: "GET" | "PO
 }
 
 export async function proxyExperimentRequest(request: NextRequest, routeSuffix: string, method: "GET" | "POST" | "DELETE", body?: unknown) {
-  const appOrigin = configuredOrigin(process.env.APP_ORIGIN?.trim() || APP_ORIGIN_DEFAULT, APP_ORIGIN_DEFAULT);
-  if (!appOrigin) return apiErrorResponse(500, "GATEWAY_MISCONFIGURED", "The report gateway origin is not an approved loopback origin.");
-  if (!isAllowed(request, method, appOrigin)) return apiErrorResponse(403, "INVALID_ORIGIN", "คำขอนี้มาจากต้นทางที่ไม่ได้รับอนุญาต");
-
-  const backendUrl = process.env.BACKEND_URL?.trim() || BACKEND_ORIGIN;
-  if (!isSafeBackendUrl(backendUrl)) return apiErrorResponse(500, "GATEWAY_MISCONFIGURED", "The report gateway backend must use the approved loopback endpoint.");
-  const secret = process.env.INTERNAL_API_SECRET?.trim() || "";
-  if (!secret || secret === "replace_with_a_random_server_only_secret") return apiErrorResponse(500, "GATEWAY_MISCONFIGURED", "The report gateway secret is not configured.");
+  const config = resolveFrontendGatewayConfig();
+  if (!config) return apiErrorResponse(500, "GATEWAY_MISCONFIGURED", "The report gateway configuration is invalid.");
+  if (!isAllowed(request, method, config.appOrigin)) return apiErrorResponse(403, "INVALID_ORIGIN", "คำขอนี้มาจากต้นทางที่ไม่ได้รับอนุญาต");
 
   try {
-    const upstream = await fetch(`${BACKEND_ORIGIN}/api/v1/experiments${routeSuffix}`, {
+    const upstream = await fetch(`${config.backendOrigin}/api/v1/experiments${routeSuffix}`, {
       method,
-      headers: { "content-type": "application/json", "x-pronexia-internal-secret": secret },
+      headers: { "content-type": "application/json", "x-pronexia-internal-secret": config.internalApiSecret },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       cache: "no-store",
       redirect: "error",
