@@ -1,6 +1,120 @@
 import { test, expect } from "@playwright/test";
 
 const BASE_URL = "http://127.0.0.1:3000";
+const HOME_URL = BASE_URL;
+const DECISION_LAB_URL = `${BASE_URL}/decision-lab`;
+
+test("Home remains database-independent and opens the Decision Lab route", async ({ page }) => {
+  let apiRequests = 0;
+  page.on("request", (request) => {
+    if (request.url().includes("/api/")) apiRequests += 1;
+  });
+
+  await page.goto(HOME_URL);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByText("ทุกค่าเป็นข้อมูลสังเคราะห์")).toBeVisible();
+  const analysisLink = page.getByRole("navigation").getByRole("link", { name: "วิเคราะห์", exact: true }).first();
+  await expect(analysisLink).toHaveAttribute("href", "/decision-lab");
+  expect(apiRequests).toBe(0);
+
+  await analysisLink.click();
+  await expect(page).toHaveURL(DECISION_LAB_URL);
+  await expect(page.locator("#unitPriceThb")).toBeVisible();
+});
+
+test("Home tells the synthetic price story and switches emphasis without API access", async ({ page }) => {
+  let apiRequests = 0;
+  page.on("request", (request) => {
+    if (request.url().includes("/api/")) apiRequests += 1;
+  });
+
+  await page.goto(HOME_URL);
+  await expect(page.getByRole("heading", { name: "รายรับเพิ่ม แต่กำไรขั้นต้นลด" })).toBeVisible();
+  const caseGroup = page.getByRole("group", { name: "เลือกกรณีตัวอย่าง" });
+  const baseline = caseGroup.getByRole("button", { name: "กรณีฐาน" });
+  const promotion = caseGroup.getByRole("button", { name: "กรณีโปรโมชัน" });
+  await expect(promotion).toHaveAttribute("aria-pressed", "true");
+  await baseline.click();
+  await expect(baseline).toHaveAttribute("aria-pressed", "true");
+  await expect(promotion).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("status")).toContainText("กรณีฐาน");
+  await promotion.click();
+  await expect(promotion).toHaveAttribute("aria-pressed", "true");
+  await expect(promotion).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("status")).toContainText("โปรโมชัน");
+  await expect(page.getByTestId("financial-bar-texture-promotion")).toHaveAttribute("data-ready", "true");
+  const promotionRow = page.getByRole("article", { name: /กรณีโปรโมชัน/ });
+  await expect(promotionRow.getByText("฿216,000", { exact: true })).toBeVisible();
+  await expect(promotionRow.getByText("฿60,000", { exact: true })).toBeVisible();
+  const baselineRow = page.getByRole("article", { name: /กรณีฐาน/ });
+  await expect(baselineRow).toHaveCSS("opacity", "1");
+  const barRatio = async (id: string) => page.getByTestId(`home-bar-${id}`).evaluate((track) => {
+    const cost = track.querySelector<HTMLElement>('[data-segment="cost"]');
+    const profit = track.querySelector<HTMLElement>('[data-segment="profit"]');
+    if (!cost || !profit) throw new Error("Expected cost and gross-profit segments");
+    const trackWidth = track.getBoundingClientRect().width;
+    return (cost.getBoundingClientRect().width + profit.getBoundingClientRect().width) / trackWidth;
+  });
+  expect(await barRatio("baseline")).toBeCloseTo(200_000 / 216_000, 2);
+  expect(await barRatio("promotion")).toBeCloseTo(1, 2);
+  expect(apiRequests).toBe(0);
+});
+
+test("Home chart texture respects reduced motion and remains decorative", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(HOME_URL);
+  const texture = page.getByTestId("financial-bar-texture-promotion");
+  await expect(texture).toHaveAttribute("data-ready", "true");
+  await expect(texture).toHaveAttribute("aria-hidden", "true");
+  await expect(texture).toHaveAttribute("data-motion", "reduced");
+});
+
+test("Decision Lab keeps its evaluated draft when visiting Home and returning", async ({ page }) => {
+  await page.goto(DECISION_LAB_URL);
+  await page.getByRole("button", { name: "ทดลองข้อมูลสังเคราะห์: เสื้อยืดผ้าฝ้าย" }).click();
+  await page.locator("#unitPriceThb").fill("2111");
+  await page.getByRole("button", { name: "คำนวณผล" }).click();
+  await expect(page.getByTestId("result-revenue")).toHaveText("211,100.00 THB");
+
+  await page.getByRole("navigation", { name: "พื้นที่ทำงานหลัก" }).getByRole("link", { name: "หน้าแรก" }).click();
+  await expect(page).toHaveURL(HOME_URL);
+  await page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "วิเคราะห์" }).click();
+  await expect(page).toHaveURL(DECISION_LAB_URL);
+  await expect(page.locator("#unitPriceThb")).toHaveValue("2111");
+  await expect(page.getByTestId("result-revenue")).toHaveText("211,100.00 THB");
+});
+
+test("Home keeps the financial proof responsive and keyboard-scrollable", async ({ page }) => {
+  const proofTable = page.getByRole("region", { name: "ตารางผลทางการเงินของกรณีฐานกับโปรโมชัน" });
+
+  for (const width of [320, 390, 768, 1024, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(HOME_URL);
+    await page.locator("summary").filter({ hasText: "ดูตัวเลขครบทุกแถว" }).click();
+    await expect(proofTable).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `Home width at ${width}px`).toBeLessThanOrEqual(width);
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(HOME_URL);
+  await page.locator("summary").filter({ hasText: "ดูตัวเลขครบทุกแถว" }).click();
+  await expect(proofTable).toBeVisible();
+  expect(await proofTable.evaluate((region) => region.scrollWidth > region.clientWidth)).toBe(true);
+  await proofTable.focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(proofTable).toBeFocused();
+  const focusStyle = await proofTable.evaluate((region) => ({
+    outlineWidth: getComputedStyle(region).outlineWidth,
+    outlineOffset: getComputedStyle(region).outlineOffset,
+    outlineColor: getComputedStyle(region).outlineColor,
+  }));
+  expect(parseFloat(focusStyle.outlineWidth)).toBeGreaterThanOrEqual(2);
+  expect(focusStyle.outlineOffset).toBe("-2px");
+  expect(focusStyle.outlineColor).toBe("rgb(216, 246, 117)");
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => proofTable.evaluate((region) => region.scrollLeft)).toBeGreaterThan(0);
+});
 
 test.describe("Evaluation Lifecycle Regression (AC01-AC07)", () => {
   test("AC01: editing input during pending request releases loading and discards obsolete success", async ({ page }) => {
@@ -52,7 +166,7 @@ test.describe("Evaluation Lifecycle Regression (AC01-AC07)", () => {
       });
     });
 
-    await page.goto(BASE_URL);
+    await page.goto(DECISION_LAB_URL);
     await page.getByRole("button", { name: "ประเมินเป้าหมาย" }).click();
     await page.getByRole("button", { name: "ใส่ข้อมูลสาธิต" }).click();
     await page.getByRole("button", { name: "คำนวณช่วงจำนวน" }).click();
@@ -80,7 +194,7 @@ test.describe("Evaluation Lifecycle Regression (AC01-AC07)", () => {
       });
     });
 
-    await page.goto(BASE_URL);
+    await page.goto(DECISION_LAB_URL);
     await page.getByRole("button", { name: "เปรียบเทียบทางเลือก" }).click();
     await page.getByRole("button", { name: "ใส่ข้อมูลสาธิต" }).click();
     await page.getByRole("button", { name: "เปรียบเทียบผล" }).click();
@@ -94,10 +208,10 @@ test.describe("Evaluation Lifecycle Regression (AC01-AC07)", () => {
   });
 
   test("AC04, AC06 & AC07: real backend evaluation and stale-result clearing on edit", async ({ page }) => {
-    await page.goto(BASE_URL);
+    await page.goto(DECISION_LAB_URL);
 
     // AC06: Financial Analysis against real backend
-    await page.getByRole("button", { name: "ใช้ข้อมูลสาธิต: เสื้อยืดผ้าฝ้าย" }).click();
+    await page.getByRole("button", { name: "ทดลองข้อมูลสังเคราะห์: เสื้อยืดผ้าฝ้าย" }).click();
     await page.getByRole("button", { name: "คำนวณผล" }).click();
     await expect(page.getByTestId("result-revenue")).toHaveText("200,000.00 THB");
     await expect(page.getByTestId("result-gross-profit")).toHaveText("70,000.00 THB");
@@ -113,12 +227,14 @@ test.describe("Evaluation Lifecycle Regression (AC01-AC07)", () => {
     await page.getByRole("button", { name: "คำนวณช่วงจำนวน" }).click();
     await expect(page.getByTestId("feas-status")).toHaveText("มีช่วงจำนวนที่สอดคล้อง");
     await expect(page.getByTestId("feas-bounds")).toHaveText("140–150 ชิ้น");
-    await expect(page.getByText("กำไรขั้นต้นสูงสุด: 75,000.00 THB")).toBeVisible();
+    const maximumGrossProfit = page.locator("dl").filter({ hasText: "กำไรขั้นต้นสูงสุด" }).locator("dd").first();
+    await expect(maximumGrossProfit).toHaveText("75,000.00 THB");
     const availableStock = page.getByRole("textbox", { name: "สต็อกที่ใช้ได้ (ชิ้น)" });
     await availableStock.fill("100");
     await page.getByRole("button", { name: "คำนวณช่วงจำนวน" }).click();
     await expect(page.getByTestId("feas-status")).toHaveText("ไม่มีช่วงจำนวนที่สอดคล้อง");
-    await expect(page.getByText("กำไรที่ขาดจากเป้า: 20,000.00 THB")).toBeVisible();
+    const profitShortfall = page.locator("dl").filter({ hasText: "กำไรที่ขาดจากเป้า" }).locator("dd").nth(1);
+    await expect(profitShortfall).toHaveText("20,000.00 THB");
 
     await availableStock.fill("");
     await page.getByRole("button", { name: "คำนวณช่วงจำนวน" }).click();
@@ -129,6 +245,8 @@ test.describe("Evaluation Lifecycle Regression (AC01-AC07)", () => {
     await page.getByRole("button", { name: "คำนวณช่วงจำนวน" }).click();
     await expect(page.getByTestId("feas-status")).toHaveText("มีช่วงจำนวนที่สอดคล้อง");
     await expect(page.getByTestId("feas-bounds")).toHaveText("ตั้งแต่ 140 ชิ้นขึ้นไป");
+    await expect(page.getByTestId("feasibility-range-unbounded")).toContainText("ไม่มีขอบเขตบน");
+    await expect(page.getByTestId("feasibility-range-unbounded")).not.toContainText("ไม่เกิน 0 ชิ้น");
   });
 
   test("AC05: out-of-order completion (A while B pending, and A after B completed) & mode switching", async ({ page }) => {
@@ -151,8 +269,8 @@ test.describe("Evaluation Lifecycle Regression (AC01-AC07)", () => {
       await route.continue();
     });
 
-    await page.goto(BASE_URL);
-    await page.getByRole("button", { name: "ใช้ข้อมูลสาธิต: เสื้อยืดผ้าฝ้าย" }).click();
+    await page.goto(DECISION_LAB_URL);
+    await page.getByRole("button", { name: "ทดลองข้อมูลสังเคราะห์: เสื้อยืดผ้าฝ้าย" }).click();
     // Request A (pending)
     await page.getByRole("button", { name: "คำนวณผล" }).click();
     // Edit triggers invalidation, then Request B (completes via real backend)
@@ -172,41 +290,70 @@ test.describe("Evaluation Lifecycle Regression (AC01-AC07)", () => {
     const profitRow = page.getByRole("row").filter({ hasText: "กำไรขั้นต้น" });
     await expect(profitRow.locator("td").nth(1)).toHaveText("60,000.00 THB");
     const marginRow = page.getByRole("row").filter({ hasText: "อัตรากำไรขั้นต้น" });
-    await expect(marginRow.locator("td").nth(2)).toHaveText("-65/9 pp");
+    await expect(marginRow.locator("td").nth(2)).toContainText("−7.22 จุดเปอร์เซ็นต์");
+    await expect(marginRow.locator("td").nth(2)).toContainText("−65/9 pp");
     const cogsRow = page.getByRole("row").filter({ hasText: "ต้นทุนขาย" });
     await expect(cogsRow.locator("td").nth(2)).toContainText("20% (1/5)");
   });
 });
 
 test("Thai workspace stays usable at approved widths and supports keyboard evaluation", async ({ page }) => {
-  await page.goto(BASE_URL);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(DECISION_LAB_URL);
   await expect(page.locator("html")).toHaveAttribute("lang", "th");
+  const demoButton = page.getByRole("button", { name: "ทดลองข้อมูลสังเคราะห์: เสื้อยืดผ้าฝ้าย" });
+  const reducedMotionDuration = await demoButton.evaluate((button) => getComputedStyle(button).transitionDuration);
+  expect(parseFloat(reducedMotionDuration)).toBeLessThanOrEqual(0.001);
+
+  const inputBoundaryContrast = await page.locator("#unitPriceThb").evaluate((input) => {
+    const luminance = (color: string) => {
+      const channels = color.match(/[\d.]+/g)?.slice(0, 3).map(Number);
+      if (!channels || channels.length !== 3) throw new Error(`Unexpected computed color: ${color}`);
+      const linear = channels.map((channel) => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+    };
+    const ratio = (first: string, second: string) => {
+      const a = luminance(first);
+      const b = luminance(second);
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    };
+    const border = getComputedStyle(input).borderTopColor;
+    const inputFill = getComputedStyle(input).backgroundColor;
+    const formSurface = getComputedStyle(input.closest("form")!).backgroundColor;
+    return { borderToFill: ratio(border, inputFill), borderToSurface: ratio(border, formSurface) };
+  });
+  expect(inputBoundaryContrast.borderToFill).toBeGreaterThanOrEqual(3);
+  expect(inputBoundaryContrast.borderToSurface).toBeGreaterThanOrEqual(3);
+
   const navigation = page.getByRole("navigation", { name: "พื้นที่ทำงานหลัก" });
   for (const width of [320, 390, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
-    await expect(navigation.getByRole("link", { name: /Decision Lab/ })).toHaveAttribute("aria-current", "page");
-    await expect(navigation.getByRole("link", { name: /Reports/ })).toBeVisible();
+    await expect(navigation.getByRole("link", { name: "วิเคราะห์", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(navigation.getByRole("link", { name: "รายงาน", exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth), `workspace width at ${width}px`).toBeLessThanOrEqual(width);
   }
 
   await page.setViewportSize({ width: 1280, height: 900 });
-  const collapseNavigation = page.getByRole("button", { name: "ย่อแถบนำทาง" });
+  const collapseNavigation = page.getByRole("button", { name: "ย่อเมนูหลัก" });
   await collapseNavigation.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "ขยายแถบนำทาง" })).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("button", { name: "ขยายเมนูหลัก" })).toHaveAttribute("aria-expanded", "false");
   const desktopNavigation = page.locator("#workspace-desktop-navigation");
-  const decisionLabLink = desktopNavigation.getByRole("link", { name: "Decision Lab" });
+  const decisionLabLink = desktopNavigation.getByRole("link", { name: "วิเคราะห์", exact: true });
   await expect(decisionLabLink).toBeVisible();
   await decisionLabLink.focus();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(`${BASE_URL}/`);
-  const expandNavigation = page.getByRole("button", { name: "ขยายแถบนำทาง" });
+  await expect(page).toHaveURL(DECISION_LAB_URL);
+  const expandNavigation = page.getByRole("button", { name: "ขยายเมนูหลัก" });
   await expandNavigation.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "ย่อแถบนำทาง" })).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("button", { name: "ย่อเมนูหลัก" })).toHaveAttribute("aria-expanded", "true");
 
   await page.setViewportSize({ width: 390, height: 844 });
-  const demo = page.getByRole("button", { name: "ใช้ข้อมูลสาธิต: เสื้อยืดผ้าฝ้าย" });
+  const demo = demoButton;
   await demo.focus();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Shift+Tab");
@@ -227,5 +374,103 @@ test("Thai workspace stays usable at approved widths and supports keyboard evalu
   await unknownCost.focus();
   await page.keyboard.press("Space");
   await expect(cost).toBeDisabled();
+
+  const comparison = page.getByRole("button", { name: "เปรียบเทียบทางเลือก" });
+  await comparison.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "ใส่ข้อมูลสาธิต" }).click();
+  await page.getByRole("button", { name: "เปรียบเทียบผล" }).click();
+  const comparisonTable = page.getByRole("region", { name: "ตารางผลเปรียบเทียบแบบเลื่อนแนวนอน" });
+  await expect(comparisonTable).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "คำนวณผลการเปรียบเทียบแล้ว" })).toBeVisible();
+  const comparisonTableHasOverflow = await comparisonTable.evaluate((region) => region.scrollWidth > region.clientWidth);
+  expect(comparisonTableHasOverflow).toBe(true);
+  await comparisonTable.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => comparisonTable.evaluate((region) => region.scrollLeft)).toBeGreaterThan(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("Home chart keeps useful plot width when the hero stacks at 1024px", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.goto(HOME_URL);
+
+  const promotionBar = page.getByTestId("home-bar-promotion");
+  await expect(promotionBar).toBeVisible();
+  expect(await promotionBar.evaluate((bar) => bar.getBoundingClientRect().width)).toBeGreaterThanOrEqual(128);
+});
+
+test("comparison profit text and zero axis retain readable contrast", async ({ page }) => {
+  await page.goto(DECISION_LAB_URL);
+  await page.getByRole("button", { name: "เปรียบเทียบทางเลือก" }).click();
+  await page.getByRole("button", { name: "ใส่ข้อมูลสาธิต" }).click();
+  await page.getByRole("button", { name: "เปรียบเทียบผล" }).click();
+
+  const chart = page.locator("figure").filter({ hasText: "กำไรขั้นต้น · ฐานเทียบทางเลือก" });
+  await expect(chart).toBeVisible();
+  const contrast = await chart.evaluate((figure) => {
+    const luminance = (color: string) => {
+      const channels = color.match(/[\d.]+/g)?.slice(0, 3).map(Number);
+      if (!channels || channels.length !== 3) throw new Error(`Unexpected computed color: ${color}`);
+      const linear = channels.map((channel) => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+    };
+    const ratio = (first: string, second: string) => {
+      const a = luminance(first);
+      const b = luminance(second);
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    };
+    const value = figure.querySelector<HTMLElement>("[data-testid='comparison-profit-value']");
+    const axis = figure.querySelector<HTMLElement>("[data-testid='comparison-zero-line']");
+    const bar = figure.querySelector<HTMLElement>("[data-testid='comparison-profit-bar']");
+    if (!value || !axis?.parentElement || !bar) throw new Error("Expected a profit value, bar, and zero-axis line");
+    return {
+      profitText: ratio(getComputedStyle(value).color, getComputedStyle(figure).backgroundColor),
+      zeroAxis: ratio(getComputedStyle(axis).backgroundColor, getComputedStyle(axis.parentElement).backgroundColor),
+      zeroAxisOnProfit: ratio(getComputedStyle(axis).backgroundColor, getComputedStyle(bar).backgroundColor),
+      axisZIndex: Number.parseInt(getComputedStyle(axis).zIndex, 10),
+      barZIndex: Number.parseInt(getComputedStyle(bar).zIndex, 10) || 0,
+    };
+  });
+  expect(contrast.profitText).toBeGreaterThanOrEqual(4.5);
+  expect(contrast.zeroAxis).toBeGreaterThanOrEqual(3);
+  expect(contrast.zeroAxisOnProfit).toBeGreaterThanOrEqual(3);
+  expect(contrast.axisZIndex).toBeGreaterThan(contrast.barZIndex);
+});
+
+test("analysis input card ends near its action instead of stretching to result height", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(DECISION_LAB_URL);
+  await page.getByRole("button", { name: "ทดลองข้อมูลสังเคราะห์: เสื้อยืดผ้าฝ้าย" }).click();
+  await page.getByRole("button", { name: "คำนวณผล" }).click();
+  await expect(page.getByTestId("result-gross-profit")).toHaveText("70,000.00 THB");
+
+  const analysisForm = page.locator("form").filter({ has: page.locator("#unitPriceThb") });
+  const gapBelowSubmit = await analysisForm.evaluate((form) => {
+    const submit = form.querySelector<HTMLButtonElement>("button[type='submit']");
+    if (!submit) throw new Error("Expected an analysis submit action");
+    return form.getBoundingClientRect().bottom - submit.getBoundingClientRect().bottom;
+  });
+  expect(gapBelowSubmit).toBeLessThanOrEqual(40);
+});
+
+test("Long exact feasibility bounds wrap without page overflow at 320px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto(DECISION_LAB_URL);
+  await page.getByRole("button", { name: "ประเมินเป้าหมาย" }).click();
+  await page.locator("#feasPrice").fill("0.01");
+  await page.locator("#feasCost").fill("0");
+  await page.locator("#feasStock").fill("");
+  await page.locator("#feasProfit").fill(`1${"0".repeat(59)}`);
+  await page.getByRole("button", { name: "คำนวณช่วงจำนวน" }).click();
+
+  const bounds = page.getByTestId("feas-bounds");
+  await expect(bounds).toContainText("ชิ้น");
+  await expect(bounds).toContainText((10n ** 61n).toLocaleString("th-TH"));
+  expect((await bounds.innerText()).length).toBeGreaterThan(50);
+  expect(await bounds.evaluate((value) => value.scrollWidth <= value.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });

@@ -58,6 +58,31 @@ export function formatRatioPercent(ratio: { numerator: string; denominator: stri
   return `${sign}${percentage}% (${ratio.numerator}/${ratio.denominator})`;
 }
 
+export function formatPercentagePoints(ratio: { numerator: string; denominator: string }): string {
+  const rawNumerator = BigInt(ratio.numerator);
+  const rawDenominator = BigInt(ratio.denominator);
+  if (rawDenominator === 0n) throw new RangeError("Percentage-point denominator must not be zero");
+
+  const negative = (rawNumerator < 0n) !== (rawDenominator < 0n);
+  const numerator = rawNumerator < 0n ? -rawNumerator : rawNumerator;
+  const denominator = rawDenominator < 0n ? -rawDenominator : rawDenominator;
+  const scaled = (2n * numerator * 100n + denominator) / (2n * denominator);
+  const whole = (scaled / 100n).toString();
+  const fraction = (scaled % 100n).toString().padStart(2, "0").replace(/0+$/, "");
+  const sign = negative && scaled !== 0n ? "−" : "";
+  return `${sign}${whole}${fraction ? `.${fraction}` : ""} จุดเปอร์เซ็นต์`;
+}
+
+export function formatExactPercentagePoints(ratio: { numerator: string; denominator: string }): string {
+  const rawNumerator = BigInt(ratio.numerator);
+  const rawDenominator = BigInt(ratio.denominator);
+  if (rawDenominator === 0n) throw new RangeError("Percentage-point denominator must not be zero");
+  const negative = (rawNumerator < 0n) !== (rawDenominator < 0n);
+  const numerator = rawNumerator < 0n ? -rawNumerator : rawNumerator;
+  const denominator = rawDenominator < 0n ? -rawDenominator : rawDenominator;
+  return `${negative && numerator !== 0n ? "−" : ""}${numerator}/${denominator} pp`;
+}
+
 type FeasibilityResult = Extract<EvaluationResult, { analysisType: "FEASIBILITY" }>;
 
 export function formatFeasibilityStatus(result: FeasibilityResult): string {

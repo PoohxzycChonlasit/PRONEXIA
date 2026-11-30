@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 const BASE_URL = "http://127.0.0.1:3000";
+const DECISION_LAB_URL = `${BASE_URL}/decision-lab`;
 const cleanupIds: string[] = [];
 
 test.afterEach(async ({ page }) => {
@@ -62,8 +63,8 @@ test("Reports save retry is idempotent; history, detail, reuse and confirmed del
     return route.fulfill({ response });
   });
 
-  await page.goto(BASE_URL);
-  await page.getByRole("button", { name: "ใช้ข้อมูลสาธิต: เสื้อยืดผ้าฝ้าย" }).click();
+  await page.goto(DECISION_LAB_URL);
+  await page.getByRole("button", { name: "ทดลองข้อมูลสังเคราะห์: เสื้อยืดผ้าฝ้าย" }).click();
   await page.locator("#productLabel").fill("");
   await page.locator("#availableStock").fill("80");
   await page.getByRole("checkbox", { name: "สต็อกสอดคล้องกับจำนวนขาย" }).uncheck();
@@ -91,7 +92,7 @@ test("Reports save retry is idempotent; history, detail, reuse and confirmed del
 
   await expect(page.getByText("รายงานที่บันทึกเป็นผลชุดก่อนหน้า การแก้ไขปัจจุบันยังไม่ถูกบันทึก")).toBeVisible();
   await expect(currentSave).toBeDisabled();
-  await page.getByRole("link", { name: "Reports" }).click();
+  await page.getByRole("navigation", { name: "พื้นที่ทำงานหลัก" }).getByRole("link", { name: "รายงาน", exact: true }).click();
   const reportRow = page.getByRole("row").filter({ hasText: title });
   await expect(reportRow).toBeVisible({ timeout: 20_000 });
   await reportRow.getByRole("link", { name: title }).click();
@@ -111,9 +112,9 @@ test("Reports save retry is idempotent; history, detail, reuse and confirmed del
   await expect(replaceDialog).toBeHidden();
   await expect(page).toHaveURL(detailUrl);
 
-  await page.getByRole("link", { name: "Decision Lab" }).click();
+  await page.getByRole("navigation", { name: "พื้นที่ทำงานหลัก" }).getByRole("link", { name: "วิเคราะห์", exact: true }).click();
   await expect(page.locator("#unitPriceThb")).toHaveValue("2100");
-  await page.getByRole("link", { name: "Reports" }).click();
+  await page.getByRole("navigation", { name: "พื้นที่ทำงานหลัก" }).getByRole("link", { name: "รายงาน", exact: true }).click();
   await expect(reportRow).toBeVisible();
   await reportRow.getByRole("link", { name: title }).click();
   await expect(page.locator("main:visible h1")).toHaveText(title, { timeout: 20_000 });
@@ -122,7 +123,7 @@ test("Reports save retry is idempotent; history, detail, reuse and confirmed del
   const confirmReplace = replaceDialog.getByRole("button", { name: "แทนที่แบบร่าง" });
   await confirmReplace.focus();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(`${BASE_URL}/`);
+  await expect(page).toHaveURL(DECISION_LAB_URL);
   await expect(page.locator("#unitPriceThb")).toHaveValue("2000");
   await expect(page.locator("#productLabel")).toHaveValue("");
   await expect(page.getByTestId("result-revenue")).toHaveCount(0);
@@ -134,7 +135,7 @@ test("Reports save retry is idempotent; history, detail, reuse and confirmed del
 
   await page.goto(`${BASE_URL}/reports`);
   await expect(reportRow).toHaveCount(1);
-  const deleteButton = reportRow.getByRole("button", { name: "ลบ" });
+  const deleteButton = reportRow.getByRole("button", { name: `ลบรายงาน ${title}` });
 
   await deleteButton.focus();
   await page.keyboard.press("Enter");
@@ -171,17 +172,7 @@ test("comparison report reuse preserves incompatible stock and price intent", as
       reevaluatedScenarioStock = body.input.scenario?.availableStock ?? null;
     }
   });
-  await page.route("**/api/v1/experiments", async (route) => {
-    if (route.request().method() !== "POST") return route.continue();
-    const response = await route.fetch();
-    expect([200, 201]).toContain(response.status());
-    const record = await response.json() as { id: string };
-    savedRecordId = record.id;
-    cleanupIds.push(record.id);
-    return route.fulfill({ response });
-  });
-
-  await page.goto(BASE_URL);
+  await page.goto(DECISION_LAB_URL);
   await page.getByRole("button", { name: "เปรียบเทียบทางเลือก" }).click();
   await page.getByRole("button", { name: "ใส่ข้อมูลสาธิต" }).click();
   await expect(page.getByText("แหล่งข้อมูล: ข้อมูลสาธิตสังเคราะห์")).toBeVisible();
@@ -192,10 +183,20 @@ test("comparison report reuse preserves incompatible stock and price intent", as
   await expect(page.getByRole("textbox", { name: "ส่วนลด (%)" })).toHaveValue("10");
   await page.getByRole("button", { name: "เปรียบเทียบผล" }).click();
   await expect(page.getByRole("table", { name: "ผลการเงินและสต็อกของฐานและทางเลือก" })).toBeVisible();
-  await expect(page.getByRole("row").filter({ hasText: "อัตรากำไรขั้นต้น" }).locator("td").nth(2)).toHaveText("-65/9 pp");
+  const marginDelta = page.getByRole("row").filter({ hasText: "อัตรากำไรขั้นต้น" }).locator("td").nth(2);
+  await expect(marginDelta).toContainText("−7.22 จุดเปอร์เซ็นต์");
+  await expect(marginDelta).toContainText("−65/9 pp");
   await page.locator("#comparison-report-title").fill(`Comparison reuse ${crypto.randomUUID()}`);
+  const saveResponsePromise = page.waitForResponse((response) =>
+    response.request().method() === "POST" && new URL(response.url()).pathname === "/api/v1/experiments",
+  );
   await page.getByRole("button", { name: "บันทึกรายงาน" }).click();
-  await expect(page.getByRole("status")).toContainText("บันทึกผลการวิเคราะห์แล้ว");
+  const saveResponse = await saveResponsePromise;
+  expect([200, 201]).toContain(saveResponse.status());
+  const record = await saveResponse.json() as { id: string };
+  savedRecordId = record.id;
+  cleanupIds.push(record.id);
+  await expect(page.getByRole("region", { name: "บันทึกผลการวิเคราะห์" }).getByRole("status")).toContainText("บันทึกผลการวิเคราะห์แล้ว");
   expect(savedRecordId).not.toBeNull();
   await page.getByRole("link", { name: "เปิดรายงาน" }).click();
   await expect(page.locator("main:visible h1")).toContainText("Comparison reuse");
@@ -205,7 +206,7 @@ test("comparison report reuse preserves incompatible stock and price intent", as
   const replaceDialog = page.getByRole("dialog", { name: "แทนที่แบบร่างปัจจุบันหรือไม่" });
   await expect(replaceDialog).toBeVisible();
   await page.getByRole("button", { name: "แทนที่แบบร่าง" }).click();
-  await expect(page).toHaveURL(`${BASE_URL}/`);
+  await expect(page).toHaveURL(DECISION_LAB_URL);
   await expect(page.getByRole("checkbox", { name: "สต็อกสอดคล้องกับจำนวนขายทางเลือก" })).not.toBeChecked();
   await page.getByRole("button", { name: "เปรียบเทียบผล" }).click();
   await expect(page.getByRole("table", { name: "ผลการเงินและสต็อกของฐานและทางเลือก" })).toBeVisible();

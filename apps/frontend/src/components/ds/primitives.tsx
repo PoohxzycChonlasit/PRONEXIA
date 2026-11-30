@@ -1,51 +1,117 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
+import type {
+  ButtonHTMLAttributes,
+  InputHTMLAttributes,
+  ReactNode,
+  SelectHTMLAttributes,
+} from "react";
+import { forwardRef } from "react";
 
-export type DsTone = "neutral" | "citron" | "forest" | "blue" | "green" | "orange" | "violet" | "danger";
+export type DsTone =
+  | "neutral"
+  | "citron"
+  | "forest"
+  | "revenue"
+  | "profit"
+  | "cost"
+  | "inventory"
+  | "negative"
+  | "unknown"
+  | "blue"
+  | "green"
+  | "orange"
+  | "violet"
+  | "danger";
 
 const BADGE_TONES: Record<DsTone, string> = {
-  neutral: "bg-[#EAECE6] text-[#2A2D34] border-[#D5D8D0]",
-  citron: "bg-[#E9F996] text-[#143326] border-[#C8EC2C]",
-  forest: "bg-[#143326] text-[#F7F8F5] border-[#143326]",
-  blue: "bg-blue-50 text-blue-800 border-blue-200",
-  green: "bg-emerald-50 text-emerald-800 border-emerald-200",
-  orange: "bg-amber-50 text-amber-800 border-amber-200",
-  violet: "bg-violet-50 text-violet-800 border-violet-200",
-  danger: "bg-red-50 text-red-800 border-red-200",
+  neutral: "bg-[var(--px-surface-raised)] text-[var(--px-text)] border-[var(--px-border)]",
+  citron: "bg-[var(--px-citron)] text-[var(--px-graphite)] border-[var(--px-citron)]",
+  forest: "bg-[var(--px-forest)] text-[var(--px-on-forest)] border-[var(--px-forest)]",
+  revenue: "bg-[var(--px-revenue-surface)] text-[var(--px-revenue-text)] border-[var(--px-revenue)]",
+  blue: "bg-[var(--px-revenue-surface)] text-[var(--px-revenue-text)] border-[var(--px-revenue)]",
+  profit: "bg-[var(--px-profit-surface)] text-[var(--px-profit-text)] border-[var(--px-profit)]",
+  green: "bg-[var(--px-profit-surface)] text-[var(--px-profit-text)] border-[var(--px-profit)]",
+  cost: "bg-[var(--px-cost-surface)] text-[var(--px-cost-text)] border-[var(--px-cost)]",
+  orange: "bg-[var(--px-cost-surface)] text-[var(--px-cost-text)] border-[var(--px-cost)]",
+  inventory: "bg-[var(--px-inventory-surface)] text-[var(--px-inventory-text)] border-[var(--px-inventory)]",
+  violet: "bg-[var(--px-inventory-surface)] text-[var(--px-inventory-text)] border-[var(--px-inventory)]",
+  negative: "bg-[var(--px-negative-surface)] text-[var(--px-negative-text)] border-[var(--px-negative)]",
+  danger: "bg-[var(--px-danger-surface)] text-[var(--px-negative-text)] border-[var(--px-negative)]",
+  unknown: "bg-[var(--px-unknown-surface)] text-[var(--px-unknown-text)] border-[var(--px-unknown)]",
 };
 
 export function DsBadge({ children, tone = "neutral" }: { children: ReactNode; tone?: DsTone }) {
   return (
-    <span className={`inline-flex items-center rounded border px-2 py-0.5 text-xs font-medium ${BADGE_TONES[tone]}`}>
+    <span className={"inline-flex items-center rounded border px-2 py-0.5 text-xs font-medium " + BADGE_TONES[tone]}>
       {children}
     </span>
+  );
+}
+
+export type DsNoticeTone = "neutral" | "success" | "warning" | "danger";
+
+const NOTICE_TONES: Record<DsNoticeTone, string> = {
+  neutral: "border-[var(--px-focus)] bg-[var(--px-surface-raised)] text-[var(--px-text)]",
+  success: "border-[var(--px-profit)] bg-[var(--px-profit-surface)] text-[var(--px-profit-text)]",
+  warning: "border-[var(--px-unknown)] bg-[var(--px-unknown-surface)] text-[var(--px-unknown-text)]",
+  danger: "border-[var(--px-negative)] bg-[var(--px-danger-surface)] text-[var(--px-negative-text)]",
+};
+
+export function DsNotice({
+  children,
+  tone = "neutral",
+  role = tone === "danger" ? "alert" : "status",
+  className = "",
+}: {
+  children: ReactNode;
+  tone?: DsNoticeTone;
+  role?: "status" | "alert";
+  className?: string;
+}) {
+  return (
+    <div role={role} aria-live={role === "alert" ? "assertive" : "polite"} className={`min-w-0 border-l-2 pl-3 text-sm leading-6 ${NOTICE_TONES[tone]} ${className}`}>
+      {children}
+    </div>
   );
 }
 
 type ButtonVariant = "primary" | "secondary" | "citron" | "ghost" | "danger";
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  primary: "bg-[#181A1F] text-[#F7F8F5] hover:bg-[#2A2D34] border-transparent",
-  secondary: "bg-white text-[#181A1F] border-[#D5D8D0] hover:bg-[#F1F3EE]",
-  citron: "bg-[#D9F94A] text-[#143326] border-[#C8EC2C] hover:bg-[#CEF230]",
-  ghost: "bg-transparent text-[#2A2D34] border-transparent hover:bg-[#EAECE6]",
-  danger: "bg-red-600 text-white border-transparent hover:bg-red-700",
+  primary: "bg-[var(--px-forest)] text-[var(--px-on-forest)] border-[var(--px-forest)] hover:bg-[var(--px-forest-hover)]",
+  secondary: "bg-[var(--px-surface-raised)] text-[var(--px-ink)] border-[var(--px-border)] hover:bg-[var(--px-border)]",
+  citron: "bg-[var(--px-citron)] text-[var(--px-graphite)] border-[var(--px-citron)] hover:bg-[var(--px-citron-hover)]",
+  ghost: "bg-transparent text-[var(--px-text)] border-transparent hover:bg-[var(--px-surface-raised)]",
+  danger: "bg-[var(--px-negative)] text-[var(--px-on-negative)] border-[var(--px-negative)] hover:bg-[var(--px-negative-text)]",
 };
 
-export function DsButton({
+export const DsButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }>(function DsButton({
   variant = "primary",
   className = "",
   children,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
+}, ref) {
   return (
     <button
       {...props}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#143326] disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_VARIANTS[variant]} ${className}`}
+      ref={ref}
+      className={
+        "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)] disabled:cursor-not-allowed disabled:opacity-60 " +
+        BUTTON_VARIANTS[variant] +
+        " " +
+        className
+      }
     >
       {children}
     </button>
   );
-}
+});
+
+type DsInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "id"> & {
+  id: string;
+  label: ReactNode;
+  hint?: string;
+  error?: string;
+};
 
 export function DsInput({
   label,
@@ -53,28 +119,52 @@ export function DsInput({
   error,
   id,
   className = "",
+  "aria-describedby": externalDescribedBy,
+  "aria-invalid": externalInvalid,
   ...props
-}: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: string }) {
+}: DsInputProps) {
+  const hintId = id + "-hint";
+  const errorId = id + "-error";
+  const describedBy = [
+    externalDescribedBy,
+    error ? errorId : null,
+    !error && hint ? hintId : null,
+  ].filter(Boolean).join(" ") || undefined;
+
   return (
     <div className="space-y-1">
-      <label htmlFor={id} className="block text-xs font-semibold uppercase tracking-wide text-[#4A4E58]">
+      <label htmlFor={id} className="block text-sm font-semibold text-[var(--px-text)]">
         {label}
       </label>
       <input
         id={id}
+        aria-invalid={error ? true : externalInvalid}
+        aria-describedby={describedBy}
         {...props}
-        className={`w-full rounded-md border bg-white px-3 py-1.5 text-sm text-[#181A1F] transition-colors placeholder:text-[#8A8F9B] focus:border-[#143326] focus:outline-none disabled:bg-[#F1F3EE] disabled:text-[#8A8F9B] ${
-          error ? "border-red-500" : "border-[#D5D8D0]"
-        } ${className}`}
+        className={
+          "w-full rounded-md border bg-[var(--px-surface)] px-3 py-2 text-sm text-[var(--px-ink)] transition-colors placeholder:text-[var(--px-muted)] focus-visible:border-[var(--px-focus)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--px-focus)] disabled:cursor-not-allowed disabled:bg-[var(--px-surface-raised)] disabled:text-[var(--px-muted)] " +
+          (error ? "border-[var(--px-negative)]" : "border-[var(--px-border)]") +
+          " " +
+          className
+        }
       />
       {error ? (
-        <p className="text-xs text-red-700">{error}</p>
+        <p id={errorId} role="status" aria-live="polite" className="text-xs text-[var(--px-negative-text)]">
+          {error}
+        </p>
       ) : hint ? (
-        <p className="text-xs text-[#686D78]">{hint}</p>
+        <p id={hintId} className="text-xs text-[var(--px-muted)]">
+          {hint}
+        </p>
       ) : null}
     </div>
   );
 }
+
+type DsSelectProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, "id"> & {
+  id: string;
+  label: ReactNode;
+};
 
 export function DsSelect({
   label,
@@ -82,22 +172,52 @@ export function DsSelect({
   children,
   className = "",
   ...props
-}: SelectHTMLAttributes<HTMLSelectElement> & { label: string }) {
+}: DsSelectProps) {
   return (
     <div className="space-y-1">
-      <label htmlFor={id} className="block text-xs font-semibold uppercase tracking-wide text-[#4A4E58]">
+      <label htmlFor={id} className="block text-sm font-semibold text-[var(--px-text)]">
         {label}
       </label>
       <select
         id={id}
         {...props}
-        className={`w-full rounded-md border border-[#D5D8D0] bg-white px-3 py-1.5 text-sm text-[#181A1F] focus:border-[#143326] focus:outline-none disabled:bg-[#F1F3EE] ${className}`}
+        className={
+          "w-full rounded-md border border-[var(--px-border)] bg-[var(--px-surface)] px-3 py-2 text-sm text-[var(--px-ink)] focus-visible:border-[var(--px-focus)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--px-focus)] disabled:cursor-not-allowed disabled:bg-[var(--px-surface-raised)] disabled:text-[var(--px-muted)] " +
+          className
+        }
       >
         {children}
       </select>
     </div>
   );
 }
+
+type KpiAccent =
+  | "neutral"
+  | "revenue"
+  | "profit"
+  | "cost"
+  | "inventory"
+  | "negative"
+  | "unknown"
+  | "blue"
+  | "green"
+  | "orange"
+  | "violet";
+
+const KPI_ACCENTS: Record<KpiAccent, { bar: string; text: string }> = {
+  neutral: { bar: "border-t-[var(--px-border)]", text: "text-[var(--px-ink)]" },
+  revenue: { bar: "border-t-[var(--px-revenue)]", text: "text-[var(--px-revenue-text)]" },
+  blue: { bar: "border-t-[var(--px-revenue)]", text: "text-[var(--px-revenue-text)]" },
+  profit: { bar: "border-t-[var(--px-profit)]", text: "text-[var(--px-profit-text)]" },
+  green: { bar: "border-t-[var(--px-profit)]", text: "text-[var(--px-profit-text)]" },
+  cost: { bar: "border-t-[var(--px-cost)]", text: "text-[var(--px-cost-text)]" },
+  orange: { bar: "border-t-[var(--px-cost)]", text: "text-[var(--px-cost-text)]" },
+  inventory: { bar: "border-t-[var(--px-inventory)]", text: "text-[var(--px-inventory-text)]" },
+  violet: { bar: "border-t-[var(--px-inventory)]", text: "text-[var(--px-inventory-text)]" },
+  negative: { bar: "border-t-[var(--px-negative)]", text: "text-[var(--px-negative-text)]" },
+  unknown: { bar: "border-t-[var(--px-unknown)]", text: "text-[var(--px-unknown-text)]" },
+};
 
 export function DsKpiCard({
   label,
@@ -108,20 +228,14 @@ export function DsKpiCard({
   label: string;
   value: string;
   subtext?: string;
-  accent?: "neutral" | "blue" | "green" | "orange" | "violet";
+  accent?: KpiAccent;
 }) {
-  const accentBar: Record<string, string> = {
-    neutral: "border-t-[#181A1F]",
-    blue: "border-t-blue-600",
-    green: "border-t-emerald-600",
-    orange: "border-t-amber-600",
-    violet: "border-t-violet-600",
-  };
+  const colors = KPI_ACCENTS[accent];
   return (
-    <div className={`rounded-lg border border-[#D5D8D0] border-t-4 ${accentBar[accent]} bg-white p-3.5 shadow-xs`}>
-      <p className="text-xs font-medium text-[#686D78]">{label}</p>
-      <p className="mt-1 text-xl font-semibold tracking-tight text-[#181A1F]">{value}</p>
-      {subtext && <p className="mt-0.5 text-xs text-[#686D78]">{subtext}</p>}
+    <div className={"rounded-lg border border-[var(--px-border)] border-t-4 bg-[var(--px-surface)] p-3.5 shadow-sm " + colors.bar}>
+      <p className="text-xs font-medium text-[var(--px-muted)]">{label}</p>
+      <p className={"mt-1 break-words text-xl font-semibold tracking-tight tabular-nums " + colors.text}>{value}</p>
+      {subtext ? <p className="mt-0.5 text-xs text-[var(--px-muted)]">{subtext}</p> : null}
     </div>
   );
 }

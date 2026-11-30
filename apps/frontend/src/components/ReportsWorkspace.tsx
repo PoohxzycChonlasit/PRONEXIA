@@ -9,6 +9,7 @@ import {
   type ExperimentSummary,
   type HistoryResponse,
 } from "@pronexia/contracts";
+import { DsButton, DsNotice } from "./ds/primitives";
 
 const MODE_LABELS = { ANALYSIS: "วิเคราะห์การเงิน", COMPARISON: "เปรียบเทียบทางเลือก", FEASIBILITY: "ประเมินเป้าหมาย" };
 const dateFormat = new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" });
@@ -119,38 +120,101 @@ export function ReportsWorkspace() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[var(--px-graphite)]">รายงาน</h1>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-[#58635A]">ดูผลที่บันทึกไว้อย่างชัดเจน รายงานเดิมแสดงข้อมูลและผล ณ เวลาที่บันทึก</p>
+    <main className="min-h-[calc(100vh-6.5rem)] bg-[var(--px-canvas)] text-[var(--px-ink)] md:min-h-[calc(100vh-3.5rem)]">
+      <header className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-5 px-4 py-8 sm:px-6 lg:flex-row lg:items-end lg:justify-between lg:px-8 lg:py-10">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-[var(--px-forest)]">คลังผลการตัดสินใจ</p>
+          <h1 className="mt-2 text-3xl font-semibold leading-tight tracking-tight [text-wrap:balance] sm:text-4xl">รายงาน</h1>
+          <p className="mt-3 max-w-2xl text-base leading-7 text-[var(--px-muted)]">เปิดดูผลและข้อมูลตามภาพบันทึกเดิมในเวลาที่สร้างรายงาน โดยไม่มีการคำนวณย้อนหลัง</p>
         </div>
-        <Link href="/" className="rounded-md bg-[var(--px-forest)] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1D492F]">เริ่มวิเคราะห์</Link>
-      </div>
+        <Link href="/decision-lab" className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-[var(--px-forest)] px-5 py-2 text-sm font-semibold text-[var(--px-on-forest)] transition-colors hover:bg-[var(--px-forest-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)] sm:w-auto">
+          เริ่มวิเคราะห์ <span aria-hidden="true">→</span>
+        </Link>
+      </header>
 
-      <section className="overflow-hidden rounded-xl border border-[#D7DCD4] bg-white" aria-labelledby="reports-list-title">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E8E2] px-4 py-4 sm:px-5">
-          <div><h2 ref={listTitleRef} id="reports-list-title" tabIndex={-1} className="font-semibold">ประวัติการวิเคราะห์</h2><p className="mt-1 text-xs text-[#647067]">แสดงหน้าละไม่เกิน 20 รายการ</p></div>
-          <button type="button" onClick={() => void loadPage()} disabled={loading} className="rounded-md border border-[#BFC7BE] px-3 py-2 text-sm font-medium hover:bg-[#F3F5F1] disabled:opacity-50">โหลดใหม่</button>
-        </div>
-        {loading ? <p role="status" className="px-5 py-10 text-center text-sm text-[#647067]">กำลังโหลดรายงาน…</p> : error ? <div className="px-5 py-8"><p role="alert" className="text-sm text-[var(--px-negative)]">{error}</p><button type="button" onClick={() => void loadPage()} className="mt-3 rounded-md border border-[#BFC7BE] px-3 py-2 text-sm">ลองอีกครั้ง</button></div> : items.length === 0 ? <div className="px-5 py-12 text-center"><p className="font-medium">ยังไม่มีรายงานที่บันทึกไว้</p><p className="mt-1 text-sm text-[#647067]">ประเมินผลใน Decision Lab แล้วเลือก “บันทึกรายงาน” เพื่อเก็บผลไว้</p></div> : (
-          <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-left text-sm">
-                <thead className="bg-[#F7F8F5] text-xs text-[#58635A]"><tr><th scope="col" className="px-5 py-3 font-medium">ชื่อรายงาน</th><th scope="col" className="px-3 py-3 font-medium">ประเภท</th><th scope="col" className="px-3 py-3 font-medium">บันทึกเมื่อ</th><th scope="col" className="px-3 py-3 font-medium">เวอร์ชัน</th><th scope="col" className="px-5 py-3 text-right font-medium">การทำงาน</th></tr></thead>
-                <tbody className="divide-y divide-[#EEF0EC]">
-                  {items.map((item) => <tr key={item.id} className="align-middle hover:bg-[#FAFBF9]"><th scope="row" className="px-5 py-4 font-medium"><Link href={`/reports/${item.id}`} className="text-[var(--px-forest)] underline-offset-2 hover:underline">{item.title || "รายงานไม่มีชื่อ"}</Link></th><td className="px-3 py-4 text-[#465148]">{MODE_LABELS[item.analysisType]}</td><td className="px-3 py-4 text-[#465148]">{dateFormat.format(new Date(item.createdAt))}</td><td className="px-3 py-4 text-xs text-[#647067]">{item.modelVersion} / schema {item.schemaVersion}</td><td className="px-5 py-4 text-right"><button type="button" onClick={() => { setDeleteOutcome(null); setDeleteMessage(null); setDeleteTarget(item); }} className="rounded-md px-3 py-2 text-sm font-medium text-[var(--px-negative)] hover:bg-red-50">ลบ</button></td></tr>)}
-                </tbody>
-              </table>
+      <section className="mx-auto w-full max-w-6xl min-w-0 px-4 pb-10 sm:px-6 lg:px-8" aria-labelledby="reports-list-title">
+        <div className="overflow-hidden rounded-xl border border-[var(--px-border)] bg-[var(--px-surface)] shadow-sm">
+          <div className="flex min-w-0 flex-col gap-4 border-b border-[var(--px-border)] px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <div className="min-w-0">
+              <h2 ref={listTitleRef} id="reports-list-title" tabIndex={-1} className="text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]">รายงานที่บันทึกไว้</h2>
+              <p className="mt-1 text-sm leading-6 text-[var(--px-muted)]">เรียงจากรายการล่าสุด · แสดงหน้าละไม่เกิน 20 รายการ</p>
             </div>
-            {nextCursor && <div className="border-t border-[#E5E8E2] p-4 text-center"><button type="button" disabled={loadingMore} onClick={() => void loadPage(nextCursor, true)} className="rounded-md border border-[#BFC7BE] px-4 py-2 text-sm font-medium hover:bg-[#F3F5F1] disabled:opacity-50">{loadingMore ? "กำลังโหลด…" : "โหลดรายงานเพิ่มเติม"}</button></div>}
-          </>
-        )}
-      </section>
-      {deleteOutcome && <p role="status" className="mt-3 text-sm text-[#275B3C]">{deleteOutcome}</p>}
+            <DsButton type="button" variant="secondary" onClick={() => void loadPage()} disabled={loading} className="min-h-11 shrink-0 self-start rounded-lg px-4 sm:self-auto">โหลดใหม่</DsButton>
+          </div>
 
-      <dialog ref={dialogRef} onCancel={(event) => { event.preventDefault(); if (!deletePending) setDeleteTarget(null); }} className="fixed inset-0 m-auto w-[min(92vw,28rem)] rounded-xl border border-[#C9D0C8] bg-white p-0 text-[var(--px-graphite)] shadow-xl backdrop:bg-[#171D19]/45" aria-labelledby="delete-report-title">
-        {deleteTarget && <div className="p-5"><h2 id="delete-report-title" className="text-lg font-semibold">ลบรายงานนี้หรือไม่</h2><p className="mt-2 text-sm leading-6 text-[#58635A]">รายงาน “{deleteTarget.title || "รายงานไม่มีชื่อ"}” จะถูกลบถาวร การยืนยันนี้จะส่งคำขอลบเฉพาะรายงานนี้</p>{deleteMessage && <p role="alert" className="mt-3 text-sm text-[var(--px-negative)]">{deleteMessage}</p>}<div className="mt-5 flex flex-wrap justify-end gap-2"><button type="button" disabled={deletePending} onClick={() => setDeleteTarget(null)} className="rounded-md border border-[#BFC7BE] px-3 py-2 text-sm">ยกเลิก</button>{deleteUnknown && <button type="button" disabled={deletePending} onClick={() => void verifyDeleteOutcome()} className="rounded-md border border-[#BFC7BE] px-3 py-2 text-sm">ตรวจสอบสถานะ</button>}<button type="button" disabled={deletePending} onClick={() => void confirmDelete()} className="rounded-md bg-[var(--px-negative)] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{deletePending ? "กำลังยืนยัน…" : "ยืนยันลบ"}</button></div></div>}
+          {loading ? <p role="status" className="px-5 py-14 text-center text-sm text-[var(--px-muted)]">กำลังโหลดรายงาน…</p> : error ? (
+            <div className="px-5 py-8 sm:px-6">
+              <DsNotice tone="danger" className="break-words">{error}</DsNotice>
+              <DsButton type="button" variant="secondary" onClick={() => void loadPage()} className="mt-4 min-h-11 rounded-lg px-4">ลองอีกครั้ง</DsButton>
+            </div>
+          ) : items.length === 0 ? (
+            <div className="px-5 py-10 sm:px-8 sm:py-14">
+              <p className="text-sm font-semibold text-[var(--px-forest)]">รายงานจะปรากฏที่นี่หลังจากบันทึกผล</p>
+              <h3 className="mt-2 text-xl font-semibold">ยังไม่มีรายงานที่บันทึกไว้</h3>
+              <p className="mt-2 max-w-xl text-sm leading-6 text-[var(--px-muted)]">คำนวณผลในหน้าวิเคราะห์ แล้วเลือก “บันทึกรายงาน” เพื่อเก็บข้อมูลและผล ณ เวลานั้น</p>
+              <Link href="/decision-lab" className="mt-5 inline-flex min-h-11 items-center rounded-lg border border-[var(--px-forest)] bg-[var(--px-forest)] px-4 text-sm font-semibold text-[var(--px-on-forest)] transition-colors hover:bg-[var(--px-forest-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]">ไปที่หน้าวิเคราะห์</Link>
+            </div>
+          ) : (
+            <>
+              <p className="flex items-center gap-2 border-b border-[var(--px-border)] bg-[var(--px-surface-raised)] px-4 py-3 text-xs leading-5 text-[var(--px-muted)] xl:hidden">
+                <span aria-hidden="true" className="text-base font-semibold text-[var(--px-forest)]">↔</span>
+                เลื่อนตารางในแนวนอนเพื่อดูทุกคอลัมน์
+              </p>
+              <div
+                className="min-w-0 overflow-x-auto focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--px-focus)]"
+                role="region"
+                aria-label="ตารางรายงานที่บันทึกไว้ เลื่อนในแนวนอนเพื่อดูทุกคอลัมน์"
+                tabIndex={0}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                    event.currentTarget.scrollLeft += event.key === "ArrowLeft" ? -48 : 48;
+                    event.preventDefault();
+                  }
+                }}
+              >
+                <table className="w-full min-w-[760px] table-fixed text-left text-sm">
+                  <caption className="sr-only">รายงานที่บันทึกไว้ เรียงจากใหม่ไปเก่า</caption>
+                  <thead className="bg-[var(--px-canvas)] text-xs text-[var(--px-muted)]">
+                    <tr>
+                      <th scope="col" className="w-[34%] px-4 py-3 font-semibold sm:px-5">ชื่อรายงาน</th>
+                      <th scope="col" className="w-[19%] px-3 py-3 font-semibold">ประเภท</th>
+                      <th scope="col" className="w-[20%] px-3 py-3 font-semibold">บันทึกเมื่อ</th>
+                      <th scope="col" className="w-[16%] px-3 py-3 font-semibold">เวอร์ชัน</th>
+                      <th scope="col" className="w-[11%] px-3 py-3 text-right font-semibold">การทำงาน</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--px-border)]">
+                    {items.map((item) => <tr key={item.id} className="align-middle transition-colors hover:bg-[var(--px-surface-raised)]">
+                      <th scope="row" className="min-w-0 px-4 py-4 font-medium sm:px-5">
+                        <Link href={`/reports/${item.id}`} className="block break-words text-[var(--px-forest)] underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]">{item.title || "รายงานไม่มีชื่อ"}</Link>
+                      </th>
+                      <td className="break-words px-3 py-4 text-[var(--px-ink)]">{MODE_LABELS[item.analysisType]}</td>
+                      <td className="break-words px-3 py-4 text-[var(--px-ink)] tabular-nums">{dateFormat.format(new Date(item.createdAt))}</td>
+                      <td className="break-words px-3 py-4 text-xs leading-5 text-[var(--px-muted)] tabular-nums">{item.modelVersion}<br />รูปแบบ {item.schemaVersion}</td>
+                      <td className="px-3 py-3 text-right"><DsButton type="button" variant="danger" aria-label={`ลบรายงาน ${item.title || "รายงานไม่มีชื่อ"}`} onClick={() => { setDeleteOutcome(null); setDeleteMessage(null); setDeleteTarget(item); }} className="min-h-11 min-w-11 rounded-lg px-2">ลบ</DsButton></td>
+                    </tr>)}
+                  </tbody>
+                </table>
+              </div>
+              {nextCursor && <div className="border-t border-[var(--px-border)] p-4 text-center"><DsButton type="button" variant="secondary" disabled={loadingMore} aria-busy={loadingMore} onClick={() => void loadPage(nextCursor, true)} className="min-h-11 rounded-lg px-4">{loadingMore ? "กำลังโหลด…" : "โหลดรายงานเพิ่มเติม"}</DsButton></div>}
+            </>
+          )}
+        </div>
+        {deleteOutcome && <DsNotice tone="success" className="mt-4 rounded-lg border px-4 py-3">{deleteOutcome}</DsNotice>}
+      </section>
+
+      <dialog ref={dialogRef} onCancel={(event) => { event.preventDefault(); if (!deletePending) setDeleteTarget(null); }} className="fixed inset-0 m-auto w-[min(92vw,28rem)] rounded-xl border border-[var(--px-border)] bg-[var(--px-surface)] p-0 text-[var(--px-ink)] shadow-2xl backdrop:bg-[var(--px-backdrop)]" aria-labelledby="delete-report-title">
+        {deleteTarget && <div className="p-5 sm:p-6">
+          <p className="text-sm font-semibold text-[var(--px-negative-text)]">ยืนยันการลบ</p>
+          <h2 id="delete-report-title" className="mt-1 text-lg font-semibold">ลบรายงานนี้หรือไม่</h2>
+          <p className="mt-2 break-words text-sm leading-6 text-[var(--px-muted)]">รายงาน “{deleteTarget.title || "รายงานไม่มีชื่อ"}” จะถูกลบถาวร การยืนยันนี้จะส่งคำขอลบเฉพาะรายงานนี้</p>
+          {deleteMessage && <DsNotice tone="danger" className="mt-3">{deleteMessage}</DsNotice>}
+          <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
+            <DsButton type="button" variant="secondary" disabled={deletePending} onClick={() => setDeleteTarget(null)} className="min-h-11 rounded-lg px-4">ยกเลิก</DsButton>
+            {deleteUnknown && <DsButton type="button" variant="secondary" disabled={deletePending} onClick={() => void verifyDeleteOutcome()} className="min-h-11 rounded-lg px-4">ตรวจสอบสถานะ</DsButton>}
+            <DsButton type="button" variant="danger" disabled={deletePending} aria-busy={deletePending} onClick={() => void confirmDelete()} className="min-h-11 rounded-lg px-4">{deletePending ? "กำลังยืนยัน…" : "ยืนยันลบ"}</DsButton>
+          </div>
+        </div>}
       </dialog>
     </main>
   );

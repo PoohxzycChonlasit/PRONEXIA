@@ -5,7 +5,8 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ExperimentRecordSchema, type EvaluationInput, type ExperimentRecord } from "@pronexia/contracts";
 import { useDraftTransfer } from "./DraftTransfer";
-import { formatFeasibilityBounds, formatFeasibilityNote, formatFeasibilityStatus, formatRatioPercent, formatSatangToThb } from "../lib/format";
+import { formatExactPercentagePoints, formatFeasibilityBounds, formatFeasibilityNote, formatFeasibilityStatus, formatPercentagePoints, formatRatioPercent, formatSatangToThb } from "../lib/format";
+import { DsButton } from "./ds/primitives";
 
 const timestamp = new Intl.DateTimeFormat("th-TH", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Bangkok" });
 
@@ -22,7 +23,26 @@ function comparisonPriceIntent(input: Extract<EvaluationInput, { analysisType: "
 }
 
 function Metric({ label, value, valueClassName }: { label: string; value: string; valueClassName?: string }) {
-  return <div className="border-b border-[#EEF0EC] py-3"><dt className="text-sm text-[#58635A]">{label}</dt><dd className={`mt-1 font-semibold tabular-nums ${valueClassName ?? "text-[var(--px-graphite)]"}`}>{value}</dd></div>;
+  return (
+    <div className="min-w-0 border-b border-[var(--px-border)] py-3">
+      <dt className="text-sm text-[var(--px-muted)]">{label}</dt>
+      <dd className={`mt-1 break-words font-semibold tabular-nums ${valueClassName ?? "text-[var(--px-ink)]"}`}>{value}</dd>
+    </div>
+  );
+}
+
+function LeadMetric({ label, value, valueClassName }: { label: string; value: string; valueClassName?: string }) {
+  return (
+    <div className="min-w-0 rounded-lg border border-[var(--px-border)] border-t-2 border-t-[var(--px-forest)] bg-[var(--px-surface-raised)] p-4 sm:p-5">
+      <dt className="text-sm leading-6 text-[var(--px-muted)]">{label}</dt>
+      <dd className={`mt-2 break-words text-xl font-semibold tabular-nums sm:text-2xl ${valueClassName ?? "text-[var(--px-ink)]"}`}>{value}</dd>
+    </div>
+  );
+}
+
+function profitTone(value: string | null) {
+  if (value === null) return "text-[var(--px-muted)]";
+  return BigInt(value) < 0n ? "text-[var(--px-negative-text)]" : "text-[var(--px-forest)]";
 }
 
 export function ReportDetail() {
@@ -68,8 +88,20 @@ export function ReportDetail() {
     if (!replaceRequested && dialog.open) dialog.close();
   }, [replaceRequested]);
 
-  if (status === "LOADING") return <main className="mx-auto max-w-4xl px-4 py-10"><p role="status" className="text-sm text-[#647067]">กำลังเปิดรายงาน…</p></main>;
-  if (status === "ERROR" || !record) return <main className="mx-auto max-w-4xl px-4 py-10"><Link href="/reports" className="text-sm text-[var(--px-forest)] underline">กลับไปหน้ารายงาน</Link><p role="alert" className="mt-4 text-sm text-[var(--px-negative)]">{error}</p><button type="button" onClick={() => { setError(null); setStatus("LOADING"); setRetryRevision((revision) => revision + 1); }} className="mt-3 rounded-md border border-[#BFC7BE] px-3 py-2 text-sm">ลองโหลดอีกครั้ง</button></main>;
+  if (status === "LOADING") return <main className="min-h-[calc(100vh-6.5rem)] bg-[var(--px-canvas)] text-[var(--px-ink)] md:min-h-[calc(100vh-3.5rem)]"><div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8"><p role="status" className="rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] px-4 py-5 text-sm text-[var(--px-muted)]">กำลังเปิดรายงาน…</p></div></main>;
+  if (status === "ERROR" || !record) return (
+    <main className="min-h-[calc(100vh-6.5rem)] bg-[var(--px-canvas)] text-[var(--px-ink)] md:min-h-[calc(100vh-3.5rem)]">
+      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+        <Link href="/reports" className="inline-flex min-h-11 items-center font-medium text-[var(--px-forest)] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--px-focus)]">กลับไปหน้ารายงาน</Link>
+        <section className="mt-4 max-w-3xl rounded-xl border border-[var(--px-border)] bg-[var(--px-surface)] p-5 sm:p-6">
+          <p className="text-sm font-semibold text-[var(--px-negative-text)]">รายงานไม่พร้อมใช้งาน</p>
+          <h1 className="mt-1 text-xl font-semibold">เปิดรายงานไม่ได้</h1>
+          <p role="alert" className="mt-3 break-words border-l-2 border-[var(--px-negative)] pl-3 text-sm leading-6">{error}</p>
+          <DsButton type="button" variant="secondary" onClick={() => { setError(null); setStatus("LOADING"); setRetryRevision((revision) => revision + 1); }} className="mt-4 min-h-11 rounded-lg px-4">ลองโหลดอีกครั้ง</DsButton>
+        </section>
+      </div>
+    </main>
+  );
 
   const input = record.inputSnapshot;
   const result = record.resultSnapshot;
@@ -86,7 +118,7 @@ export function ReportDetail() {
   function replaceDraft() {
     setReplaceRequested(false);
     transferInput(input);
-    router.push("/");
+    router.push("/decision-lab");
   }
 
   function closeReplaceDialog() {
@@ -95,52 +127,104 @@ export function ReportDetail() {
   }
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><Link href="/reports" className="text-sm font-medium text-[var(--px-forest)] underline underline-offset-2">← กลับไปหน้ารายงาน</Link><button ref={reuseButtonRef} type="button" onClick={reuse} className="rounded-md bg-[var(--px-forest)] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1D492F]">ใช้ข้อมูลนี้เป็นร่างใหม่</button></div>
-      <header className="rounded-xl border border-[#D7DCD4] bg-white p-5 sm:p-6">
-        <p className="text-xs font-medium text-[#647067]">{analysisTitle}</p><h1 className="mt-1 text-2xl font-semibold tracking-tight">{record.title || "รายงานไม่มีชื่อ"}</h1>
-        <p className="mt-2 text-sm text-[#58635A]">บันทึกเมื่อ {timestamp.format(new Date(record.createdAt))} · แบบจำลอง {record.modelVersion} · รูปแบบข้อมูล {record.schemaVersion}</p>
-        <p className="mt-4 rounded-md bg-[#F1F2EE] px-3 py-2 text-xs leading-5 text-[#465148]">รายงานนี้แสดงผลจากข้อมูลต้นฉบับที่บันทึกไว้ ไม่มีการคำนวณผลย้อนหลัง</p>
-      </header>
-
-      <section className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="rounded-xl border border-[#D7DCD4] bg-white p-5 sm:p-6">
-          <h2 className="font-semibold">{analysisTitle}</h2>
-          {result.analysisType === "ANALYSIS" && input.analysisType === "ANALYSIS" && <dl className="mt-3 grid gap-x-8 sm:grid-cols-2"><Metric label="รายได้" value={formatSatangToThb(result.result.revenueSatang)} valueClassName="text-[var(--px-revenue-text)]" /><Metric label="ต้นทุนขาย" value={result.result.cogsSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.result.cogsSatang)} valueClassName="text-[var(--px-cost-text)]" /><Metric label="กำไรขั้นต้น" value={result.result.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.result.grossProfitSatang)} valueClassName={result.result.grossProfitSatang !== null && BigInt(result.result.grossProfitSatang) < 0n ? "text-[var(--px-negative)]" : "text-[var(--px-profit-text)]"} /><Metric label="อัตรากำไรขั้นต้น" value={result.result.grossMargin ? formatRatioPercent(result.result.grossMargin) : "คำนวณไม่ได้"} /><Metric label="จำนวนขาย" value={`${input.salesQuantity.toLocaleString("th-TH")} ชิ้น`} /><Metric label="สินค้าคงเหลือหลังขาย" value={result.result.remainingStock === null ? "ไม่ระบุ" : `${result.result.remainingStock.toLocaleString("th-TH")} ชิ้น`} /><Metric label="ความครบถ้วนของผล" value={result.result.completeness === "COMPLETE" ? "ครบถ้วน" : "บางส่วน"} />{result.result.unavailable.map((item) => <Metric key={item.metric} label={item.metric} value={item.reason} />)}</dl>}
-          {result.analysisType === "COMPARISON" && <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[520px] text-left text-sm"><thead><tr className="border-b border-[#D7DCD4] text-xs text-[#58635A]"><th className="py-2 pr-3">ตัวชี้วัด</th><th className="py-2 pr-3">ฐานเปรียบเทียบ</th><th className="py-2 pr-3">ทางเลือก</th><th className="py-2">ผลต่าง (ทางเลือก − ฐาน)</th></tr></thead><tbody className="divide-y divide-[#EEF0EC]"><tr><th scope="row" className="py-3 pr-3 font-medium">รายได้</th><td className="py-3 pr-3">{formatSatangToThb(result.baseline.revenueSatang)}</td><td className="py-3 pr-3">{formatSatangToThb(result.scenario.revenueSatang)}</td><td className="py-3">{formatSatangToThb(result.delta.revenueSatang)}</td></tr><tr><th scope="row" className="py-3 pr-3 font-medium">กำไรขั้นต้น</th><td className="py-3 pr-3">{result.baseline.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.baseline.grossProfitSatang)}</td><td className="py-3 pr-3">{result.scenario.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.scenario.grossProfitSatang)}</td><td className="py-3">{result.delta.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.delta.grossProfitSatang)}</td></tr><tr><th scope="row" className="py-3 pr-3 font-medium">อัตรากำไรขั้นต้น</th><td className="py-3 pr-3">{result.baseline.grossMargin ? formatRatioPercent(result.baseline.grossMargin) : "คำนวณไม่ได้"}</td><td className="py-3 pr-3">{result.scenario.grossMargin ? formatRatioPercent(result.scenario.grossMargin) : "คำนวณไม่ได้"}</td><td className="py-3">{result.delta.grossMarginPercentagePoints ? `${result.delta.grossMarginPercentagePoints.numerator}/${result.delta.grossMarginPercentagePoints.denominator} pp` : "คำนวณไม่ได้"}</td></tr></tbody></table><p className="mt-3 text-xs text-[#647067]">หน่วย pp ใช้ค่าร้อยละจุดที่ระบบคำนวณไว้โดยตรง</p></div>}
-          {result.analysisType === "COMPARISON" && <>
-            <dl className="mt-4 grid gap-x-8 sm:grid-cols-2">
-              <Metric label="ต้นทุนขายฐาน" value={result.baseline.cogsSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.baseline.cogsSatang)} />
-              <Metric label="ต้นทุนขายทางเลือก" value={result.scenario.cogsSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.scenario.cogsSatang)} />
-              <Metric label="ผลต่างต้นทุนขาย" value={result.delta.cogsSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.delta.cogsSatang)} />
-              {result.delta.cogsRelative && <Metric label="ผลต่างต้นทุนขาย (%)" value={formatRatioPercent(result.delta.cogsRelative)} />}
-              {result.delta.revenueRelative && <Metric label="ผลต่างรายได้ (%)" value={formatRatioPercent(result.delta.revenueRelative)} />}
-              {result.delta.grossProfitRelative && <Metric label="ผลต่างกำไรขั้นต้น (%)" value={formatRatioPercent(result.delta.grossProfitRelative)} />}
-              <Metric label="สต็อกคงเหลือฐาน" value={result.baseline.remainingStock === null ? "ไม่ทราบ" : `${result.baseline.remainingStock.toLocaleString("th-TH")} ชิ้น`} />
-              <Metric label="สต็อกคงเหลือทางเลือก" value={result.scenario.remainingStock === null ? "ไม่ทราบ" : `${result.scenario.remainingStock.toLocaleString("th-TH")} ชิ้น`} />
-              <Metric label="ผลต่างสต็อกคงเหลือ" value={result.delta.remainingStock === null ? "ไม่ทราบ" : `${result.delta.remainingStock.toLocaleString("th-TH")} ชิ้น`} />
-            </dl>
-            {BigInt(result.delta.revenueSatang) > 0n && result.delta.grossProfitSatang !== null && BigInt(result.delta.grossProfitSatang) < 0n && <p className="mt-3 rounded-md bg-[#F1F2EE] p-3 text-sm leading-6 text-[#465148]">รายได้เพิ่มขึ้นแต่กำไรขั้นต้นลดลง เพราะต้นทุนขายเพิ่มขึ้นมากกว่ารายได้ที่เพิ่ม</p>}
-          </>}
-          {result.analysisType === "FEASIBILITY" && input.analysisType === "FEASIBILITY" && (
-            <dl className="mt-3 grid gap-x-8 sm:grid-cols-2">
-              <Metric label="สถานะ" value={formatFeasibilityStatus(result)} />
-              <Metric label="ช่วงจำนวนที่เป็นไปได้" value={formatFeasibilityBounds(result)} />
-              <Metric label="ความครบถ้วนของผล" value={result.completeness === "COMPLETE" ? "ครบถ้วน" : "บางส่วน"} />
-              <Metric label="ราคา/ชิ้น" value={formatSatangToThb(input.unitPriceSatang)} />
-              <Metric label="ต้นทุน/ชิ้น" value={input.unitCostSatang === null ? "ไม่ทราบ" : formatSatangToThb(input.unitCostSatang)} />
-              {result.maxGrossProfitSatang != null && <Metric label="กำไรขั้นต้นสูงสุด" value={formatSatangToThb(result.maxGrossProfitSatang)} />}
-              {result.shortfallGrossProfitSatang != null && <Metric label="กำไรที่ขาดจากเป้า" value={formatSatangToThb(result.shortfallGrossProfitSatang)} />}
-              {result.bounds.kind === "EMPTY" && <Metric label="เหตุผล" value={formatFeasibilityNote(result.bounds.reason)} />}
-              {result.limitations.map((limitation) => <Metric key={limitation} label="ข้อจำกัด" value={formatFeasibilityNote(limitation)} />)}
-            </dl>
-          )}
+    <main className="min-h-[calc(100vh-6.5rem)] bg-[var(--px-canvas)] text-[var(--px-ink)] md:min-h-[calc(100vh-3.5rem)]">
+      <div className="mx-auto w-full max-w-6xl min-w-0 px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
+        <div className="mb-5 flex min-w-0 flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <Link href="/reports" className="inline-flex min-h-11 items-center text-sm font-medium text-[var(--px-forest)] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--px-focus)]">← กลับไปหน้ารายงาน</Link>
+          <DsButton ref={reuseButtonRef} type="button" variant="primary" onClick={reuse} className="min-h-11 w-full rounded-lg px-4 py-2 sm:w-auto">ใช้ข้อมูลนี้เป็นร่างใหม่</DsButton>
         </div>
 
-        <aside className="space-y-4">
-          <section className="rounded-xl border border-[#D7DCD4] bg-white p-5">
-            <h2 className="font-semibold">ข้อมูลตั้งต้น</h2>
-            <dl className="mt-3 space-y-2 text-sm">
+        <header className="min-w-0 rounded-xl border border-[var(--px-border)] border-t-4 border-t-[var(--px-citron)] bg-[var(--px-surface)] p-5 sm:p-6">
+          <p className="text-sm font-semibold text-[var(--px-forest)]">{analysisTitle} · ภาพบันทึกเดิม</p>
+          <h1 className="mt-2 break-words text-2xl font-semibold leading-tight tracking-tight [text-wrap:balance] sm:text-3xl">{record.title || "รายงานไม่มีชื่อ"}</h1>
+          <p className="mt-3 break-words text-sm leading-6 text-[var(--px-muted)]">บันทึกเมื่อ {timestamp.format(new Date(record.createdAt))} · แบบจำลอง {record.modelVersion} · รูปแบบข้อมูล {record.schemaVersion}</p>
+          <p className="mt-4 border-t border-[var(--px-border)] pt-3 text-sm leading-6 text-[var(--px-muted)]">ข้อมูลและผลด้านล่างมาจากภาพบันทึกนี้ ไม่มีการคำนวณย้อนหลัง</p>
+        </header>
+
+        <div className="mt-5 grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_19rem]">
+          <section className="min-w-0 rounded-xl border border-[var(--px-border)] bg-[var(--px-surface)] p-4 sm:p-6" aria-labelledby="saved-result-title">
+            <div className="flex flex-wrap items-end justify-between gap-2 border-b border-[var(--px-border)] pb-4">
+              <div>
+                <h2 id="saved-result-title" className="text-lg font-semibold">ผลที่บันทึกไว้</h2>
+                <p className="mt-1 text-sm text-[var(--px-muted)]">ค่าตามรายงานฉบับนี้</p>
+              </div>
+              <span className="rounded-full border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-3 py-1 text-xs font-medium text-[var(--px-forest)]">{analysisTitle}</span>
+            </div>
+
+            {result.analysisType === "ANALYSIS" && input.analysisType === "ANALYSIS" && <>
+              <dl className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
+                <LeadMetric label="กำไรขั้นต้น" value={result.result.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.result.grossProfitSatang)} valueClassName={profitTone(result.result.grossProfitSatang)} />
+                <LeadMetric label="อัตรากำไรขั้นต้น" value={result.result.grossMargin ? formatRatioPercent(result.result.grossMargin) : "คำนวณไม่ได้"} />
+              </dl>
+              <dl className="mt-4 grid min-w-0 gap-x-8 sm:grid-cols-2">
+                <Metric label="รายได้" value={formatSatangToThb(result.result.revenueSatang)} valueClassName="text-[var(--px-revenue-text)]" />
+                <Metric label="ต้นทุนขาย" value={result.result.cogsSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.result.cogsSatang)} valueClassName="text-[var(--px-cost-text)]" />
+                <Metric label="จำนวนขาย" value={`${input.salesQuantity.toLocaleString("th-TH")} ชิ้น`} />
+                <Metric label="สินค้าคงเหลือหลังขาย" value={result.result.remainingStock === null ? "ไม่ระบุ" : `${result.result.remainingStock.toLocaleString("th-TH")} ชิ้น`} />
+                <Metric label="ความครบถ้วนของผล" value={result.result.completeness === "COMPLETE" ? "ครบถ้วน" : "บางส่วน"} />
+                {result.result.unavailable.map((item) => <Metric key={item.metric} label={item.metric} value={item.reason} />)}
+              </dl>
+            </>}
+
+            {result.analysisType === "COMPARISON" && <>
+              <dl className="mt-4 grid min-w-0 gap-3 xl:grid-cols-3">
+                <LeadMetric label="กำไรขั้นต้นฐาน" value={result.baseline.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.baseline.grossProfitSatang)} valueClassName={profitTone(result.baseline.grossProfitSatang)} />
+                <LeadMetric label="กำไรขั้นต้นทางเลือก" value={result.scenario.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.scenario.grossProfitSatang)} valueClassName={profitTone(result.scenario.grossProfitSatang)} />
+                <LeadMetric label="ผลต่างกำไรขั้นต้น" value={result.delta.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.delta.grossProfitSatang)} valueClassName={profitTone(result.delta.grossProfitSatang)} />
+              </dl>
+              <p className="mt-4 flex items-center gap-2 rounded-md bg-[var(--px-surface-raised)] px-3 py-2 text-xs leading-5 text-[var(--px-muted)] xl:hidden"><span aria-hidden="true" className="text-base font-semibold text-[var(--px-forest)]">↔</span>เลื่อนตารางในแนวนอนเพื่อดูทุกคอลัมน์</p>
+              <div className="mt-2 overflow-x-auto rounded-lg border border-[var(--px-border)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--px-focus)]" role="region" aria-label="ตารางผลการเงิน เลื่อนในแนวนอนได้" tabIndex={0} onKeyDown={(event) => {
+                if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                  event.currentTarget.scrollLeft += event.key === "ArrowLeft" ? -48 : 48;
+                  event.preventDefault();
+                }
+              }}>
+                <table className="w-full min-w-[520px] text-left text-sm">
+                  <caption className="sr-only">ผลรายได้ กำไรขั้นต้น และอัตรากำไรขั้นต้นของฐานกับทางเลือกจากรายงานนี้</caption>
+                  <thead className="bg-[var(--px-canvas)] text-xs text-[var(--px-muted)]"><tr><th scope="col" className="px-3 py-3 font-semibold">ตัวชี้วัด</th><th scope="col" className="px-3 py-3 font-semibold">ฐานเปรียบเทียบ</th><th scope="col" className="px-3 py-3 font-semibold">ทางเลือก</th><th scope="col" className="px-3 py-3 font-semibold">ผลต่าง (ทางเลือก − ฐาน)</th></tr></thead>
+                  <tbody className="divide-y divide-[var(--px-border)] text-[var(--px-ink)]">
+                    <tr><th scope="row" className="px-3 py-3 font-medium">รายได้</th><td className="px-3 py-3 tabular-nums">{formatSatangToThb(result.baseline.revenueSatang)}</td><td className="px-3 py-3 tabular-nums">{formatSatangToThb(result.scenario.revenueSatang)}</td><td className="px-3 py-3 tabular-nums">{formatSatangToThb(result.delta.revenueSatang)}</td></tr>
+                    <tr><th scope="row" className="px-3 py-3 font-medium">กำไรขั้นต้น</th><td className="px-3 py-3 tabular-nums">{result.baseline.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.baseline.grossProfitSatang)}</td><td className="px-3 py-3 tabular-nums">{result.scenario.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.scenario.grossProfitSatang)}</td><td className="px-3 py-3 tabular-nums">{result.delta.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.delta.grossProfitSatang)}</td></tr>
+                    <tr><th scope="row" className="px-3 py-3 font-medium">อัตรากำไรขั้นต้น</th><td className="px-3 py-3 tabular-nums">{result.baseline.grossMargin ? formatRatioPercent(result.baseline.grossMargin) : "คำนวณไม่ได้"}</td><td className="px-3 py-3 tabular-nums">{result.scenario.grossMargin ? formatRatioPercent(result.scenario.grossMargin) : "คำนวณไม่ได้"}</td><td className="px-3 py-3 tabular-nums">{result.delta.grossMarginPercentagePoints ? <><span className="block font-semibold">{formatPercentagePoints(result.delta.grossMarginPercentagePoints)}</span><span className="mt-1 block text-xs text-[var(--px-muted)]">ค่าอัตราส่วนที่บันทึก: {formatExactPercentagePoints(result.delta.grossMarginPercentagePoints)}</span></> : "คำนวณไม่ได้"}</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p className="mt-3 text-xs leading-5 text-[var(--px-muted)]">ค่าร้อยละจุดปัดเศษสองตำแหน่งแสดงเพื่ออ่านง่าย พร้อมเศษส่วนที่บันทึกไว้และหน่วย pp</p>
+              <dl className="mt-3 grid min-w-0 gap-x-8 sm:grid-cols-2">
+                <Metric label="ต้นทุนขายฐาน" value={result.baseline.cogsSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.baseline.cogsSatang)} />
+                <Metric label="ต้นทุนขายทางเลือก" value={result.scenario.cogsSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.scenario.cogsSatang)} />
+                <Metric label="ผลต่างต้นทุนขาย" value={result.delta.cogsSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.delta.cogsSatang)} />
+                {result.delta.cogsRelative && <Metric label="ผลต่างต้นทุนขาย (%)" value={formatRatioPercent(result.delta.cogsRelative)} />}
+                {result.delta.revenueRelative && <Metric label="ผลต่างรายได้ (%)" value={formatRatioPercent(result.delta.revenueRelative)} />}
+                {result.delta.grossProfitRelative && <Metric label="ผลต่างกำไรขั้นต้น (%)" value={formatRatioPercent(result.delta.grossProfitRelative)} />}
+                <Metric label="สต็อกคงเหลือฐาน" value={result.baseline.remainingStock === null ? "ไม่ทราบ" : `${result.baseline.remainingStock.toLocaleString("th-TH")} ชิ้น`} />
+                <Metric label="สต็อกคงเหลือทางเลือก" value={result.scenario.remainingStock === null ? "ไม่ทราบ" : `${result.scenario.remainingStock.toLocaleString("th-TH")} ชิ้น`} />
+                <Metric label="ผลต่างสต็อกคงเหลือ" value={result.delta.remainingStock === null ? "ไม่ทราบ" : `${result.delta.remainingStock.toLocaleString("th-TH")} ชิ้น`} />
+              </dl>
+              {BigInt(result.delta.revenueSatang) > 0n && result.delta.grossProfitSatang !== null && BigInt(result.delta.grossProfitSatang) < 0n && <p className="mt-4 rounded-lg border-l-4 border-[var(--px-citron)] bg-[var(--px-surface-raised)] p-4 text-sm leading-6">รายได้เพิ่มขึ้นแต่กำไรขั้นต้นลดลง เพราะต้นทุนขายเพิ่มขึ้นมากกว่ารายได้ที่เพิ่ม</p>}
+            </>}
+
+            {result.analysisType === "FEASIBILITY" && input.analysisType === "FEASIBILITY" && <>
+              <dl className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
+                <LeadMetric label="สถานะเป้าหมาย" value={formatFeasibilityStatus(result)} />
+                <LeadMetric label="ช่วงจำนวนที่เป็นไปได้" value={formatFeasibilityBounds(result)} />
+              </dl>
+              <dl className="mt-4 grid min-w-0 gap-x-8 sm:grid-cols-2">
+                <Metric label="ความครบถ้วนของผล" value={result.completeness === "COMPLETE" ? "ครบถ้วน" : "บางส่วน"} />
+                <Metric label="ราคา/ชิ้น" value={formatSatangToThb(input.unitPriceSatang)} />
+                <Metric label="ต้นทุน/ชิ้น" value={input.unitCostSatang === null ? "ไม่ทราบ" : formatSatangToThb(input.unitCostSatang)} />
+                {result.maxGrossProfitSatang != null && <Metric label="กำไรขั้นต้นสูงสุด" value={formatSatangToThb(result.maxGrossProfitSatang)} />}
+                {result.shortfallGrossProfitSatang != null && <Metric label="กำไรที่ขาดจากเป้า" value={formatSatangToThb(result.shortfallGrossProfitSatang)} />}
+                {result.bounds.kind === "EMPTY" && <Metric label="เหตุผล" value={formatFeasibilityNote(result.bounds.reason)} />}
+                {result.limitations.map((limitation) => <Metric key={limitation} label="ข้อจำกัด" value={formatFeasibilityNote(limitation)} />)}
+              </dl>
+            </>}
+        </section>
+
+        <aside className="min-w-0 space-y-4" aria-label="ข้อมูลและสมมติฐานของรายงาน">
+          <section className="rounded-xl border border-[var(--px-border)] bg-[var(--px-surface)] p-4 sm:p-5">
+            <h2 className="text-base font-semibold">ข้อมูลตั้งต้น</h2>
+            <dl className="mt-2 space-y-1 text-sm">
               {input.analysisType === "ANALYSIS" && <>
                 <Metric label="ราคาขายต่อชิ้น" value={formatSatangToThb(input.unitPriceSatang)} />
                 <Metric label="ต้นทุนต่อชิ้น" value={input.unitCostSatang === null ? "ไม่ทราบ" : formatSatangToThb(input.unitCostSatang)} />
@@ -167,13 +251,36 @@ export function ReportDetail() {
               </>}
             </dl>
           </section>
-          <section className="rounded-xl border border-[#D7DCD4] bg-white p-5"><h2 className="font-semibold">บริบทและสมมติฐาน</h2><dl className="mt-3 space-y-3 text-sm"><div><dt className="text-xs text-[#647067]">ช่วงเวลา</dt><dd className="mt-0.5">{input.context.horizonDays} วัน</dd></div><div><dt className="text-xs text-[#647067]">แหล่งข้อมูล</dt><dd className="mt-0.5">{input.context.source === "DEMO" ? "ข้อมูลสาธิตสังเคราะห์" : "ข้อมูลที่ผู้ใช้กรอก"}</dd></div><div><dt className="text-xs text-[#647067]">หลักฐานจำนวนขาย</dt><dd className="mt-0.5">{input.context.quantityEvidence === "ASSUMPTION" ? "สมมติฐานสำหรับการจำลอง" : "ข้อมูลย้อนหลังที่รายงาน"}</dd></div><div><dt className="text-xs text-[#647067]">สินค้า</dt><dd className="mt-0.5">{input.context.productLabel || "ไม่ได้ระบุ"}</dd></div></dl></section>
-          <section className="rounded-xl border border-[#D7DCD4] bg-white p-5"><h2 className="font-semibold">ข้อจำกัด</h2><p className="mt-2 text-sm leading-6 text-[#58635A]">กำไรขั้นต้นไม่รวมค่าใช้จ่ายดำเนินงาน ภาษี หรือกระแสเงินสด จำนวนขายเป็นข้อมูลที่ระบุ ไม่ใช่การพยากรณ์อุปสงค์</p></section>
+
+          <section className="rounded-xl border border-[var(--px-border)] bg-[var(--px-surface)] p-4 sm:p-5">
+            <h2 className="text-base font-semibold">บริบทและสมมติฐาน</h2>
+            <dl className="mt-3 space-y-3 text-sm">
+              <div><dt className="text-xs text-[var(--px-muted)]">ช่วงเวลา</dt><dd className="mt-1">{input.context.horizonDays} วัน</dd></div>
+              <div><dt className="text-xs text-[var(--px-muted)]">แหล่งข้อมูล</dt><dd className="mt-1">{input.context.source === "DEMO" ? "ข้อมูลสาธิตสังเคราะห์" : "ข้อมูลที่ผู้ใช้กรอก"}</dd></div>
+              <div><dt className="text-xs text-[var(--px-muted)]">หลักฐานจำนวนขาย</dt><dd className="mt-1">{input.context.quantityEvidence === "ASSUMPTION" ? "สมมติฐานสำหรับการจำลอง" : "ข้อมูลย้อนหลังที่รายงาน"}</dd></div>
+              <div><dt className="text-xs text-[var(--px-muted)]">สินค้า</dt><dd className="mt-1 break-words">{input.context.productLabel || "ไม่ได้ระบุ"}</dd></div>
+            </dl>
+          </section>
+
+          <section className="rounded-xl border border-[var(--px-border)] bg-[var(--px-surface)] p-4 sm:p-5">
+            <h2 className="text-base font-semibold">ข้อจำกัด</h2>
+            <p className="mt-2 text-sm leading-6 text-[var(--px-muted)]">กำไรขั้นต้นไม่รวมค่าใช้จ่ายดำเนินงาน ภาษี หรือกระแสเงินสด จำนวนขายเป็นข้อมูลที่ระบุ ไม่ใช่การพยากรณ์อุปสงค์</p>
+          </section>
         </aside>
-      </section>
-      <dialog ref={dialogRef} onCancel={(event) => { event.preventDefault(); closeReplaceDialog(); }} className="fixed inset-0 m-auto w-[min(92vw,28rem)] rounded-xl border border-[#C9D0C8] bg-white p-0 text-[var(--px-graphite)] shadow-xl backdrop:bg-[#171D19]/45" aria-labelledby="replace-draft-title">
-        <div className="p-5"><h2 id="replace-draft-title" className="text-lg font-semibold">แทนที่แบบร่างปัจจุบันหรือไม่</h2><p className="mt-2 text-sm leading-6 text-[#58635A]">การใช้ข้อมูลจากรายงานนี้จะแทนที่แบบร่างที่กำลังแก้ไขอยู่ และจะต้องคำนวณผลใหม่</p><div className="mt-5 flex flex-wrap justify-end gap-2"><button type="button" autoFocus onClick={closeReplaceDialog} className="rounded-md border border-[#BFC7BE] px-3 py-2 text-sm">ยกเลิก</button><button type="button" onClick={replaceDraft} className="rounded-md bg-[var(--px-forest)] px-3 py-2 text-sm font-semibold text-white">แทนที่แบบร่าง</button></div></div>
+      </div>
+
+      <dialog ref={dialogRef} onCancel={(event) => { event.preventDefault(); closeReplaceDialog(); }} className="fixed inset-0 m-auto w-[min(92vw,28rem)] rounded-xl border border-[var(--px-border)] bg-[var(--px-surface)] p-0 text-[var(--px-ink)] shadow-2xl backdrop:bg-[var(--px-backdrop)]" aria-labelledby="replace-draft-title">
+        <div className="p-5 sm:p-6">
+          <p className="text-sm font-semibold text-[var(--px-forest)]">ใช้ข้อมูลจากภาพบันทึกเดิม</p>
+          <h2 id="replace-draft-title" className="mt-1 text-lg font-semibold">แทนที่แบบร่างปัจจุบันหรือไม่</h2>
+          <p className="mt-2 text-sm leading-6 text-[var(--px-muted)]">การใช้ข้อมูลจากรายงานนี้จะแทนที่แบบร่างที่กำลังแก้ไขอยู่ และจะต้องคำนวณผลใหม่</p>
+          <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <DsButton type="button" variant="secondary" autoFocus onClick={closeReplaceDialog} className="min-h-11 rounded-lg px-4">ยกเลิก</DsButton>
+            <DsButton type="button" variant="primary" onClick={replaceDraft} className="min-h-11 rounded-lg px-4">แทนที่แบบร่าง</DsButton>
+          </div>
+        </div>
       </dialog>
+      </div>
     </main>
   );
 }

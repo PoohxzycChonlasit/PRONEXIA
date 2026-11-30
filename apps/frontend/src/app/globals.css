@@ -1,33 +1,161 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: light;
+
+  /* Brand, surfaces, and readable foreground pairs. */
   --px-graphite: #171d19;
   --px-citron: #d8f675;
+  --px-citron-hover: #cef230;
+  --px-on-forest: #ffffff;
+  --px-forest-hover: #1d492f;
+  --px-on-negative: #ffffff;
+  --px-backdrop: rgb(23 29 25 / 0.4);
   --px-canvas: #f1f2ee;
+  --px-surface: #ffffff;
+  --px-surface-raised: #e8ece7;
+  --px-border: #d0d9d1;
+  --px-control-border: #6e7d72;
+  --px-ink: #17201a;
+  --px-text: #33443a;
+  --px-muted: #53645a;
   --px-forest: #275b3c;
+  --px-focus: #275b3c;
+
+  /* Data series are categories; semantic outcomes use separate tokens. */
   --px-revenue: #3b82f6;
-  --px-profit: #22c55e;
-  --px-cost: #f59e0b;
-  --px-inventory: #8b5cf6;
   --px-revenue-text: #1d4ed8;
-  --px-profit-text: #166534;
-  --px-cost-text: #874611;
+  --px-revenue-surface: #eaf4ff;
+  --px-profit: #22c55e;
+  --px-profit-text: var(--px-forest);
+  --px-profit-surface: #ecfbe9;
+  --px-cost: #f59e0b;
+  --px-cost-text: #9a4b00;
+  --px-cost-surface: #fff2de;
+  --px-inventory: #8b5cf6;
+  --px-inventory-text: #6d28d9;
+  --px-inventory-surface: #f3edff;
   --px-negative: #b91c1c;
+  --px-negative-text: #a8172b;
+  --px-negative-surface: #fee2e2;
+  --px-danger-surface: #fee2e2;
   --px-unknown: #64748b;
+  --px-unknown-text: #475569;
+  --px-unknown-surface: #f1f5f9;
+
+  /* Layout and interaction grammar shared by the Home and workspaces. */
+  --px-content-wide: 90rem;
+  --px-content-readable: 48rem;
+  --px-space-1: 0.25rem;
+  --px-space-2: 0.5rem;
+  --px-space-3: 0.75rem;
+  --px-space-4: 1rem;
+  --px-space-6: 1.5rem;
+  --px-space-8: 2rem;
+  --px-space-12: 3rem;
+  --px-space-16: 4rem;
+  --px-radius-control: 0.55rem;
+  --px-radius-panel: 1rem;
+  --px-duration-fast: 140ms;
+  --px-duration-state: 190ms;
+  --px-ease-standard: cubic-bezier(0.2, 0.75, 0.25, 1);
+  --px-font-sans: "Anuphan", "Noto Sans Thai", "Leelawadee UI", Tahoma, sans-serif;
+  --px-font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --px-type-display: clamp(2.8rem, 8vw, 6.5rem);
 }
 
-html { color-scheme: light; }
+/* The Home story has a dark brand canvas; analytical workspaces stay light. */
+.home-world {
+  color-scheme: dark;
+  --px-canvas: #171d19;
+  --px-surface: #222b25;
+  --px-surface-raised: #2a362e;
+  --px-border: #465449;
+  --px-control-border: #75877a;
+  --px-ink: #f1f2ee;
+  --px-text: #d2dbd3;
+  --px-muted: #a3b1a7;
+  --px-focus: #d8f675;
+  --px-revenue-text: #bfdbfe;
+  --px-revenue-surface: #1e293b;
+  --px-profit-text: #86efac;
+  --px-profit-surface: #173b2a;
+  --px-cost-text: #fdba74;
+  --px-cost-surface: #4a2c14;
+  --px-inventory-text: #c4b5fd;
+  --px-inventory-surface: #39265f;
+  --px-negative-text: #fda4af;
+  --px-negative-surface: #4c2026;
+  --px-danger-surface: #4c2026;
+  --px-unknown-text: #cbd5e1;
+  --px-unknown-surface: #313a43;
+}
+
+html {
+  color-scheme: light;
+}
+
 body {
+  min-height: 100vh;
   background: var(--px-canvas);
-  color: var(--px-graphite);
-  font-family: "Anuphan", "Noto Sans Thai", "Leelawadee UI", Tahoma, sans-serif;
+  color: var(--px-ink);
+  font-family: var(--px-font-sans);
+  line-height: 1.65;
 }
-main :where(input:not([type="checkbox"]):not([type="radio"]), select, textarea):enabled:not(:focus) {
-  border-color: #79857b;
+
+.home-display {
+  font-size: var(--px-type-display);
+  line-height: 1.12;
+  text-wrap: balance;
 }
-:focus-visible { outline: 2px solid var(--px-forest); outline-offset: 2px; }
+
+.home-eyebrow {
+  color: var(--px-citron);
+  font-family: var(--px-font-mono);
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+}
+
+main input:not([type="checkbox"]):not([type="radio"]):enabled:not(:focus),
+main select:enabled:not(:focus),
+main textarea:enabled:not(:focus) {
+  border-color: var(--px-control-border);
+}
+
+main :where(button, a).border {
+  border-color: var(--px-control-border);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--px-forest);
+}
+
+.home-world input[type="checkbox"],
+.home-world input[type="radio"] {
+  accent-color: var(--px-citron);
+}
+
+:focus-visible {
+  outline: 3px solid var(--px-focus);
+  outline-offset: 2px;
+}
+
+#home-main .proof-table-scroll:focus-visible {
+  outline-offset: -2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  :root {
+    --px-duration-fast: 0ms;
+    --px-duration-state: 0ms;
+  }
+
+  *,
+  *::before,
+  *::after {
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;

@@ -33,8 +33,10 @@ Even with +20% unit volume, total gross profit drops by **10,000.00 THB (-1/7)**
 
 ## Product Screenshots
 
-### Decision Studio (`http://127.0.0.1:3000/`)
-![PRONEXIA Decision Studio running Target Feasibility](docs/assets/decision-studio-preview.png)
+### Decision Lab (`http://127.0.0.1:3000/decision-lab`)
+![PRONEXIA P0 Decision Lab reference screenshot before Experience V2](docs/assets/decision-studio-preview.png)
+
+The current Experience V2 Home is at `http://127.0.0.1:3000/`; Decision Lab analysis, comparison, and feasibility are at `/decision-lab`. Reports remain at `/reports` and `/reports/[id]`. Current V2 screenshots and local verification evidence are recorded in [Operations](docs/OPERATIONS.md#11-experience-v2-v02v07-local-candidate-2026-11-30).
 
 ### Design System Preview (`http://127.0.0.1:3000/design-system`)
 ![PRONEXIA Design System Composed Decision Studio Preview](docs/assets/design-system-preview.png)
@@ -79,7 +81,7 @@ flowchart LR
 ```text
 apps/
   backend/    # NestJS API, GatewayGuard, deterministic BigInt engine, Prisma schema
-  frontend/   # Next.js Decision Studio, same-origin gateway, /design-system showcase
+  frontend/   # Next.js Home, Decision Lab, Reports and same-origin gateway, /design-system showcase
 packages/
   contracts/  # Authoritative Zod schemas and TypeScript types (@pronexia/contracts)
 docs/         # Canonical project docs (START_HERE, DESIGN, OPERATIONS, DEPENDENCIES)
@@ -97,7 +99,7 @@ npm run db:migrate
 npm run build
 ```
 
-Run the migration when the verified dev database is configured. Start the backend with `npm run start:backend` and the frontend with `npm run start:frontend` in separate terminals. Open [Decision Lab](http://127.0.0.1:3000/). Stop both processes from their terminals.
+Run the migration only when setting up an authorized, verified dev database. For the existing provisioned local environment, start the backend with `npm run start:backend` and the frontend with `npm run start:frontend` in separate terminals. Open [Home](http://127.0.0.1:3000/), then use [Decision Lab](http://127.0.0.1:3000/decision-lab) for analysis. Stop both processes from their terminals.
 
 To try the synthetic workflow, load the cotton-shirt example. Analysis should report THB 200,000 revenue and THB 70,000 gross profit. Comparison shows a margin change of −65/9 percentage points. Feasibility shows 140–150 units for the default target. Save explicitly, then open Reports and try reusing that snapshot. Reuse requires another evaluation before saving. Use a synthetic report to try canceling and confirming deletion.
 
@@ -112,4 +114,4 @@ Set the isolated test credentials in `.env.test` and run `npm run db:migrate:tes
 - [docs/OPERATIONS.md](docs/OPERATIONS.md) — Engineering, security, and validation workflow.
 - [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) — Dependency versions, official references, and pinned skills.
 
-**License:** Unspecified (private/local portfolio MVP; no open-source license has been selected).
+**Repository and license:** This is a publicly hosted development repository for a local, single-user product candidate. No project license has been selected. Public visibility does not select an open-source license; see [GitHub's licensing guidance](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository). This checkpoint is not a production release or product acceptance.

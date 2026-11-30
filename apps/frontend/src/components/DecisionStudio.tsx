@@ -7,9 +7,16 @@ import { ComparisonPanel } from "./ComparisonPanel";
 import { FeasibilityPanel } from "./FeasibilityPanel";
 import { ReportSaveControl } from "./ReportSaveControl";
 import { useDraftTransfer } from "./DraftTransfer";
+import { DsButton } from "./ds/primitives";
 
 type FormSource = "MANUAL" | "DEMO";
 type StudioMode = "ANALYSIS" | "COMPARISON" | "FEASIBILITY";
+
+function chartWidthPercent(value: string, scale: string) {
+  if (BigInt(scale) === 0n) return 0;
+  const basisPoints = (BigInt(value) * 10_000n) / BigInt(scale);
+  return Math.min(100, Number(basisPoints) / 100);
+}
 
 export function DecisionStudio({ hidden = false }: { hidden?: boolean }) {
   const { pendingInput, setDraftDirty } = useDraftTransfer();
@@ -26,11 +33,13 @@ export function DecisionStudio({ hidden = false }: { hidden?: boolean }) {
   const [horizonDays, setHorizonDays] = useState(() => String(pendingInput?.context.horizonDays ?? 30));
   const [quantityEvidence, setQuantityEvidence] = useState<"ASSUMPTION" | "REPORTED_OBSERVATION">(() => pendingInput?.context.quantityEvidence ?? "ASSUMPTION");
   const [source, setSource] = useState<FormSource>(() => pendingInput?.context.source ?? "MANUAL");
+  const [needsRecalculation, setNeedsRecalculation] = useState(false);
 
   const { loading, envelope, errorMessage, invalidateDraft: invalidateEvaluation, setValidationError, evaluate } = useEvaluationLifecycle();
 
   function invalidateDraft() {
     setDraftDirty(true);
+    if (envelope) setNeedsRecalculation(true);
     invalidateEvaluation();
   }
 
@@ -46,13 +55,13 @@ export function DecisionStudio({ hidden = false }: { hidden?: boolean }) {
       setUnitPriceThb("2000");
       setUnitCostThb("1300");
       setSalesQuantity("100");
-      setAvailableStock("120");
+      setAvailableStock("150");
     } else {
       setProductLabel("Selvedge Denim Jacket — Seasonal Promo (Synthetic Demo)");
       setUnitPriceThb("1800");
       setUnitCostThb("1300");
       setSalesQuantity("120");
-      setAvailableStock("120");
+      setAvailableStock("150");
     }
   }
 
@@ -124,15 +133,21 @@ export function DecisionStudio({ hidden = false }: { hidden?: boolean }) {
 
   const analysisResult =
     envelope && envelope.resultSnapshot.analysisType === "ANALYSIS" ? envelope.resultSnapshot.result : null;
+  const analysisInputSnapshot = envelope?.inputSnapshot.analysisType === "ANALYSIS" ? envelope.inputSnapshot : null;
+  const analysisScale = analysisResult?.cogsSatang !== null && analysisResult?.cogsSatang !== undefined &&
+    BigInt(analysisResult.cogsSatang) > BigInt(analysisResult.revenueSatang)
+    ? analysisResult.cogsSatang
+    : analysisResult?.revenueSatang ?? "0";
 
   return (
-    <main hidden={hidden} className="mx-auto max-w-4xl px-4 py-8">
-      <header className="mb-6 border-b border-[#D7DCD4] pb-4">
-        <h1 className="text-2xl font-semibold text-[var(--px-graphite)]">Decision Lab</h1>
-        <p className="mt-1 text-sm leading-6 text-[#58635A]">
+    <main hidden={hidden} className="mx-auto w-full max-w-screen-2xl px-4 py-7 sm:px-6 lg:px-8">
+      <header className="mb-6 border-b border-[var(--px-border)] pb-5">
+        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--px-forest)]">WORKSPACE / DECISION LAB</p>
+        <h1 className="text-3xl font-semibold tracking-tight text-[var(--px-ink)] sm:text-4xl">วิเคราะห์และจำลองทางเลือก</h1>
+        <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--px-muted)]">
           วิเคราะห์และจำลองทางเลือกเป็นเงินบาทก่อนภาษี จำนวนขายที่สมมติใช้เพื่อทดลอง ไม่ใช่การพยากรณ์ยอดขาย
         </p>
-        <nav className="mt-4 flex flex-wrap gap-2" aria-label="Simulation modes">
+        <nav className="mt-5 flex flex-wrap gap-2" aria-label="โหมดวิเคราะห์">
           {(
             [
               ["ANALYSIS", "วิเคราะห์การเงิน"],
@@ -140,9 +155,11 @@ export function DecisionStudio({ hidden = false }: { hidden?: boolean }) {
               ["FEASIBILITY", "ประเมินเป้าหมาย"],
             ] as const
           ).map(([key, label]) => (
-            <button
+            <DsButton
               key={key}
               type="button"
+              variant={mode === key ? "citron" : "secondary"}
+              aria-pressed={mode === key}
               onClick={() => {
                 if (mode !== key) {
                   setDraftDirty(true);
@@ -150,12 +167,10 @@ export function DecisionStudio({ hidden = false }: { hidden?: boolean }) {
                 }
                 setMode(key);
               }}
-              className={`rounded px-3 py-1.5 text-sm font-medium ${
-                mode === key ? "bg-[var(--px-citron)] text-[var(--px-forest)]" : "border border-[#BFC7BE] bg-white text-[#465148] hover:bg-[#F3F5F1]"
-              }`}
+              className="min-h-11 rounded-lg px-4 py-2"
             >
               {label}
-            </button>
+            </DsButton>
           ))}
         </nav>
       </header>
@@ -168,29 +183,31 @@ export function DecisionStudio({ hidden = false }: { hidden?: boolean }) {
       </div>
       <div hidden={mode !== "ANALYSIS"}>
 
-      <div className="mb-6 flex flex-wrap gap-2">
-        <button
+      <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label="ข้อมูลตัวอย่าง">
+        <DsButton
           type="button"
+          variant="secondary"
           onClick={() => loadDemo("ssd")}
-          className="rounded border border-[#BFC7BE] bg-white px-3 py-1.5 text-sm font-medium text-[#465148] hover:bg-[#F3F5F1]"
+          className="min-h-11 rounded-lg px-4 py-2"
         >
-          ใช้ข้อมูลสาธิต: เสื้อยืดผ้าฝ้าย
-        </button>
-        <button
+          ทดลองข้อมูลสังเคราะห์: เสื้อยืดผ้าฝ้าย
+        </DsButton>
+        <DsButton
           type="button"
+          variant="secondary"
           onClick={() => loadDemo("discounted")}
-          className="rounded border border-[#BFC7BE] bg-white px-3 py-1.5 text-sm font-medium text-[#465148] hover:bg-[#F3F5F1]"
+          className="min-h-11 rounded-lg px-4 py-2"
         >
-          ใช้ข้อมูลสาธิต: แจ็กเก็ตยีนส์ช่วงโปรโมชัน
-        </button>
+          ทดลองข้อมูลสังเคราะห์: แจ็กเก็ตยีนส์ช่วงโปรโมชัน
+        </DsButton>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <form onSubmit={handleEvaluate} className="space-y-4 rounded-lg border border-[#D7DCD4] bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-medium text-[var(--px-graphite)]">ข้อมูลตั้งต้น</h2>
+      <div className="grid items-start gap-6 md:grid-cols-2">
+        <form onSubmit={handleEvaluate} className="space-y-4 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-5 shadow-sm">
+          <h2 className="text-lg font-medium text-[var(--px-ink)]">ข้อมูลตั้งต้น</h2>
 
           <div>
-            <label htmlFor="productLabel" className="block text-sm font-medium text-[#465148]">
+            <label htmlFor="productLabel" className="block text-sm font-medium text-[var(--px-text)]">
               ชื่อสินค้า (ไม่บังคับ)
             </label>
             <input
@@ -203,13 +220,13 @@ export function DecisionStudio({ hidden = false }: { hidden?: boolean }) {
                 setSource("MANUAL");
                 invalidateDraft();
               }}
-              placeholder="e.g. Heavyweight Hoodie"
-              className="mt-1 w-full rounded border border-[#BFC7BE] px-3 py-2 text-sm"
+              placeholder="เช่น เสื้อยืดผ้าฝ้าย"
+              className="mt-1 w-full rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-3 py-2.5 text-sm text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
             />
           </div>
 
           <div>
-            <label htmlFor="unitPriceThb" className="block text-sm font-medium text-[#465148]">
+            <label htmlFor="unitPriceThb" className="block text-sm font-medium text-[var(--px-text)]">
               ราคาขายต่อชิ้น (บาท)
             </label>
             <input
@@ -223,16 +240,16 @@ export function DecisionStudio({ hidden = false }: { hidden?: boolean }) {
                 invalidateDraft();
               }}
               placeholder="2000"
-              className="mt-1 w-full rounded border border-[#BFC7BE] px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-3 py-2.5 text-sm text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
             />
           </div>
 
           <div>
             <div className="flex items-center justify-between">
-              <label htmlFor="unitCostThb" className="block text-sm font-medium text-[#465148]">
+              <label htmlFor="unitCostThb" className="block text-sm font-medium text-[var(--px-text)]">
                 ต้นทุนต่อชิ้น (บาท)
               </label>
-              <label className="flex items-center gap-1.5 text-xs text-[#58635A]">
+              <label className="flex items-center gap-1.5 text-xs text-[var(--px-muted)]">
                 <input
                   type="checkbox"
                   checked={costUnknown}
@@ -256,13 +273,13 @@ export function DecisionStudio({ hidden = false }: { hidden?: boolean }) {
                 setSource("MANUAL");
                 invalidateDraft();
               }}
-              placeholder={costUnknown ? "Unknown" : "1300"}
-              className="mt-1 w-full rounded border border-[#BFC7BE] px-3 py-2 text-sm disabled:bg-[#F3F5F1]"
+              placeholder={costUnknown ? "ไม่ทราบต้นทุน" : "1300"}
+              className="mt-1 w-full rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-3 py-2.5 text-sm text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)] disabled:cursor-not-allowed disabled:opacity-55"
             />
           </div>
 
           <div>
-            <label htmlFor="salesQuantity" className="block text-sm font-medium text-[#465148]">
+            <label htmlFor="salesQuantity" className="block text-sm font-medium text-[var(--px-text)]">
               จำนวนขาย (ชิ้น)
             </label>
             <input
@@ -276,15 +293,15 @@ export function DecisionStudio({ hidden = false }: { hidden?: boolean }) {
                 invalidateDraft();
               }}
               placeholder="100"
-              className="mt-1 w-full rounded border border-[#BFC7BE] px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-3 py-2.5 text-sm text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <label htmlFor="availableStock" className="block text-sm font-medium text-[#465148]">สต็อกที่มี (ไม่บังคับ)</label>
-                {availableStock.trim() !== "" && <label className="flex items-center gap-1.5 text-xs text-[#58635A]"><input id="analysisStockCompatible" type="checkbox" checked={stockCompatible} onChange={(e) => { setStockCompatible(e.target.checked); setSource("MANUAL"); invalidateDraft(); }} />สต็อกสอดคล้องกับจำนวนขาย</label>}
+                <label htmlFor="availableStock" className="block text-sm font-medium text-[var(--px-text)]">สต็อกที่มี (ไม่บังคับ)</label>
+                {availableStock.trim() !== "" && <label className="flex items-center gap-1.5 text-xs text-[var(--px-muted)]"><input id="analysisStockCompatible" type="checkbox" checked={stockCompatible} onChange={(e) => { setStockCompatible(e.target.checked); setSource("MANUAL"); invalidateDraft(); }} />สต็อกสอดคล้องกับจำนวนขาย</label>}
               </div>
               <input
                 id="availableStock"
@@ -297,12 +314,12 @@ export function DecisionStudio({ hidden = false }: { hidden?: boolean }) {
                   setSource("MANUAL");
                   invalidateDraft();
                 }}
-                placeholder="120"
-                className="mt-1 w-full rounded border border-[#BFC7BE] px-3 py-2 text-sm"
+                placeholder="150"
+                className="mt-1 w-full rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-3 py-2.5 text-sm text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
               />
             </div>
             <div>
-              <label htmlFor="horizonDays" className="block text-sm font-medium text-[#465148]">
+              <label htmlFor="horizonDays" className="block text-sm font-medium text-[var(--px-text)]">
                 ช่วงเวลาวิเคราะห์ (วัน)
               </label>
               <input
@@ -315,13 +332,13 @@ export function DecisionStudio({ hidden = false }: { hidden?: boolean }) {
                   setSource("MANUAL");
                   invalidateDraft();
                 }}
-                className="mt-1 w-full rounded border border-[#BFC7BE] px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-3 py-2.5 text-sm text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="quantityEvidence" className="block text-sm font-medium text-[#465148]">
+            <label htmlFor="quantityEvidence" className="block text-sm font-medium text-[var(--px-text)]">
               ที่มาของจำนวนขาย
             </label>
             <select
@@ -332,7 +349,7 @@ export function DecisionStudio({ hidden = false }: { hidden?: boolean }) {
                 setSource("MANUAL");
                 invalidateDraft();
               }}
-              className="mt-1 w-full rounded border border-[#BFC7BE] px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-3 py-2.5 text-sm text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
             >
               <option value="ASSUMPTION">สมมติฐานเพื่อจำลอง</option>
               <option value="REPORTED_OBSERVATION">ข้อมูลย้อนหลังที่ผู้ใช้รายงาน</option>
@@ -340,75 +357,91 @@ export function DecisionStudio({ hidden = false }: { hidden?: boolean }) {
           </div>
 
           {errorMessage && (
-            <div role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            <div role="alert" className="rounded border border-[var(--px-negative)] bg-[var(--px-danger-surface)] p-3 text-sm text-[var(--px-negative-text)]">
               {errorMessage}
             </div>
           )}
 
-          <button
+          <DsButton
             type="submit"
             disabled={loading}
-            className="w-full rounded bg-[var(--px-forest)] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1D492F] disabled:opacity-50"
+            variant="citron"
+            aria-busy={loading}
+            className="min-h-12 w-full rounded-lg px-4 py-3 text-sm font-bold"
           >
                 {loading ? "กำลังคำนวณ…" : "คำนวณผล"}
-          </button>
+          </DsButton>
         </form>
 
-        <section className="space-y-4 rounded-lg border border-[#D7DCD4] bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-medium text-[var(--px-graphite)]">ผลทางการเงิน</h2>
+        <section aria-labelledby="analysis-results-title" aria-live="polite" className="min-w-0 space-y-4 rounded-xl border border-[var(--px-border)] bg-[var(--px-surface)] p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--px-forest)]">RESULT / ANALYSIS</p>
+              <h2 id="analysis-results-title" className="mt-1 text-lg font-semibold text-[var(--px-ink)]">ผลที่คำนวณได้</h2>
+            </div>
+            {analysisInputSnapshot?.context.source === "DEMO" && <span className="rounded-full border border-[var(--px-border)] px-3 py-1 text-xs text-[var(--px-forest)]">ข้อมูลสังเคราะห์</span>}
+          </div>
 
           {loading ? (
-            <p role="status" className="text-sm text-[#275B3C]">กำลังคำนวณผลจากข้อมูลล่าสุด…</p>
+            <p role="status" className="rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-4 text-sm text-[var(--px-text)]">กำลังคำนวณผลจากข้อมูลล่าสุด…</p>
           ) : !analysisResult ? (
-            <p className="text-sm text-[#647067]">กรอกข้อมูลหรือเลือกข้อมูลสาธิต แล้วกด “คำนวณผล”</p>
+            <div className="rounded-lg border border-dashed border-[var(--px-border)] bg-[var(--px-surface-raised)] p-4">
+              <p className="font-medium text-[var(--px-text)]">{needsRecalculation ? "แก้ไขสมมติฐานแล้ว ผลเดิมถูกล้าง" : "ยังไม่มีผลคำนวณ"}</p>
+              <p className="mt-1 text-sm leading-6 text-[var(--px-muted)]">{needsRecalculation ? "ตรวจสอบข้อมูลปัจจุบันแล้วคำนวณใหม่ก่อนบันทึก" : "กรอกข้อมูลด้วยตนเองหรือเลือกตัวอย่างสังเคราะห์ แล้วคำนวณเพื่อดูผล"}</p>
+            </div>
           ) : (
-            <div className="space-y-3 text-sm">
-              <div className="flex justify-between border-b border-[#EEF0EC] pb-2">
-                <span className="text-[#58635A]">รายได้</span>
-                <span className="font-semibold text-[var(--px-revenue-text)]" data-testid="result-revenue">
-                  {formatSatangToThb(analysisResult.revenueSatang)}
-                </span>
-              </div>
-              <div className="flex justify-between border-b border-[#EEF0EC] pb-2">
-                <span className="text-[#58635A]">ต้นทุนขาย</span>
-                <span className="font-semibold text-[var(--px-cost-text)]" data-testid="result-cogs">
-                  {analysisResult.cogsSatang !== null ? formatSatangToThb(analysisResult.cogsSatang) : "ไม่ทราบ"}
-                </span>
-              </div>
-              <div className="flex justify-between border-b border-[#EEF0EC] pb-2">
-                <span className="text-[#58635A]">กำไรขั้นต้น</span>
-                <span className={`font-semibold ${analysisResult.grossProfitSatang !== null && BigInt(analysisResult.grossProfitSatang) < 0n ? "text-[var(--px-negative)]" : "text-[var(--px-profit-text)]"}`} data-testid="result-gross-profit">
-                  {analysisResult.grossProfitSatang !== null
-                    ? formatSatangToThb(analysisResult.grossProfitSatang)
-                    : "ไม่ทราบ"}
-                </span>
-              </div>
-              <div className="flex justify-between border-b border-[#EEF0EC] pb-2">
-                <span className="text-[#58635A]">อัตรากำไรขั้นต้น</span>
-                <span className="font-semibold text-[var(--px-graphite)]" data-testid="result-gross-margin">
-                  {analysisResult.grossMargin !== null
-                    ? formatRatioPercent(analysisResult.grossMargin)
-                    : "คำนวณไม่ได้"}
-                </span>
-              </div>
-              <div className="flex justify-between border-b border-[#EEF0EC] pb-2">
-                <span className="text-[#58635A]">สต็อกคงเหลือ</span>
-                <span className="font-medium text-[var(--px-inventory)]">
-                  {analysisResult.remainingStock !== null ? `${analysisResult.remainingStock.toLocaleString("th-TH")} ชิ้น` : "ไม่ระบุ"}
-                </span>
+            <div className="space-y-4 text-sm">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <article className="min-w-0 rounded-xl border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-4">
+                  <p className="text-xs font-semibold text-[var(--px-muted)]">กำไรขั้นต้น</p>
+                  <p className={`mt-2 break-words text-3xl font-bold tabular-nums tracking-tight ${analysisResult.grossProfitSatang !== null && BigInt(analysisResult.grossProfitSatang) < 0n ? "text-[var(--px-negative-text)]" : "text-[var(--px-profit-text)]"}`} data-testid="result-gross-profit">
+                    {analysisResult.grossProfitSatang !== null ? formatSatangToThb(analysisResult.grossProfitSatang) : "ไม่ทราบ"}
+                  </p>
+                  <p className="mt-2 text-xs leading-5 text-[var(--px-muted)]">ก่อนค่าใช้จ่ายดำเนินงานและภาษี</p>
+                </article>
+                <article className="min-w-0 rounded-xl border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-4">
+                  <p className="text-xs font-semibold text-[var(--px-muted)]">อัตรากำไรขั้นต้น</p>
+                  <p className="mt-2 break-words text-3xl font-bold tabular-nums tracking-tight text-[var(--px-ink)]" data-testid="result-gross-margin">
+                    {analysisResult.grossMargin !== null ? formatRatioPercent(analysisResult.grossMargin) : "คำนวณไม่ได้"}
+                  </p>
+                  <p className="mt-2 text-xs leading-5 text-[var(--px-muted)]">แสดงอัตราส่วนที่ระบบคำนวณได้อย่างแม่นยำ</p>
+                </article>
               </div>
 
-              <div className="rounded bg-[#F7F8F5] p-3 text-xs text-[#58635A]">
-                <p className="font-medium text-[#465148]">สมมติฐานและข้อจำกัด</p>
-                <p className="mt-1">{envelope?.inputSnapshot.context.source === "DEMO" ? "ข้อมูลสาธิตสังเคราะห์" : "ข้อมูลที่ผู้ใช้กรอก"} · {envelope?.inputSnapshot.context.quantityEvidence === "ASSUMPTION" ? "จำนวนขายเป็นสมมติฐาน" : "จำนวนขายเป็นข้อมูลย้อนหลังที่รายงาน"} · {envelope?.inputSnapshot.context.horizonDays} วัน</p>
-                <ul className="mt-1 list-disc space-y-1 pl-4">
+              <dl className="grid gap-x-5 gap-y-3 rounded-xl border border-[var(--px-border)] p-4 sm:grid-cols-2">
+                <div><dt className="text-xs text-[var(--px-muted)]">รายรับ</dt><dd className="mt-1 break-words font-semibold tabular-nums text-[var(--px-revenue-text)]" data-testid="result-revenue">{formatSatangToThb(analysisResult.revenueSatang)}</dd></div>
+                <div><dt className="text-xs text-[var(--px-muted)]">ต้นทุนขาย</dt><dd className="mt-1 break-words font-semibold tabular-nums text-[var(--px-cost-text)]" data-testid="result-cogs">{analysisResult.cogsSatang !== null ? formatSatangToThb(analysisResult.cogsSatang) : "ไม่ทราบ"}</dd></div>
+                <div><dt className="text-xs text-[var(--px-muted)]">สต็อกที่มี</dt><dd className="mt-1 break-words font-semibold tabular-nums text-[var(--px-inventory-text)]">{analysisInputSnapshot?.availableStock ? `${analysisInputSnapshot.availableStock.units.toLocaleString("th-TH")} ชิ้น${analysisInputSnapshot.availableStock.compatible ? "" : " · ไม่สอดคล้อง"}` : "ไม่ระบุ"}</dd></div>
+                <div><dt className="text-xs text-[var(--px-muted)]">สต็อกคงเหลือ</dt><dd className="mt-1 break-words font-semibold tabular-nums text-[var(--px-inventory-text)]">{analysisResult.remainingStock !== null ? `${analysisResult.remainingStock.toLocaleString("th-TH")} ชิ้น` : "ไม่ระบุ"}</dd></div>
+              </dl>
+
+              <figure className="rounded-xl border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-4">
+                <figcaption className="mb-3 text-sm font-semibold text-[var(--px-ink)]">รายรับเทียบต้นทุนขาย</figcaption>
+                <div role="img" aria-label={`รายรับ ${formatSatangToThb(analysisResult.revenueSatang)}; ต้นทุนขาย ${analysisResult.cogsSatang !== null ? formatSatangToThb(analysisResult.cogsSatang) : "ไม่ทราบ"}`} className="space-y-3">
+                  <div aria-hidden="true">
+                    <div className="mb-1 flex justify-between gap-3 text-xs"><span>รายรับ</span><span className="tabular-nums">{formatSatangToThb(analysisResult.revenueSatang)}</span></div>
+                    <div className="h-2.5 overflow-hidden rounded-full bg-[var(--px-canvas)]"><div className="h-full rounded-full bg-[var(--px-revenue)]" style={{ width: `${chartWidthPercent(analysisResult.revenueSatang, analysisScale)}%` }} /></div>
+                  </div>
+                  {analysisResult.cogsSatang !== null ? (
+                    <div aria-hidden="true">
+                      <div className="mb-1 flex justify-between gap-3 text-xs"><span>ต้นทุนขาย</span><span className="tabular-nums">{formatSatangToThb(analysisResult.cogsSatang)}</span></div>
+                      <div className="h-2.5 overflow-hidden rounded-full bg-[var(--px-canvas)]"><div className="h-full rounded-full bg-[var(--px-cost)]" style={{ width: `${chartWidthPercent(analysisResult.cogsSatang, analysisScale)}%` }} /></div>
+                    </div>
+                  ) : (
+                    <p aria-hidden="true" className="rounded-md border border-dashed border-[var(--px-border)] px-3 py-2 text-xs text-[var(--px-unknown-text)]">ต้นทุนขายยังไม่ทราบ · ไม่แสดงแถบค่าเป็นศูนย์</p>
+                  )}
+                </div>
+                <p className="mt-3 text-xs leading-5 text-[var(--px-muted)]">แถบใช้เพื่อเทียบสัดส่วนการแสดงผลเท่านั้น ตัวเลขอ้างอิงจากผลลัพธ์เดียวกัน</p>
+              </figure>
+
+              <div className="rounded-xl border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-4 text-xs leading-5 text-[var(--px-muted)]">
+                <p className="font-semibold text-[var(--px-text)]">สมมติฐานและข้อจำกัด</p>
+                <p className="mt-1">{analysisInputSnapshot?.context.source === "DEMO" ? "ข้อมูลสาธิตสังเคราะห์" : "ข้อมูลที่ผู้ใช้กรอก"} · {analysisInputSnapshot?.context.quantityEvidence === "ASSUMPTION" ? "จำนวนขายเป็นสมมติฐาน" : "จำนวนขายเป็นข้อมูลย้อนหลังที่รายงาน"} · {analysisInputSnapshot?.context.horizonDays} วัน</p>
+                <ul className="mt-2 list-disc space-y-1 pl-4">
+                  <li>{analysisInputSnapshot?.context.quantityEvidence === "ASSUMPTION" ? "จำนวนขายเป็นสมมติฐาน ไม่ใช่การพยากรณ์" : "จำนวนขายเป็นข้อมูลย้อนหลังที่ผู้ใช้รายงาน ไม่ใช่การพยากรณ์"}</li>
                   <li>กำไรขั้นต้นไม่ใช่กำไรสุทธิ และไม่หักค่าใช้จ่ายดำเนินงานหรือภาษี</li>
                   <li>ความครบถ้วนของข้อมูล: {analysisResult.completeness}</li>
-                  {analysisResult.unavailable.map((item) => (
-                    <li key={item.metric}>
-                      {item.metric}: {item.reason}
-                    </li>
-                  ))}
+                  {analysisResult.unavailable.map((item) => <li key={item.metric}>{item.metric}: {item.reason}</li>)}
                 </ul>
               </div>
             </div>

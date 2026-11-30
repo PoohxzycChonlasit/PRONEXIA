@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ExperimentRecordSchema, SaveRequestSchema, type EvaluationEnvelope } from "@pronexia/contracts";
 import { useDraftTransfer, type PendingSave } from "./DraftTransfer";
+import { DsButton, DsInput, DsNotice } from "./ds/primitives";
 
 type SaveState =
   | { status: "IDLE" }
@@ -82,23 +83,24 @@ export function ReportSaveControl({ envelope, canSave, idPrefix }: { envelope: E
   const requestPending = pendingSave !== null;
 
   return (
-    <section className="mt-4 rounded-lg border border-[#D7DCD4] bg-white p-4" aria-labelledby={`${idPrefix}-save-report-title`}>
-      <h3 id={`${idPrefix}-save-report-title`} className="text-sm font-semibold">บันทึกผลการวิเคราะห์</h3>
-      <p className="mt-1 text-xs leading-5 text-[#58635A]">บันทึกเมื่อคุณเลือกเท่านั้น รายงานเก็บภาพข้อมูลและผลที่คำนวณไว้ ณ เวลานั้น</p>
-      {pendingSave?.status === "SAVING" && <p role="status" className="mt-3 text-sm text-[#275B3C]">กำลังบันทึกผลชุดที่เลือกไว้…</p>}
-      {pendingSave?.status === "UNKNOWN" && <p role="alert" className="mt-3 text-sm text-[#8A4B08]">{state.status === "UNKNOWN" && state.sourceRequestId === pendingSave.intent.evaluation.requestId ? state.message : "ไม่ทราบว่าบันทึกสำเร็จหรือไม่ โปรดลองส่งคำขอเดิมอีกครั้ง"}{pendingSave.intent.evaluation.requestId !== activeRequestId ? " (คำขอจากผลชุดก่อนหน้า)" : ""}</p>}
-      {state.status === "FAILED" && <p role="alert" className="mt-3 text-sm text-[var(--px-negative)]">{state.message}{state.sourceRequestId !== activeRequestId ? " (ผลชุดก่อนหน้า)" : ""}</p>}
-      {state.status === "SAVED" && <p role="status" className="mt-3 text-sm text-[#275B3C]">บันทึกผลการวิเคราะห์แล้ว · <Link className="underline" href={`/reports/${state.recordId}`}>เปิดรายงาน</Link></p>}
-      {state.status === "SAVED" && state.sourceRequestId !== activeRequestId && <p className="mt-1 text-xs text-[#58635A]">รายงานที่บันทึกเป็นผลชุดก่อนหน้า การแก้ไขปัจจุบันยังไม่ถูกบันทึก</p>}
-      {pendingSave?.status === "UNKNOWN" && retryIntent && <button type="button" onClick={() => void send(retryIntent)} className="mt-3 rounded-md border border-[#A6B0A6] px-3 py-2 text-sm font-medium hover:bg-[#F3F5F1]">ส่งคำขอบันทึกเดิมอีกครั้ง</button>}
-      <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-        <label className="sr-only" htmlFor={`${idPrefix}-report-title`}>ชื่อรายงาน (ไม่บังคับ)</label>
-        <input id={`${idPrefix}-report-title`} value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} placeholder="ตั้งชื่อรายงาน (ไม่บังคับ)" className="min-w-0 flex-1 rounded-md border border-[#BFC7BE] px-3 py-2 text-sm focus:border-[var(--px-forest)]" />
-        <button type="button" disabled={!envelope || !canSave || requestPending} onClick={saveCurrent} className="rounded-md bg-[var(--px-forest)] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1D492F] disabled:cursor-not-allowed disabled:opacity-50">
+    <section className="mt-5 min-w-0 rounded-xl border border-[var(--px-border)] bg-[var(--px-surface)] p-4 sm:p-5" aria-labelledby={`${idPrefix}-save-report-title`}>
+      <h3 id={`${idPrefix}-save-report-title`} className="text-base font-semibold text-[var(--px-ink)]">บันทึกผลการวิเคราะห์</h3>
+      <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--px-muted)]">บันทึกเมื่อคุณเลือกเท่านั้น รายงานเก็บภาพข้อมูลและผลที่คำนวณไว้ ณ เวลานั้น</p>
+      {pendingSave?.status === "SAVING" && <DsNotice className="mt-3" tone="neutral">กำลังบันทึกผลชุดที่เลือกไว้…</DsNotice>}
+      {pendingSave?.status === "UNKNOWN" && <DsNotice className="mt-3 break-words" tone="warning" role="alert">{state.status === "UNKNOWN" && state.sourceRequestId === pendingSave.intent.evaluation.requestId ? state.message : "ไม่ทราบว่าบันทึกสำเร็จหรือไม่ โปรดลองส่งคำขอเดิมอีกครั้ง"}{pendingSave.intent.evaluation.requestId !== activeRequestId ? " (คำขอจากผลชุดก่อนหน้า)" : ""}</DsNotice>}
+      {state.status === "FAILED" && <DsNotice className="mt-3 break-words" tone="danger">{state.message}{state.sourceRequestId !== activeRequestId ? " (ผลชุดก่อนหน้า)" : ""}</DsNotice>}
+      {state.status === "SAVED" && <DsNotice className="mt-3 break-words" tone="success">บันทึกผลการวิเคราะห์แล้ว · <Link className="text-[var(--px-forest)] underline underline-offset-4 hover:text-[var(--px-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]" href={`/reports/${state.recordId}`}>เปิดรายงาน</Link></DsNotice>}
+      {state.status === "SAVED" && state.sourceRequestId !== activeRequestId && <p className="mt-2 text-sm leading-6 text-[var(--px-muted)]">รายงานที่บันทึกเป็นผลชุดก่อนหน้า การแก้ไขปัจจุบันยังไม่ถูกบันทึก</p>}
+      {pendingSave?.status === "UNKNOWN" && retryIntent && <DsButton type="button" variant="secondary" onClick={() => void send(retryIntent)} className="mt-3 min-h-11 rounded-lg px-4">ส่งคำขอบันทึกเดิมอีกครั้ง</DsButton>}
+      <div className="mt-4 flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end">
+        <div className="min-w-0 flex-1">
+          <DsInput id={`${idPrefix}-report-title`} name={`${idPrefix}-report-title`} label={<>ชื่อรายงาน <span className="font-normal text-[var(--px-muted)]">(ไม่บังคับ)</span></>} type="text" autoComplete="off" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} placeholder="ตั้งชื่อรายงาน…" className="min-h-11 rounded-lg bg-[var(--px-surface-raised)]" />
+        </div>
+        <DsButton type="button" variant="citron" disabled={!envelope || !canSave || requestPending} aria-busy={pendingSave?.status === "SAVING"} onClick={saveCurrent} className="min-h-11 w-full shrink-0 rounded-lg px-4 py-2 sm:w-auto">
           {pendingSave?.status === "SAVING" && pendingSave.intent.evaluation.requestId === activeRequestId ? "กำลังบันทึก…" : "บันทึกรายงาน"}
-        </button>
+        </DsButton>
       </div>
-      {!canSave && <p className="mt-2 text-xs text-[#647067]">ต้องคำนวณผลที่ยังเป็นปัจจุบันก่อน จึงจะบันทึกได้</p>}
+      {!canSave && <p className="mt-2 text-sm leading-6 text-[var(--px-muted)]">ต้องคำนวณผลที่ยังเป็นปัจจุบันก่อน จึงจะบันทึกได้</p>}
     </section>
   );
 }

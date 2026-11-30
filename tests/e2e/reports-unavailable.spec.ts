@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 const BASE_URL = "http://127.0.0.1:3000";
+const DECISION_LAB_URL = `${BASE_URL}/decision-lab`;
 
 test("Reports fail closed without database; evaluation stays available and save retries keep the same intent", async ({ page }) => {
   const saveRequestIds: string[] = [];
@@ -14,8 +15,8 @@ test("Reports fail closed without database; evaluation stays available and save 
     return route.continue();
   });
 
-  await page.goto(BASE_URL);
-  await page.getByRole("button", { name: "ใช้ข้อมูลสาธิต: เสื้อยืดผ้าฝ้าย" }).click();
+  await page.goto(DECISION_LAB_URL);
+  await page.getByRole("button", { name: "ทดลองข้อมูลสังเคราะห์: เสื้อยืดผ้าฝ้าย" }).click();
   await page.getByRole("button", { name: "คำนวณผล" }).click();
   await expect(page.getByTestId("result-revenue")).toHaveText("200,000.00 THB");
   await page.locator("#analysis-report-title").fill(`R06 unavailable ${crypto.randomUUID()}`);
