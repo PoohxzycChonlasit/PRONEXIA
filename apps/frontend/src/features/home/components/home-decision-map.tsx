@@ -1,36 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { formatExactPercentagePoints, formatPercentagePoints } from "../lib/format";
-import { DsFinancialBarTexture } from "./ds/DsFinancialBarTexture";
+import { formatExactPercentagePoints, formatPercentagePoints } from "../../../lib/format";
+import { DsFinancialBarTexture } from "../../../components/ds/DsFinancialBarTexture";
+import type { HomeProofMap } from "../model/home-presentation";
 
-export type HomeDecisionCase = {
-  id: "baseline" | "promotion";
-  title: string;
-  context: string;
-  price: string;
-  assumedQuantity: string;
-  revenue: string;
-  cogs: string;
-  grossProfit: string;
-  grossMargin: string;
-  grossMarginRatio: string;
-  cogsWidth: string;
-  grossProfitWidth: string;
-};
-
-export function HomeDecisionMap({
-  baseline,
-  promotion,
-  delta,
-}: {
-  baseline: HomeDecisionCase;
-  promotion: HomeDecisionCase;
-  delta: { revenue: string; grossProfit: string; grossMarginPercentagePoints: { numerator: string; denominator: string } };
-}) {
-  const [selectedId, setSelectedId] = useState<HomeDecisionCase["id"]>("promotion");
-  const selectedCase = selectedId === "baseline" ? baseline : promotion;
-  const cases = [baseline, promotion];
+export function HomeDecisionMap({ baseline, promotion, delta }: HomeProofMap) {
+  const [selectedId, setSelectedId] = useState<"baseline" | "promotion">("promotion");
+  const cases = [
+    { id: "baseline", title: "กรณีฐาน", context: "ข้อมูลตั้งต้น · เสื้อยืดคอตตอน", ...baseline },
+    { id: "promotion", title: "กรณีโปรโมชัน", context: "กรณีสมมติ · เสื้อยืดคอตตอน", ...promotion },
+  ] as const;
+  const selectedCase = selectedId === "baseline" ? cases[0] : cases[1];
 
   return (
     <section className="home-map min-w-0" aria-labelledby="home-story-title">
@@ -143,7 +124,7 @@ export function HomeDecisionMap({
       <div className="mt-5 flex flex-wrap items-start justify-between gap-4 border-t border-white/20 pt-4">
         <div className="max-w-2xl">
           <p className="text-sm font-semibold text-[var(--px-ink)]">
-            อัตรากำไรขั้นต้น: 35% → 27.78%
+            อัตรากำไรขั้นต้น: {baseline.grossMargin} → {promotion.grossMargin}
           </p>
           <p className="mt-1 text-xs leading-5 text-[var(--px-muted)]">
             เปลี่ยน {formatPercentagePoints(delta.grossMarginPercentagePoints)} · ค่าเต็ม {formatExactPercentagePoints(delta.grossMarginPercentagePoints)}

@@ -5,17 +5,23 @@ const HOME_URL = BASE_URL;
 const DECISION_LAB_URL = `${BASE_URL}/decision-lab`;
 
 test("Home remains database-independent and opens the Decision Lab route", async ({ page }) => {
-  let apiRequests = 0;
+  const blockedRequests: string[] = [];
   page.on("request", (request) => {
-    if (request.url().includes("/api/")) apiRequests += 1;
+    const url = new URL(request.url());
+    if (url.origin !== BASE_URL || url.pathname.startsWith("/api/")) blockedRequests.push(url.href);
+  });
+  await page.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== BASE_URL || url.pathname.startsWith("/api/")) return route.abort();
+    return route.continue();
   });
 
   await page.goto(HOME_URL);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByText("ทุกค่าเป็นข้อมูลสังเคราะห์")).toBeVisible();
+  expect(blockedRequests).toEqual([]);
   const analysisLink = page.getByRole("navigation").getByRole("link", { name: "วิเคราะห์", exact: true }).first();
   await expect(analysisLink).toHaveAttribute("href", "/decision-lab");
-  expect(apiRequests).toBe(0);
 
   await analysisLink.click();
   await expect(page).toHaveURL(DECISION_LAB_URL);
@@ -40,7 +46,7 @@ test("Home tells the synthetic price story and switches emphasis without API acc
   await expect(page.getByRole("status")).toContainText("กรณีฐาน");
   await promotion.click();
   await expect(promotion).toHaveAttribute("aria-pressed", "true");
-  await expect(promotion).toHaveAttribute("aria-pressed", "true");
+  await expect(baseline).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByRole("status")).toContainText("โปรโมชัน");
   await expect(page.getByTestId("financial-bar-texture-promotion")).toHaveAttribute("data-ready", "true");
   const promotionRow = page.getByRole("article", { name: /กรณีโปรโมชัน/ });
