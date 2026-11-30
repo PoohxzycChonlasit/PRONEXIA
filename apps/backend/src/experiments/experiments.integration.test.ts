@@ -153,33 +153,63 @@ integration("ExperimentsController (isolated real PostgreSQL)", () => {
     await app?.close();
   });
 
-  it("saves the server-recomputed result and replays the same intent without a duplicate", async () => {
+  it("rejects a reviewed result mismatch without creating a record", async () => {
     const intent = makeSaveRequest();
-    const originalResult = intent.evaluation.resultSnapshot;
-    if (originalResult.analysisType !== "ANALYSIS") throw new Error("Expected analysis fixture");
-    const fakeResult = {
+    const reviewed = intent.evaluation.resultSnapshot;
+    if (reviewed.analysisType !== "ANALYSIS") throw new Error("Expected analysis fixture");
+    const mismatched = {
       ...intent,
       evaluation: {
         ...intent.evaluation,
         resultSnapshot: {
-          ...originalResult,
-          result: {
-            ...originalResult.result,
-            grossProfitSatang: "999999999",
-          },
+          ...reviewed,
+          result: { ...reviewed.result, grossProfitSatang: "999999999" },
         },
       },
     };
-    const first = await save(fakeResult);
+
+    const rejected = await save(mismatched);
+    expect(rejected.response.status).toBe(409);
+    expect((await rejected.response.json()).error.code).toBe("REVIEWED_RESULT_MISMATCH");
+    expect(await database.requireClient().experimentRun.count({ where: { saveRequestId: intent.saveRequestId } })).toBe(0);
+  });
+
+  it("saves a matching reviewed result and replays the same intent without a duplicate", async () => {
+    const intent = makeSaveRequest();
+    const first = await save(intent);
     expect(first.response.status).toBe(201);
+    expect(first.record?.resultSnapshot).toEqual(intent.evaluation.resultSnapshot);
     expect(first.record?.resultSnapshot.analysisType === "ANALYSIS"
       ? first.record.resultSnapshot.result.grossProfitSatang
       : undefined).toBe("7000000");
 
-    const replay = await save(fakeResult);
+    const replay = await save(intent);
     expect(replay.response.status).toBe(200);
     expect(replay.record?.id).toBe(first.record?.id);
     expect(replay.record?.createdAt).toBe(first.record?.createdAt);
+    expect(await database.requireClient().experimentRun.count({ where: { saveRequestId: intent.saveRequestId } })).toBe(1);
+  });
+
+  it("conflicts when the same save ID is retried with only a changed reviewed result", async () => {
+    const intent = makeSaveRequest();
+    const first = await save(intent);
+    expect(first.response.status).toBe(201);
+    const originalSnapshot = first.record?.resultSnapshot;
+    const result = intent.evaluation.resultSnapshot;
+    if (result.analysisType !== "ANALYSIS") throw new Error("Expected analysis fixture");
+    const changed = {
+      ...intent,
+      evaluation: {
+        ...intent.evaluation,
+        resultSnapshot: { ...result, result: { ...result.result, grossProfitSatang: "999999999" } },
+      },
+    };
+
+    const conflict = await save(changed);
+    expect(conflict.response.status).toBe(409);
+    expect((await conflict.response.json()).error.code).toBe("SAVE_REQUEST_CONFLICT");
+    const stored = await request("/" + first.record!.id);
+    expect((await stored.json()).resultSnapshot).toEqual(originalSnapshot);
     expect(await database.requireClient().experimentRun.count({ where: { saveRequestId: intent.saveRequestId } })).toBe(1);
   });
 
@@ -278,6 +308,22 @@ integration("ExperimentsController (isolated real PostgreSQL)", () => {
     expect(replay.response.status).toBe(200);
     expect(replay.record).toEqual(original);
 
+    const legacyResult = legacy.evaluation.resultSnapshot;
+    if (legacyResult.analysisType !== "ANALYSIS") throw new Error("Expected analysis fixture");
+    const changedHistoricalResult = {
+      ...legacy,
+      evaluation: {
+        ...legacy.evaluation,
+        resultSnapshot: { ...legacyResult, result: { ...legacyResult.result, grossProfitSatang: "999999999" } },
+      },
+    };
+    const conflict = await save(changedHistoricalResult);
+    expect(conflict.response.status).toBe(409);
+    expect((await conflict.response.json()).error.code).toBe("SAVE_REQUEST_CONFLICT");
+    expect(await database.requireClient().experimentRun.count({ where: { id } })).toBe(1);
+    const unchanged = await request("/" + id);
+    expect((await unchanged.json()).resultSnapshot).toEqual(original.resultSnapshot);
+
     const freshId = randomUUID();
     const stale = await save({ ...legacy, saveRequestId: freshId });
     expect(stale.response.status).toBe(409);
@@ -341,6 +387,20 @@ integration("ExperimentsController (isolated real PostgreSQL)", () => {
         minimumGrossProfitSatang: null,
       } satisfies EvaluationInput,
     });
+    const noTargetResult = noTarget.evaluation.resultSnapshot;
+    if (noTargetResult.analysisType !== "FEASIBILITY") throw new Error("Expected feasibility fixture");
+    const mismatchedNoTarget = {
+      ...noTarget,
+      evaluation: {
+        ...noTarget.evaluation,
+        resultSnapshot: { ...noTargetResult, limitations: [...noTargetResult.limitations, "Changed reviewed state"] },
+      },
+    };
+    const mismatch = await save(mismatchedNoTarget);
+    expect(mismatch.response.status).toBe(409);
+    expect((await mismatch.response.json()).error.code).toBe("REVIEWED_RESULT_MISMATCH");
+    expect(await database.requireClient().experimentRun.count()).toBe(countBefore);
+
     const response = await save(noTarget);
     expect(response.response.status).toBe(422);
     expect(await database.requireClient().experimentRun.count()).toBe(countBefore);

@@ -10,12 +10,14 @@ import {
   HistoryQuerySchema,
   HistoryResponseSchema,
   SaveRequestSchema,
+  canonicalJsonEqual,
+  saveIntentMatchesRecord,
   type ExperimentRecord,
   type HistoryResponse,
   type SaveRequest,
 } from "@pronexia/contracts";
 import { Prisma, type ExperimentRun } from "../../generated/prisma/client.js";
-import { canonicalize, evaluate } from "../engine/simulation.js";
+import { evaluate } from "../engine/simulation.js";
 import { DatabaseService } from "../database/database.service.js";
 import { ApiFault } from "./api-fault.js";
 
@@ -26,15 +28,6 @@ type PageCursor = { version: 1; createdAt: string; id: string };
 
 function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
-}
-
-function saveIntent(request: SaveRequest): string {
-  return canonicalize({
-    title: request.title,
-    modelVersion: request.evaluation.modelVersion,
-    schemaVersion: request.evaluation.schemaVersion,
-    inputSnapshot: request.evaluation.inputSnapshot,
-  });
 }
 
 function encodeCursor(record: Pick<ExperimentRun, "createdAt" | "id">): string {
@@ -109,15 +102,9 @@ export class ExperimentsService {
     return record.data;
   }
 
-  private async replayOrConflict(row: ExperimentRun, request: SaveRequest, intent: string) {
+  private async replayOrConflict(row: ExperimentRun, request: SaveRequest) {
     const record = await this.readRecord(row);
-    const storedIntent = canonicalize({
-      title: record.title,
-      modelVersion: record.modelVersion,
-      schemaVersion: record.schemaVersion,
-      inputSnapshot: record.inputSnapshot,
-    });
-    if (storedIntent !== intent) {
+    if (!saveIntentMatchesRecord(request, record)) {
       throw new ApiFault(409, "SAVE_REQUEST_CONFLICT", "This save request ID was used for a different analysis", request.saveRequestId);
     }
     return { record, replayed: true };
@@ -147,20 +134,20 @@ export class ExperimentsService {
     }
 
     const request = parsed.data;
-    const authoritativeResult = request.evaluation.modelVersion === CURRENT_MODEL_VERSION
-      ? EvaluationResultSchema.parse(evaluate(request.evaluation.inputSnapshot))
-      : null;
-    if (authoritativeResult?.analysisType === "FEASIBILITY" && authoritativeResult.status === "NOT_EVALUATED") {
-      throw new ApiFault(422, "ANALYSIS_NOT_SAVEABLE", "Choose a feasibility target before saving", request.saveRequestId);
-    }
-    const intent = saveIntent(request);
     const prisma = this.prisma;
 
     try {
       const existing = await prisma.experimentRun.findUnique({ where: { saveRequestId: request.saveRequestId } });
-      if (existing) return await this.replayOrConflict(existing, request, intent);
-      if (authoritativeResult === null) {
+      if (existing) return await this.replayOrConflict(existing, request);
+      if (request.evaluation.modelVersion !== CURRENT_MODEL_VERSION) {
         throw new ApiFault(409, "STALE_MODEL_VERSION", "Reevaluate with the current model before saving", request.saveRequestId);
+      }
+      const authoritativeResult = EvaluationResultSchema.parse(evaluate(request.evaluation.inputSnapshot));
+      if (!canonicalJsonEqual(request.evaluation.resultSnapshot, authoritativeResult)) {
+        throw new ApiFault(409, "REVIEWED_RESULT_MISMATCH", "The reviewed result does not match the current server evaluation", request.saveRequestId);
+      }
+      if (authoritativeResult.analysisType === "FEASIBILITY" && authoritativeResult.status === "NOT_EVALUATED") {
+        throw new ApiFault(422, "ANALYSIS_NOT_SAVEABLE", "Choose a feasibility target before saving", request.saveRequestId);
       }
 
       const created = await prisma.experimentRun.create({
@@ -180,7 +167,7 @@ export class ExperimentsService {
       if (isUniqueViolation(error)) {
         try {
           const concurrentWinner = await prisma.experimentRun.findUnique({ where: { saveRequestId: request.saveRequestId } });
-          if (concurrentWinner) return await this.replayOrConflict(concurrentWinner, request, intent);
+          if (concurrentWinner) return await this.replayOrConflict(concurrentWinner, request);
         } catch (readError) {
           if (readError instanceof ApiFault) throw readError;
         }

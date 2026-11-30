@@ -474,3 +474,134 @@ test("Long exact feasibility bounds wrap without page overflow at 320px", async 
   expect(await bounds.evaluate((value) => value.scrollWidth <= value.clientWidth)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
+
+test("a confirmed reviewed-result mismatch invalidates the current evaluation and requires reevaluation", async ({ page }) => {
+  let saveRequestId = "";
+  await page.route("**/api/v1/experiments", async (route) => {
+    const intent = route.request().postDataJSON() as { saveRequestId: string };
+    saveRequestId = intent.saveRequestId;
+    await route.fulfill({
+      status: 409,
+      contentType: "application/json",
+      body: JSON.stringify({
+        error: {
+          code: "REVIEWED_RESULT_MISMATCH",
+          message: "ผลที่ส่งมาไม่ตรงกับผลคำนวณจากระบบ",
+          requestId: intent.saveRequestId,
+        },
+      }),
+    });
+  });
+
+  await page.goto(DECISION_LAB_URL);
+  await page.getByRole("button", { name: "ทดลองข้อมูลสังเคราะห์: เสื้อยืดผ้าฝ้าย" }).click();
+  await page.getByRole("button", { name: "คำนวณผล" }).click();
+  await expect(page.getByTestId("result-revenue")).toHaveText("200,000.00 THB");
+  await page.getByRole("button", { name: "บันทึกรายงาน" }).click();
+
+  await expect(page.locator("main [role='alert']:visible")).toContainText("ผลที่แสดงไม่ตรงกับผลคำนวณจากระบบ");
+  expect(saveRequestId).not.toBe("");
+  await expect(page.getByTestId("result-revenue")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "บันทึกรายงาน" })).toBeDisabled();
+
+  await page.getByRole("button", { name: "คำนวณผล" }).click();
+  await expect(page.getByTestId("result-revenue")).toHaveText("200,000.00 THB");
+  await expect(page.getByRole("button", { name: "บันทึกรายงาน" })).toBeEnabled();
+});
+
+test("a mismatch from an older uncertain save does not invalidate a newer evaluation", async ({ page }) => {
+  let saveRequestId = "";
+  let saveAttempts = 0;
+  await page.route("**/api/v1/experiments", async (route) => {
+    const intent = route.request().postDataJSON() as { saveRequestId: string };
+    saveAttempts += 1;
+    if (saveAttempts === 1) {
+      saveRequestId = intent.saveRequestId;
+      return route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({ error: { code: "TEMPORARY_FAILURE", message: "uncertain", requestId: intent.saveRequestId } }),
+      });
+    }
+    return route.fulfill({
+      status: 409,
+      contentType: "application/json",
+      body: JSON.stringify({
+        error: {
+          code: "REVIEWED_RESULT_MISMATCH",
+          message: "ผลที่ส่งมาไม่ตรงกับผลคำนวณจากระบบ",
+          requestId: intent.saveRequestId,
+        },
+      }),
+    });
+  });
+
+  await page.goto(DECISION_LAB_URL);
+  await page.getByRole("button", { name: "ทดลองข้อมูลสังเคราะห์: เสื้อยืดผ้าฝ้าย" }).click();
+  await page.getByRole("button", { name: "คำนวณผล" }).click();
+  await expect(page.getByTestId("result-revenue")).toHaveText("200,000.00 THB");
+  await page.getByRole("button", { name: "บันทึกรายงาน" }).click();
+  await expect(page.locator("main [role='alert']:visible")).toContainText("ไม่ทราบว่าบันทึกสำเร็จหรือไม่");
+
+  await page.locator("#unitPriceThb").fill("2100");
+  await page.getByRole("button", { name: "คำนวณผล" }).click();
+  await expect(page.getByTestId("result-revenue")).toHaveText("210,000.00 THB");
+  await page.getByRole("button", { name: "ส่งคำขอบันทึกเดิมอีกครั้ง" }).click();
+  await expect(page.locator("main [role='alert']:visible")).toContainText("ไม่ตรงกับผลคำนวณจากระบบ");
+  expect(saveAttempts).toBe(2);
+  expect(saveRequestId).not.toBe("");
+  await expect(page.getByTestId("result-revenue")).toHaveText("210,000.00 THB");
+  await expect(page.getByRole("button", { name: "บันทึกรายงาน" })).toBeEnabled();
+});
+
+test("an invalid save success response stays uncertain and retries the frozen intent", async ({ page }) => {
+  const requestIds: string[] = [];
+  await page.route("**/api/v1/experiments", async (route) => {
+    const intent = route.request().postDataJSON() as {
+      saveRequestId: string;
+      title: string | null;
+      evaluation: {
+        modelVersion: string;
+        schemaVersion: number;
+        inputSnapshot: { analysisType: string };
+        resultSnapshot: unknown;
+      };
+    };
+    requestIds.push(intent.saveRequestId);
+    if (requestIds.length === 1) {
+      return route.fulfill({
+        status: 502,
+        contentType: "application/json",
+        body: JSON.stringify({
+          error: { code: "UPSTREAM_INVALID_RESPONSE", message: "บันทึกไม่ได้รับการยืนยัน", requestId: intent.saveRequestId },
+        }),
+      });
+    }
+    return route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: JSON.stringify({
+        id: "123e4567-e89b-42d3-a456-426614174003",
+        saveRequestId: intent.saveRequestId,
+        title: intent.title,
+        analysisType: intent.evaluation.inputSnapshot.analysisType,
+        modelVersion: intent.evaluation.modelVersion,
+        schemaVersion: intent.evaluation.schemaVersion,
+        inputSnapshot: (route.request().postDataJSON() as { evaluation: { inputSnapshot: unknown } }).evaluation.inputSnapshot,
+        resultSnapshot: intent.evaluation.resultSnapshot,
+        createdAt: "2026-11-30T00:00:00.000Z",
+      }),
+    });
+  });
+
+  await page.goto(DECISION_LAB_URL);
+  await page.getByRole("button", { name: "ทดลองข้อมูลสังเคราะห์: เสื้อยืดผ้าฝ้าย" }).click();
+  await page.getByRole("button", { name: "คำนวณผล" }).click();
+  await expect(page.getByTestId("result-revenue")).toHaveText("200,000.00 THB");
+  await page.getByRole("button", { name: "บันทึกรายงาน" }).click();
+  await expect(page.locator("main [role='alert']:visible")).toContainText("ไม่ทราบว่าบันทึกสำเร็จหรือไม่");
+  await page.getByRole("button", { name: "ส่งคำขอบันทึกเดิมอีกครั้ง" }).click();
+  await expect(page.getByRole("status")).toContainText("บันทึกผลการวิเคราะห์แล้ว");
+  expect(requestIds).toHaveLength(2);
+  expect(requestIds[1]).toBe(requestIds[0]);
+});

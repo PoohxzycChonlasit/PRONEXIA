@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ExperimentRecordSchema, SaveRequestSchema, type EvaluationEnvelope } from "@pronexia/contracts";
+import { ApiErrorSchema, ExperimentRecordSchema, SaveRequestSchema, saveIntentMatchesRecord, type EvaluationEnvelope } from "@pronexia/contracts";
 import { useDraftTransfer, type PendingSave } from "./DraftTransfer";
 import { DsButton, DsInput, DsNotice } from "./ds/primitives";
 
@@ -13,7 +13,12 @@ type SaveState =
   | { status: "SAVED"; sourceRequestId: string; recordId: string }
   | { status: "FAILED"; sourceRequestId: string; message: string };
 
-export function ReportSaveControl({ envelope, canSave, idPrefix }: { envelope: EvaluationEnvelope | null; canSave: boolean; idPrefix: string }) {
+export function ReportSaveControl({ envelope, canSave, idPrefix, onEvaluationMismatch }: {
+  envelope: EvaluationEnvelope | null;
+  canSave: boolean;
+  idPrefix: string;
+  onEvaluationMismatch?: (requestId: string) => void;
+}) {
   const { pendingSave, setPendingSave } = useDraftTransfer();
   const [title, setTitle] = useState("");
   const [state, setState] = useState<SaveState>(() => {
@@ -37,6 +42,24 @@ export function ReportSaveControl({ envelope, canSave, idPrefix }: { envelope: E
         signal: AbortSignal.timeout(15_000),
       });
       if (!response.ok) {
+        let errorPayload: unknown;
+        try { errorPayload = await response.json(); } catch { /* An invalid response remains a confirmed generic failure or an unknown outcome. */ }
+        const parsedError = ApiErrorSchema.safeParse(errorPayload);
+        if (
+          response.status === 409 &&
+          parsedError.success &&
+          parsedError.data.error.code === "REVIEWED_RESULT_MISMATCH" &&
+          parsedError.data.error.requestId === intent.saveRequestId
+        ) {
+          setPendingSave(null);
+          setState({
+            status: "FAILED",
+            sourceRequestId: intent.evaluation.requestId,
+            message: "ผลที่แสดงไม่ตรงกับผลคำนวณจากระบบ กรุณาคำนวณใหม่ก่อนบันทึกรายงาน",
+          });
+          onEvaluationMismatch?.(intent.evaluation.requestId);
+          return;
+        }
         const message = response.status >= 500 || response.status === 408
           ? "ไม่ทราบว่าบันทึกสำเร็จหรือไม่ โปรดลองส่งคำขอเดิมอีกครั้ง"
           : `บันทึกไม่สำเร็จ (HTTP ${response.status})`;
@@ -50,7 +73,7 @@ export function ReportSaveControl({ envelope, canSave, idPrefix }: { envelope: E
         return;
       }
       const parsed = ExperimentRecordSchema.safeParse(await response.json());
-      if (!parsed.success || parsed.data.saveRequestId !== intent.saveRequestId || parsed.data.inputSnapshot.analysisType !== intent.evaluation.inputSnapshot.analysisType || parsed.data.resultSnapshot.analysisType !== intent.evaluation.resultSnapshot.analysisType) {
+      if (!parsed.success || !saveIntentMatchesRecord(intent, parsed.data)) {
         setPendingSave({ intent, status: "UNKNOWN" });
         setState({ status: "UNKNOWN", sourceRequestId: intent.evaluation.requestId, message: "ได้รับคำตอบที่ยืนยันรายงานไม่ได้ โปรดตรวจสอบใน Reports" });
         return;
@@ -92,14 +115,14 @@ export function ReportSaveControl({ envelope, canSave, idPrefix }: { envelope: E
       {state.status === "SAVED" && <DsNotice className="mt-3 break-words" tone="success">บันทึกผลการวิเคราะห์แล้ว · <Link className="text-[var(--px-forest)] underline underline-offset-4 hover:text-[var(--px-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]" href={`/reports/${state.recordId}`}>เปิดรายงาน</Link></DsNotice>}
       {state.status === "SAVED" && state.sourceRequestId !== activeRequestId && <p className="mt-2 text-sm leading-6 text-[var(--px-muted)]">รายงานที่บันทึกเป็นผลชุดก่อนหน้า การแก้ไขปัจจุบันยังไม่ถูกบันทึก</p>}
       {pendingSave?.status === "UNKNOWN" && retryIntent && <DsButton type="button" variant="secondary" onClick={() => void send(retryIntent)} className="mt-3 min-h-11 rounded-lg px-4">ส่งคำขอบันทึกเดิมอีกครั้ง</DsButton>}
-      <div className="mt-4 flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end">
+      <fieldset disabled={pendingSave?.status === "SAVING"} className="mt-4 flex min-w-0 flex-col gap-2 border-0 p-0 sm:flex-row sm:items-end">
         <div className="min-w-0 flex-1">
           <DsInput id={`${idPrefix}-report-title`} name={`${idPrefix}-report-title`} label={<>ชื่อรายงาน <span className="font-normal text-[var(--px-muted)]">(ไม่บังคับ)</span></>} type="text" autoComplete="off" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} placeholder="ตั้งชื่อรายงาน…" className="min-h-11 rounded-lg bg-[var(--px-surface-raised)]" />
         </div>
         <DsButton type="button" variant="citron" disabled={!envelope || !canSave || requestPending} aria-busy={pendingSave?.status === "SAVING"} onClick={saveCurrent} className="min-h-11 w-full shrink-0 rounded-lg px-4 py-2 sm:w-auto">
           {pendingSave?.status === "SAVING" && pendingSave.intent.evaluation.requestId === activeRequestId ? "กำลังบันทึก…" : "บันทึกรายงาน"}
         </DsButton>
-      </div>
+      </fieldset>
       {!canSave && <p className="mt-2 text-sm leading-6 text-[var(--px-muted)]">ต้องคำนวณผลที่ยังเป็นปัจจุบันก่อน จึงจะบันทึกได้</p>}
     </section>
   );

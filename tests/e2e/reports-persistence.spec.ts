@@ -38,7 +38,7 @@ test("Reports save retry is idempotent; history, detail, reuse and confirmed del
   await page.route("**/api/v1/experiments**", async (route) => {
     if (route.request().method() === "GET" && savedRecordId && route.request().url().includes(savedRecordId)) {
       detailRequests += 1;
-      if (detailRequests === 1) {
+      if (detailRequests === 2) {
         return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: { message: "synthetic report read failure" } }) });
       }
       return route.continue();
@@ -75,15 +75,28 @@ test("Reports save retry is idempotent; history, detail, reuse and confirmed del
   const currentSave = page.getByRole("button", { name: "บันทึกรายงาน" });
   try {
     await expect(page.getByRole("status")).toContainText("กำลังบันทึกผลชุดที่เลือกไว้");
-    await page.locator("#unitPriceThb").fill("2100");
-    await expect(page.getByTestId("result-revenue")).toHaveCount(0);
-    await expect(currentSave).toBeDisabled();
+    await expect(page.locator("#unitPriceThb")).toBeDisabled();
+    await expect(page.locator("#analysis-report-title")).toBeDisabled();
+    await expect(page.getByRole("button", { name: "เปรียบเทียบทางเลือก" })).toBeDisabled();
+    await page.getByRole("navigation", { name: "พื้นที่ทำงานหลัก" }).getByRole("link", { name: "รายงาน", exact: true }).click();
+    const reportRow = page.getByRole("row").filter({ hasText: title });
+    await expect(reportRow).toBeVisible({ timeout: 20_000 });
+    await reportRow.getByRole("link", { name: title }).click();
+    await expect(page.getByRole("button", { name: "ใช้ข้อมูลนี้เป็นร่างใหม่" })).toBeDisabled();
+    await page.getByRole("navigation", { name: "พื้นที่ทำงานหลัก" }).getByRole("link", { name: "วิเคราะห์", exact: true }).click();
+    await expect(page.getByRole("status")).toContainText("กำลังบันทึกผลชุดที่เลือกไว้");
+    await expect(page.locator("#unitPriceThb")).toBeDisabled();
   } finally {
     releaseFirstResponse();
   }
   const saveAlert = page.locator("main [role='alert']:visible");
   await expect(saveAlert).toContainText("ไม่ทราบว่าบันทึกสำเร็จหรือไม่");
+  await expect(saveAlert).not.toContainText("คำขอจากผลชุดก่อนหน้า");
+  await expect(page.locator("#unitPriceThb")).toBeEnabled();
+  await page.locator("#unitPriceThb").fill("2100");
+  await expect(page.getByTestId("result-revenue")).toHaveCount(0);
   await expect(saveAlert).toContainText("คำขอจากผลชุดก่อนหน้า");
+  await expect(currentSave).toBeDisabled();
   await page.getByRole("button", { name: "ส่งคำขอบันทึกเดิมอีกครั้ง" }).click();
   await expect(page.getByRole("status")).toContainText("บันทึกผลการวิเคราะห์แล้ว");
   expect(saveRequestIds).toHaveLength(2);
@@ -99,7 +112,7 @@ test("Reports save retry is idempotent; history, detail, reuse and confirmed del
   await expect(page.locator("main:visible [role='alert']")).toContainText("HTTP 503");
   await page.getByRole("button", { name: "ลองโหลดอีกครั้ง" }).click();
   await expect(page.locator("main:visible h1")).toHaveText(title, { timeout: 20_000 });
-  expect(detailRequests).toBe(2);
+  expect(detailRequests).toBe(3);
   await expect(page.getByText("80 ชิ้น · สต็อกไม่สอดคล้องกับจำนวนขาย")).toBeVisible();
   await expect(page.locator("dd").filter({ hasText: "200,000.00 THB" })).toHaveCount(1);
   const detailUrl = page.url();

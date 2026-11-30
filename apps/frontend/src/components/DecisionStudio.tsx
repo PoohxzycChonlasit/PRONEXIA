@@ -19,7 +19,8 @@ function chartWidthPercent(value: string, scale: string) {
 }
 
 export function DecisionStudio({ hidden = false }: { hidden?: boolean }) {
-  const { pendingInput, setDraftDirty } = useDraftTransfer();
+  const { pendingInput, pendingSave, setDraftDirty } = useDraftTransfer();
+  const saveInFlight = pendingSave?.status === "SAVING";
   const reusedInput = pendingInput;
   const analysisInput = pendingInput?.analysisType === "ANALYSIS" ? pendingInput : null;
   const [mode, setMode] = useState<StudioMode>(() => pendingInput?.analysisType ?? "ANALYSIS");
@@ -158,6 +159,7 @@ export function DecisionStudio({ hidden = false }: { hidden?: boolean }) {
             <DsButton
               key={key}
               type="button"
+              disabled={saveInFlight}
               variant={mode === key ? "citron" : "secondary"}
               aria-pressed={mode === key}
               onClick={() => {
@@ -187,6 +189,7 @@ export function DecisionStudio({ hidden = false }: { hidden?: boolean }) {
         <DsButton
           type="button"
           variant="secondary"
+          disabled={saveInFlight}
           onClick={() => loadDemo("ssd")}
           className="min-h-11 rounded-lg px-4 py-2"
         >
@@ -195,6 +198,7 @@ export function DecisionStudio({ hidden = false }: { hidden?: boolean }) {
         <DsButton
           type="button"
           variant="secondary"
+          disabled={saveInFlight}
           onClick={() => loadDemo("discounted")}
           className="min-h-11 rounded-lg px-4 py-2"
         >
@@ -203,7 +207,9 @@ export function DecisionStudio({ hidden = false }: { hidden?: boolean }) {
       </div>
 
       <div className="grid items-start gap-6 md:grid-cols-2">
-        <form onSubmit={handleEvaluate} className="space-y-4 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-5 shadow-sm">
+        <form onSubmit={handleEvaluate} className="rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-5 shadow-sm">
+          <fieldset disabled={saveInFlight} className="m-0 min-w-0 space-y-4 border-0 p-0">
+          <legend className="sr-only">ข้อมูลการวิเคราะห์</legend>
           <h2 className="text-lg font-medium text-[var(--px-ink)]">ข้อมูลตั้งต้น</h2>
 
           <div>
@@ -371,6 +377,7 @@ export function DecisionStudio({ hidden = false }: { hidden?: boolean }) {
           >
                 {loading ? "กำลังคำนวณ…" : "คำนวณผล"}
           </DsButton>
+          </fieldset>
         </form>
 
         <section aria-labelledby="analysis-results-title" aria-live="polite" className="min-w-0 space-y-4 rounded-xl border border-[var(--px-border)] bg-[var(--px-surface)] p-4 sm:p-5">
@@ -446,7 +453,14 @@ export function DecisionStudio({ hidden = false }: { hidden?: boolean }) {
               </div>
             </div>
           )}
-          <ReportSaveControl envelope={envelope} canSave={analysisResult !== null} idPrefix="analysis" />
+          <ReportSaveControl
+            envelope={envelope}
+            canSave={analysisResult !== null}
+            idPrefix="analysis"
+            onEvaluationMismatch={(requestId) => {
+              if (envelope?.requestId === requestId) invalidateDraft();
+            }}
+          />
         </section>
       </div>
       </div>

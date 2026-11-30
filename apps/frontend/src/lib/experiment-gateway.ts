@@ -4,6 +4,7 @@ import {
   ExperimentRecordSchema,
   HistoryResponseSchema,
   SaveRequestSchema,
+  saveIntentMatchesRecord,
 } from "@pronexia/contracts";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -78,9 +79,21 @@ async function readJsonLimited(response: Response, limit: number): Promise<unkno
   return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) as unknown;
 }
 
-function safeUpstreamError(status: number, payload: unknown) {
+function safeUpstreamError(status: number, payload: unknown, method: "GET" | "POST" | "DELETE", body?: unknown) {
   const parsed = ApiErrorSchema.safeParse(payload);
   if (!parsed.success) return apiErrorResponse(502, "UPSTREAM_INVALID_RESPONSE", "The report service returned an invalid response.");
+  const intent = method === "POST" ? SaveRequestSchema.safeParse(body) : null;
+  if (status === 409 && parsed.data.error.code === "REVIEWED_RESULT_MISMATCH") {
+    if (!intent?.success || parsed.data.error.requestId !== intent.data.saveRequestId) {
+      return apiErrorResponse(502, "UPSTREAM_INVALID_RESPONSE", "The report service returned an invalid response.");
+    }
+    return apiErrorResponse(
+      409,
+      "REVIEWED_RESULT_MISMATCH",
+      "ผลที่แสดงไม่ตรงกับผลคำนวณจากระบบ กรุณาคำนวณใหม่ก่อนบันทึกรายงาน",
+      intent.data.saveRequestId,
+    );
+  }
   const message = status === 404 ? "ไม่พบรายงานที่ร้องขอ"
     : status === 409 ? "คำขอขัดแย้งกับรายการเดิม"
       : status === 400 ? "ข้อมูลคำขอไม่ถูกต้อง"
@@ -111,7 +124,7 @@ export async function proxyExperimentRequest(request: NextRequest, routeSuffix: 
     if (!upstream.ok) {
       let errorPayload: unknown;
       try { errorPayload = await readJsonLimited(upstream, MAX_UPSTREAM_BYTES); } catch { return apiErrorResponse(502, "UPSTREAM_INVALID_RESPONSE", "The report service returned an invalid response."); }
-      return safeUpstreamError(upstream.status, errorPayload);
+      return safeUpstreamError(upstream.status, errorPayload, method, body);
     }
     if ((method === "POST" && upstream.status !== 200 && upstream.status !== 201) || (method === "GET" && upstream.status !== 200)) {
       return apiErrorResponse(502, "UPSTREAM_INVALID_RESPONSE", "The report service returned an unexpected status.");
@@ -132,13 +145,7 @@ export async function proxyExperimentRequest(request: NextRequest, routeSuffix: 
       const record = ExperimentRecordSchema.safeParse(payload);
       if (record.success && method === "POST") {
         const intent = SaveRequestSchema.safeParse(body);
-        valid = intent.success &&
-          record.data.saveRequestId === intent.data.saveRequestId &&
-          record.data.title === intent.data.title &&
-          record.data.modelVersion === intent.data.evaluation.modelVersion &&
-          record.data.schemaVersion === intent.data.evaluation.schemaVersion &&
-          record.data.analysisType === intent.data.evaluation.inputSnapshot.analysisType &&
-          JSON.stringify(record.data.inputSnapshot) === JSON.stringify(intent.data.evaluation.inputSnapshot);
+        valid = intent.success && saveIntentMatchesRecord(intent.data, record.data);
       } else if (record.success && method === "GET") {
         const recordId = routeSuffix.slice(1);
         valid = UUID.test(recordId) && record.data.id === recordId;

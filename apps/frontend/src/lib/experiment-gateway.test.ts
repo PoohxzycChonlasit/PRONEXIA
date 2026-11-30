@@ -148,3 +148,93 @@ it("rejects a saved record with a matching request ID and the wrong analysis typ
   const response = await proxyExperimentRequest(request, "", "POST", body);
   expect(response.status).toBe(502);
 });
+
+describe("report save intent integrity", () => {
+  const saveRequestId = "123e4567-e89b-42d3-a456-426614174001";
+  const inputSnapshot = {
+    analysisType: "ANALYSIS",
+    context: { currency: "THB", taxBasis: "EX_VAT", horizonDays: 30, productLabel: null, source: "MANUAL", quantityEvidence: "ASSUMPTION" },
+    unitPriceSatang: "2000",
+    unitCostSatang: "1000",
+    salesQuantity: 0,
+    availableStock: null,
+  };
+  const resultSnapshot = {
+    analysisType: "ANALYSIS",
+    result: {
+      unitPriceSatang: "2000", unitCostSatang: "1000", salesQuantity: 0, revenueSatang: "0",
+      cogsSatang: "0", grossProfitSatang: "0", grossMargin: null, remainingStock: null,
+      completeness: "COMPLETE", unavailable: [],
+    },
+  };
+  const intent = {
+    saveRequestId,
+    title: "Gateway synthetic",
+    evaluation: {
+      requestId: "123e4567-e89b-42d3-a456-426614174002",
+      modelVersion: "1.0.0",
+      schemaVersion: 1,
+      inputSnapshot,
+      resultSnapshot,
+    },
+  };
+  const record = {
+    id: "123e4567-e89b-42d3-a456-426614174003",
+    saveRequestId,
+    title: intent.title,
+    analysisType: "ANALYSIS",
+    modelVersion: "1.0.0",
+    schemaVersion: 1,
+    inputSnapshot,
+    resultSnapshot,
+    createdAt: "2026-11-29T00:00:00.000Z",
+  };
+
+  function saveRequest() {
+    return new NextRequest(appOrigin + "/api/v1/experiments", {
+      method: "POST",
+      headers: { ...allowedHeaders, "content-type": "application/json" },
+      body: JSON.stringify(intent),
+    });
+  }
+
+  it("returns only a correlated reviewed-result mismatch code for a valid save request", async () => {
+    vi.stubEnv("INTERNAL_API_SECRET", "test-secret");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
+      error: { code: "REVIEWED_RESULT_MISMATCH", message: "internal detail", requestId: saveRequestId },
+    }, { status: 409 })));
+
+    const response = await proxyExperimentRequest(saveRequest(), "", "POST", intent);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      error: { code: "REVIEWED_RESULT_MISMATCH", requestId: saveRequestId },
+    });
+  });
+
+  it("treats an uncorrelated reviewed-result mismatch as an invalid upstream response", async () => {
+    vi.stubEnv("INTERNAL_API_SECRET", "test-secret");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
+      error: { code: "REVIEWED_RESULT_MISMATCH", message: "internal detail", requestId: "123e4567-e89b-42d3-a456-426614174099" },
+    }, { status: 409 })));
+
+    const response = await proxyExperimentRequest(saveRequest(), "", "POST", intent);
+    expect(response.status).toBe(502);
+    expect((await response.json()).error.code).toBe("UPSTREAM_INVALID_RESPONSE");
+  });
+
+  it("keeps mismatched successful snapshots from reaching the browser", async () => {
+    vi.stubEnv("INTERNAL_API_SECRET", "test-secret");
+    const mismatchedRecord = {
+      ...record,
+      resultSnapshot: {
+        ...resultSnapshot,
+        result: { ...resultSnapshot.result, grossProfitSatang: "1" },
+      },
+    };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(mismatchedRecord, { status: 201 })));
+
+    const response = await proxyExperimentRequest(saveRequest(), "", "POST", intent);
+    expect(response.status).toBe(502);
+    expect((await response.json()).error.code).toBe("UPSTREAM_INVALID_RESPONSE");
+  });
+});

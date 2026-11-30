@@ -49,7 +49,7 @@ export function ReportDetail() {
   const params = useParams<{ id: string }>();
   const id = params.id;
   const router = useRouter();
-  const { transferInput, draftDirty } = useDraftTransfer();
+  const { transferInput, draftDirty, pendingSave } = useDraftTransfer();
   const [record, setRecord] = useState<ExperimentRecord | null>(null);
   const [status, setStatus] = useState<"LOADING" | "READY" | "ERROR">("LOADING");
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +57,7 @@ export function ReportDetail() {
   const [replaceRequested, setReplaceRequested] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const reuseButtonRef = useRef<HTMLButtonElement>(null);
+  const saveInFlight = pendingSave?.status === "SAVING";
 
   useEffect(() => {
     const controller = new AbortController();
@@ -108,6 +109,7 @@ export function ReportDetail() {
   const analysisTitle = { ANALYSIS: "ผลวิเคราะห์การเงิน", COMPARISON: "ผลเปรียบเทียบทางเลือก", FEASIBILITY: "ผลประเมินเป้าหมาย" }[result.analysisType];
 
   function reuse() {
+    if (saveInFlight) return;
     if (draftDirty) {
       setReplaceRequested(true);
       return;
@@ -116,6 +118,7 @@ export function ReportDetail() {
   }
 
   function replaceDraft() {
+    if (saveInFlight) return;
     setReplaceRequested(false);
     transferInput(input);
     router.push("/decision-lab");
@@ -131,7 +134,8 @@ export function ReportDetail() {
       <div className="mx-auto w-full max-w-6xl min-w-0 px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
         <div className="mb-5 flex min-w-0 flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
           <Link href="/reports" className="inline-flex min-h-11 items-center text-sm font-medium text-[var(--px-forest)] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--px-focus)]">← กลับไปหน้ารายงาน</Link>
-          <DsButton ref={reuseButtonRef} type="button" variant="primary" onClick={reuse} className="min-h-11 w-full rounded-lg px-4 py-2 sm:w-auto">ใช้ข้อมูลนี้เป็นร่างใหม่</DsButton>
+          <DsButton ref={reuseButtonRef} type="button" variant="primary" disabled={saveInFlight} onClick={reuse} className="min-h-11 w-full rounded-lg px-4 py-2 sm:w-auto">ใช้ข้อมูลนี้เป็นร่างใหม่</DsButton>
+          {saveInFlight && <p role="status" className="text-sm leading-6 text-[var(--px-muted)]">กำลังบันทึกรายงาน จึงยังใช้ข้อมูลรายงานอื่นเป็นร่างใหม่ไม่ได้</p>}
         </div>
 
         <header className="min-w-0 rounded-xl border border-[var(--px-border)] border-t-4 border-t-[var(--px-citron)] bg-[var(--px-surface)] p-5 sm:p-6">

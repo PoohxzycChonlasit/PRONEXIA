@@ -1,7 +1,87 @@
 import { describe, expect, it } from "vitest";
+import { canonicalJson, saveIntentMatchesRecord } from "./save-intent.js";
 import { CURRENT_MODEL_VERSION, EvaluationEnvelopeSchema, EvaluationInputSchema, ExperimentDetailResponseSchema, ExperimentSummarySchema, HistoryResponseSchema, LEGACY_MODEL_VERSION, NonNegativeMoneySchema, RatioSchema, SaveRequestSchema } from "./schemas.js";
 
 describe("shared wire contracts", () => {
+  it("compares canonical JSON without losing array order or null intent", () => {
+    expect(canonicalJson({ amount: "1", optional: null })).toBe(canonicalJson({ optional: null, amount: "1" }));
+    expect(canonicalJson([1, 2])).not.toBe(canonicalJson([2, 1]));
+    expect(canonicalJson({ optional: null })).not.toBe(canonicalJson({}));
+  });
+
+  it("matches a complete validated save intent against its record snapshot", () => {
+    const saveRequestId = "123e4567-e89b-42d3-a456-426614174001";
+    const inputSnapshot = {
+      analysisType: "ANALYSIS",
+      context: { currency: "THB", taxBasis: "EX_VAT", horizonDays: 30, productLabel: null, source: "MANUAL", quantityEvidence: "ASSUMPTION" },
+      unitPriceSatang: "2000",
+      unitCostSatang: "1000",
+      salesQuantity: 0,
+      availableStock: null,
+    };
+    const resultSnapshot = {
+      analysisType: "ANALYSIS",
+      result: {
+        unitPriceSatang: "2000", unitCostSatang: "1000", salesQuantity: 0, revenueSatang: "0",
+        cogsSatang: "0", grossProfitSatang: "0", grossMargin: null, remainingStock: null,
+        completeness: "COMPLETE", unavailable: [],
+      },
+    };
+    const intent = SaveRequestSchema.parse({
+      saveRequestId,
+      title: "Synthetic intent",
+      evaluation: {
+        requestId: "123e4567-e89b-42d3-a456-426614174002",
+        modelVersion: LEGACY_MODEL_VERSION,
+        schemaVersion: 1,
+        inputSnapshot,
+        resultSnapshot,
+      },
+    });
+    const record = ExperimentDetailResponseSchema.parse({
+      id: "123e4567-e89b-42d3-a456-426614174003",
+      saveRequestId,
+      title: "Synthetic intent",
+      analysisType: "ANALYSIS",
+      modelVersion: LEGACY_MODEL_VERSION,
+      schemaVersion: 1,
+      inputSnapshot: {
+        availableStock: null,
+        salesQuantity: 0,
+        unitCostSatang: "1000",
+        unitPriceSatang: "2000",
+        context: { quantityEvidence: "ASSUMPTION", source: "MANUAL", productLabel: null, horizonDays: 30, taxBasis: "EX_VAT", currency: "THB" },
+        analysisType: "ANALYSIS",
+      },
+      resultSnapshot: {
+        result: {
+          unavailable: [],
+          completeness: "COMPLETE",
+          remainingStock: null,
+          grossMargin: null,
+          grossProfitSatang: "0",
+          cogsSatang: "0",
+          revenueSatang: "0",
+          salesQuantity: 0,
+          unitCostSatang: "1000",
+          unitPriceSatang: "2000",
+        },
+        analysisType: "ANALYSIS",
+      },
+      createdAt: "2026-11-29T00:00:00.000Z",
+    });
+    expect(saveIntentMatchesRecord(intent, record)).toBe(true);
+
+    const changedResult = ExperimentDetailResponseSchema.parse({
+      ...record,
+      resultSnapshot: {
+        ...resultSnapshot,
+        result: { ...resultSnapshot.result, grossProfitSatang: "1" },
+      },
+    });
+    expect(saveIntentMatchesRecord(intent, changedResult)).toBe(false);
+  });
+
   it("accepts exact zero and rejects malformed or unsafe money strings", () => {
     expect(NonNegativeMoneySchema.safeParse("0").success).toBe(true);
     expect(NonNegativeMoneySchema.safeParse("9007199254740993").success).toBe(true);
