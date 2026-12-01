@@ -23,10 +23,6 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
   const { transferRevision } = useDraftTransfer();
-  const [hasMountedLab, setHasMountedLab] = useState(pathname === "/decision-lab");
-  if (pathname === "/decision-lab" && !hasMountedLab) {
-    setHasMountedLab(true);
-  }
   const activeArea = pathname === "/design-system"
     ? { href: "/design-system", title: "ระบบออกแบบ", productName: "Design System", shortLabel: "D", description: "คลังคอมโพเนนต์และโทเคน" }
     : pathname.startsWith("/reports/") || pathname === "/reports"
@@ -41,8 +37,8 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
 
   return (
     <>
-    {(!isHome || hasMountedLab) && (
-    <div className={isHome ? "hidden" : "min-h-screen bg-[var(--px-canvas)] text-[var(--px-ink)] md:flex"}>
+    {!isHome && (
+    <div className="min-h-screen bg-[var(--px-canvas)] text-[var(--px-ink)] md:flex">
       <a
         href="#workspace-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-[var(--px-citron)] focus:px-4 focus:py-3 focus:font-semibold focus:text-[var(--px-graphite)]"
@@ -130,10 +126,8 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
         </header>
 
         <div id="workspace-content" tabIndex={-1} className="min-w-0">
-          {(pathname === "/decision-lab" || hasMountedLab) ? (
-            <DecisionStudio key={transferRevision} hidden={pathname !== "/decision-lab"} />
-          ) : null}
-          {!isHome && children}
+          {pathname === "/decision-lab" ? <DecisionStudio key={transferRevision} /> : null}
+          {children}
         </div>
       </div>
     </div>

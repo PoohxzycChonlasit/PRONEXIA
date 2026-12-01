@@ -1,16 +1,13 @@
 "use client";
 
-import { useState } from "react";
 import { ComparisonPanel } from "./ComparisonPanel";
 import { FeasibilityPanel } from "./FeasibilityPanel";
 import { InversePricingPanel } from "./InversePricingPanel";
 import { SensitivityPanel } from "./SensitivityPanel";
-import { useDraftTransfer } from "./DraftTransfer";
+import { useDraftTransfer, type StudioMode } from "./DraftTransfer";
 import { DsButton } from "../ui";
 import { ProductCatalogPicker } from "../features/decision-lab/components/ProductCatalogPicker";
 import { AnalysisPanel } from "../features/decision-lab/components/AnalysisPanel";
-
-type StudioMode = "ANALYSIS" | "COMPARISON" | "FEASIBILITY" | "INVERSE_PRICING" | "SENSITIVITY";
 
 const MODE_TABS: readonly [StudioMode, string][] = [
   ["ANALYSIS", "วิเคราะห์การเงิน"],
@@ -20,14 +17,13 @@ const MODE_TABS: readonly [StudioMode, string][] = [
   ["SENSITIVITY", "วิเคราะห์ความอ่อนไหว"],
 ];
 
-export function DecisionStudio({ hidden = false }: { hidden?: boolean }) {
-  const { pendingInput, pendingSave, setDraftDirty } = useDraftTransfer();
+export function DecisionStudio() {
+  const { pendingInput, pendingSave, setDraftDirty, activeMode: mode, setActiveMode: setMode } = useDraftTransfer();
   const saveInFlight = pendingSave?.status === "SAVING";
   const reusedInput = pendingInput;
-  const [mode, setMode] = useState<StudioMode>(() => pendingInput?.analysisType ?? "ANALYSIS");
 
   return (
-    <main hidden={hidden} className="mx-auto w-full max-w-screen-2xl px-4 py-7 sm:px-6 lg:px-8">
+    <main data-testid="decision-studio-main" className="mx-auto w-full max-w-screen-2xl px-4 py-7 sm:px-6 lg:px-8">
       <header className="mb-6 border-b border-[var(--px-border)] pb-5">
         <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--px-forest)]">WORKSPACE / DECISION LAB</p>
         <h1 className="text-3xl font-semibold tracking-tight text-[var(--px-ink)] sm:text-4xl">วิเคราะห์และจำลองทางเลือก</h1>
@@ -59,25 +55,25 @@ export function DecisionStudio({ hidden = false }: { hidden?: boolean }) {
         </div>
       </header>
 
-      <div hidden={mode !== "COMPARISON"}>
-        <ComparisonPanel active={mode === "COMPARISON"} initialInput={reusedInput?.analysisType === "COMPARISON" ? reusedInput : undefined} />
-      </div>
-      <div hidden={mode !== "FEASIBILITY"}>
-        <FeasibilityPanel active={mode === "FEASIBILITY"} initialInput={reusedInput?.analysisType === "FEASIBILITY" ? reusedInput : undefined} />
-      </div>
-      <div hidden={mode !== "INVERSE_PRICING"}>
-        <InversePricingPanel active={mode === "INVERSE_PRICING"} initialInput={reusedInput?.analysisType === "INVERSE_PRICING" ? reusedInput : undefined} />
-      </div>
-      <div hidden={mode !== "SENSITIVITY"}>
+      {mode === "COMPARISON" && (
+        <ComparisonPanel active initialInput={reusedInput?.analysisType === "COMPARISON" ? reusedInput : undefined} />
+      )}
+      {mode === "FEASIBILITY" && (
+        <FeasibilityPanel active initialInput={reusedInput?.analysisType === "FEASIBILITY" ? reusedInput : undefined} />
+      )}
+      {mode === "INVERSE_PRICING" && (
+        <InversePricingPanel active initialInput={reusedInput?.analysisType === "INVERSE_PRICING" ? reusedInput : undefined} />
+      )}
+      {mode === "SENSITIVITY" && (
         <SensitivityPanel
           key={reusedInput?.analysisType === "SENSITIVITY" ? JSON.stringify(reusedInput) : "default"}
-          active={mode === "SENSITIVITY"}
+          active
           initialInput={reusedInput?.analysisType === "SENSITIVITY" ? reusedInput : undefined}
         />
-      </div>
-      <div hidden={mode !== "ANALYSIS"}>
-        <AnalysisPanel active={mode === "ANALYSIS"} initialInput={reusedInput?.analysisType === "ANALYSIS" ? reusedInput : undefined} />
-      </div>
+      )}
+      {mode === "ANALYSIS" && (
+        <AnalysisPanel active initialInput={reusedInput?.analysisType === "ANALYSIS" ? reusedInput : undefined} />
+      )}
     </main>
   );
 }

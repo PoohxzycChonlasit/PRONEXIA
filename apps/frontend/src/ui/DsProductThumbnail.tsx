@@ -17,7 +17,8 @@ export function DsProductThumbnail({
   src,
   size = "sm",
 }: DsProductThumbnailProps) {
-  const [imgFailed, setImgFailed] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const imgFailed = Boolean(src) && failedSrc === src;
   const initials =
     sku
       .replace(/[^A-Za-z0-9]/g, "")
@@ -39,7 +40,7 @@ export function DsProductThumbnail({
           alt=""
           loading="lazy"
           decoding="async"
-          onError={() => setImgFailed(true)}
+          onError={() => setFailedSrc(src)}
           className="h-full w-full object-cover"
         />
       </span>

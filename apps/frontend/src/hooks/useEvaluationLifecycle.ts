@@ -15,8 +15,12 @@ interface ActiveRequest {
   controller: AbortController;
 }
 
-export function useEvaluationLifecycle() {
-  const [state, setState] = useState<EvaluationLifecycleState>({ status: "IDLE" });
+export function useEvaluationLifecycle(initialEnvelope?: EvaluationEnvelope | null) {
+  const [state, setState] = useState<EvaluationLifecycleState>(() =>
+    initialEnvelope
+      ? { status: "SUCCESS", requestId: initialEnvelope.requestId, revision: 0, envelope: initialEnvelope }
+      : { status: "IDLE" },
+  );
   const draftRevisionRef = useRef<number>(0);
   const activeRequestRef = useRef<ActiveRequest | null>(null);
 

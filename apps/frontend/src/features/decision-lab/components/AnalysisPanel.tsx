@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import type { EvaluationInput } from "@pronexia/contracts";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import type { EvaluationEnvelope, EvaluationInput } from "@pronexia/contracts";
 import { formatRatioPercent, formatSatangInput, formatSatangToThb, parseThbToSatangString } from "../../../lib/format";
 import { useEvaluationLifecycle } from "../../../hooks/useEvaluationLifecycle";
 import { useDraftTransfer } from "../../../components/DraftTransfer";
@@ -17,36 +17,105 @@ function chartWidthPercent(value: string, scale: string) {
   return Math.min(100, Number(basisPoints) / 100);
 }
 
+interface RetainedAnalysisState {
+  productLabel: string;
+  unitPriceThb: string;
+  unitCostThb: string;
+  costUnknown: boolean;
+  salesQuantity: string;
+  availableStock: string;
+  stockCompatible: boolean;
+  horizonDays: string;
+  quantityEvidence: "ASSUMPTION" | "REPORTED_OBSERVATION";
+  source: FormSource;
+  needsRecalculation: boolean;
+  envelope: EvaluationEnvelope | null;
+}
+
 export function AnalysisPanel({
   initialInput,
 }: {
   active?: boolean;
   initialInput?: AnalysisInput;
 }) {
-  const { pendingInput, pendingSave, setDraftDirty } = useDraftTransfer();
+  const { pendingInput, pendingSave, transferRevision, setDraftDirty, getRetainedPanel, setRetainedPanel } = useDraftTransfer();
+  const mountRevisionRef = useRef(transferRevision);
+  const retained = getRetainedPanel<RetainedAnalysisState>("ANALYSIS");
   const saveInFlight = pendingSave?.status === "SAVING";
   const analysisInput = initialInput ?? (pendingInput?.analysisType === "ANALYSIS" ? pendingInput : null);
 
-  const [productLabel, setProductLabel] = useState(() => analysisInput?.context.productLabel ?? pendingInput?.context.productLabel ?? "");
-  const [unitPriceThb, setUnitPriceThb] = useState(() => (analysisInput ? formatSatangInput(analysisInput.unitPriceSatang) : ""));
+  const [productLabel, setProductLabel] = useState(() => retained?.productLabel ?? analysisInput?.context.productLabel ?? pendingInput?.context.productLabel ?? "");
+  const [unitPriceThb, setUnitPriceThb] = useState(() => retained?.unitPriceThb ?? (analysisInput ? formatSatangInput(analysisInput.unitPriceSatang) : ""));
   const [unitCostThb, setUnitCostThb] = useState(() =>
-    analysisInput?.unitCostSatang == null ? "" : formatSatangInput(analysisInput.unitCostSatang),
+    retained?.unitCostThb ?? (analysisInput?.unitCostSatang == null ? "" : formatSatangInput(analysisInput.unitCostSatang)),
   );
-  const [costUnknown, setCostUnknown] = useState(() => analysisInput?.unitCostSatang === null);
-  const [salesQuantity, setSalesQuantity] = useState(() => (analysisInput ? String(analysisInput.salesQuantity) : ""));
+  const [costUnknown, setCostUnknown] = useState(() => retained?.costUnknown ?? (analysisInput?.unitCostSatang === null));
+  const [salesQuantity, setSalesQuantity] = useState(() => retained?.salesQuantity ?? (analysisInput ? String(analysisInput.salesQuantity) : ""));
   const [availableStock, setAvailableStock] = useState(() =>
-    analysisInput ? (analysisInput.availableStock === null ? "" : String(analysisInput.availableStock.units)) : "",
+    retained?.availableStock ?? (analysisInput ? (analysisInput.availableStock === null ? "" : String(analysisInput.availableStock.units)) : ""),
   );
-  const [stockCompatible, setStockCompatible] = useState(() => analysisInput?.availableStock?.compatible ?? true);
-  const [horizonDays, setHorizonDays] = useState(() => String(analysisInput?.context.horizonDays ?? pendingInput?.context.horizonDays ?? 30));
+  const [stockCompatible, setStockCompatible] = useState(() => retained?.stockCompatible ?? (analysisInput?.availableStock?.compatible ?? true));
+  const [horizonDays, setHorizonDays] = useState(() => retained?.horizonDays ?? String(analysisInput?.context.horizonDays ?? pendingInput?.context.horizonDays ?? 30));
   const [quantityEvidence, setQuantityEvidence] = useState<"ASSUMPTION" | "REPORTED_OBSERVATION">(
-    () => analysisInput?.context.quantityEvidence ?? pendingInput?.context.quantityEvidence ?? "ASSUMPTION",
+    () => retained?.quantityEvidence ?? analysisInput?.context.quantityEvidence ?? pendingInput?.context.quantityEvidence ?? "ASSUMPTION",
   );
-  const [source, setSource] = useState<FormSource>(() => analysisInput?.context.source ?? pendingInput?.context.source ?? "MANUAL");
-  const [needsRecalculation, setNeedsRecalculation] = useState(false);
+  const [source, setSource] = useState<FormSource>(() => retained?.source ?? analysisInput?.context.source ?? pendingInput?.context.source ?? "MANUAL");
+  const [needsRecalculation, setNeedsRecalculation] = useState(() => retained?.needsRecalculation ?? false);
 
   const { loading, envelope, errorMessage, invalidateDraft: invalidateEvaluation, setValidationError, evaluate } =
-    useEvaluationLifecycle();
+    useEvaluationLifecycle(retained?.envelope);
+
+  const latestRef = useRef<RetainedAnalysisState>({
+    productLabel,
+    unitPriceThb,
+    unitCostThb,
+    costUnknown,
+    salesQuantity,
+    availableStock,
+    stockCompatible,
+    horizonDays,
+    quantityEvidence,
+    source,
+    needsRecalculation,
+    envelope,
+  });
+
+  useEffect(() => {
+    latestRef.current = {
+      productLabel,
+      unitPriceThb,
+      unitCostThb,
+      costUnknown,
+      salesQuantity,
+      availableStock,
+      stockCompatible,
+      horizonDays,
+      quantityEvidence,
+      source,
+      needsRecalculation,
+      envelope,
+    };
+  }, [
+    productLabel,
+    unitPriceThb,
+    unitCostThb,
+    costUnknown,
+    salesQuantity,
+    availableStock,
+    stockCompatible,
+    horizonDays,
+    quantityEvidence,
+    source,
+    needsRecalculation,
+    envelope,
+  ]);
+
+  useEffect(() => {
+    const revision = mountRevisionRef.current;
+    return () => {
+      setRetainedPanel("ANALYSIS", latestRef.current, revision);
+    };
+  }, [setRetainedPanel]);
 
   function invalidateDraft() {
     setDraftDirty(true);

@@ -1,7 +1,9 @@
 "use client";
 
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { SaveRequestSchema, type EvaluationInput, type SensitivityInput } from "@pronexia/contracts";
+
+export type StudioMode = "ANALYSIS" | "COMPARISON" | "FEASIBILITY" | "INVERSE_PRICING" | "SENSITIVITY";
 
 export type SensitivityDraftInput = Omit<SensitivityInput, "baseline"> & {
   baseline: Omit<SensitivityInput["baseline"], "unitCostSatang"> & {
@@ -21,6 +23,10 @@ interface DraftTransferValue {
   setDraftDirty: (dirty: boolean) => void;
   pendingSave: PendingSave | null;
   setPendingSave: (pending: PendingSave | null) => void;
+  activeMode: StudioMode;
+  setActiveMode: (mode: StudioMode) => void;
+  getRetainedPanel: <T>(mode: StudioMode) => T | undefined;
+  setRetainedPanel: <T>(mode: StudioMode, snapshot: T, expectedRevision: number) => void;
 }
 
 const DraftTransferContext = createContext<DraftTransferValue | null>(null);
@@ -28,14 +34,46 @@ const DraftTransferContext = createContext<DraftTransferValue | null>(null);
 export function DraftTransferProvider({ children }: { children: React.ReactNode }) {
   const [pendingInput, setPendingInput] = useState<DraftTransferInput | null>(null);
   const [transferRevision, setTransferRevision] = useState(0);
+  const transferRevisionRef = useRef(0);
   const [draftDirty, setDraftDirty] = useState(false);
   const [pendingSave, setPendingSave] = useState<PendingSave | null>(null);
-  function transferInput(input: DraftTransferInput) {
+  const [activeMode, setActiveMode] = useState<StudioMode>("ANALYSIS");
+  const retainedPanelsRef = useRef<Partial<Record<StudioMode, unknown>>>({});
+
+  const getRetainedPanel = useCallback(<T,>(mode: StudioMode): T | undefined => {
+    return retainedPanelsRef.current[mode] as T | undefined;
+  }, []);
+
+  const setRetainedPanel = useCallback(<T,>(mode: StudioMode, snapshot: T, expectedRevision: number) => {
+    if (expectedRevision !== transferRevisionRef.current) return;
+    retainedPanelsRef.current[mode] = snapshot;
+  }, []);
+
+  const transferInput = useCallback((input: DraftTransferInput) => {
+    transferRevisionRef.current += 1;
+    retainedPanelsRef.current = {};
+    setActiveMode(input.analysisType);
     setPendingInput(input);
     setDraftDirty(false);
-    setTransferRevision((revision) => revision + 1);
-  }
-  const value = useMemo(() => ({ pendingInput, transferInput, transferRevision, draftDirty, setDraftDirty, pendingSave, setPendingSave }), [pendingInput, transferRevision, draftDirty, pendingSave]);
+    setTransferRevision(transferRevisionRef.current);
+  }, []);
+
+  const value = useMemo(
+    () => ({
+      pendingInput,
+      transferInput,
+      transferRevision,
+      draftDirty,
+      setDraftDirty,
+      pendingSave,
+      setPendingSave,
+      activeMode,
+      setActiveMode,
+      getRetainedPanel,
+      setRetainedPanel,
+    }),
+    [pendingInput, transferInput, transferRevision, draftDirty, pendingSave, activeMode, getRetainedPanel, setRetainedPanel],
+  );
   return <DraftTransferContext.Provider value={value}>{children}</DraftTransferContext.Provider>;
 }
 

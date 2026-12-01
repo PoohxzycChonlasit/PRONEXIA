@@ -22,23 +22,23 @@ export function DsDialog({
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
+    if (!open) return;
     const dialog = dialogRef.current;
     if (!dialog) return;
 
-    if (open) {
-      previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      if (!dialog.open) {
-        if (typeof dialog.showModal === "function") {
-          dialog.showModal();
-        } else {
-          dialog.setAttribute("open", "");
-        }
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!dialog.open) {
+      if (typeof dialog.showModal === "function") {
+        dialog.showModal();
+      } else {
+        dialog.setAttribute("open", "");
       }
-    } else if (dialog.open) {
-      dialog.close();
+    }
+    return () => {
+      if (dialog.open) dialog.close();
       previousFocusRef.current?.focus();
       previousFocusRef.current = null;
-    }
+    };
   }, [open]);
 
   if (!open) return null;

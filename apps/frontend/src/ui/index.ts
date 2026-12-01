@@ -29,3 +29,13 @@ export {
 } from "./DsControls";
 export { DsEmptyState, DsSkeleton, DsSpinner } from "./DsFeedback";
 export { DsAccordion, DsButtonGroup, DsChip, DsDrawer, DsProgress } from "./DsAdvanced";
+export {
+  DsAlertDialog,
+  DsBreadcrumbs,
+  DsDescriptionList,
+  DsPagination,
+  DsSearchInput,
+  DsSlider,
+  DsToast,
+  DsToggleButton,
+} from "./DsFoundationPrimitives";

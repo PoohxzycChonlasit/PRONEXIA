@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 export type MediaSlotLabel =
   | "HERO MOTION VIDEO"
@@ -19,6 +19,11 @@ export type MediaSlotProps = {
   ratioLabel: string;
   layerLabel?: string;
   tone?: "dark" | "light" | "transparent";
+  imageSrc?: string;
+  videoSrc?: string;
+  posterSrc?: string;
+  fit?: "cover" | "contain";
+  alt?: string;
   className?: string;
   children?: ReactNode;
 };
@@ -29,9 +34,19 @@ export function MediaSlot({
   ratioLabel,
   layerLabel,
   tone = "dark",
+  imageSrc,
+  videoSrc,
+  posterSrc,
+  fit = "cover",
+  alt = "",
   className = "",
   children,
 }: MediaSlotProps) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const activeSrc = videoSrc ?? imageSrc ?? null;
+  const mediaFailed = Boolean(activeSrc) && failedSrc === activeSrc;
+  const fitClass = fit === "contain" ? "object-contain" : "object-cover";
+
   const toneClass =
     tone === "dark"
       ? "border-[var(--px-border-strong)] bg-[var(--px-surface)]/90 text-[var(--px-text)]"
@@ -44,9 +59,31 @@ export function MediaSlot({
       data-media-slot="true"
       data-asset-id={assetId}
       data-media-label={label}
-      aria-hidden={children ? undefined : true}
+      aria-hidden={children || alt ? undefined : true}
       className={`relative overflow-hidden rounded-[var(--px-radius-panel)] border border-dashed ${toneClass} ${className}`}
     >
+      {videoSrc && !mediaFailed ? (
+        <video
+          src={videoSrc}
+          poster={posterSrc}
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          onError={() => setFailedSrc(videoSrc)}
+          className={`absolute inset-0 h-full w-full ${fitClass}`}
+        />
+      ) : imageSrc && !mediaFailed ? (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img
+          src={imageSrc}
+          alt={alt}
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailedSrc(imageSrc)}
+          className={`absolute inset-0 h-full w-full ${fitClass}`}
+        />
+      ) : null}
       <div
         className="pointer-events-none absolute inset-0 opacity-25"
         style={{

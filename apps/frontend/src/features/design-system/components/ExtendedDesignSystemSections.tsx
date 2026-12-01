@@ -4,28 +4,36 @@ import { useState } from "react";
 import {
   DS_ICON_CATALOG,
   DsAccordion,
+  DsAlertDialog,
   DsBadge,
+  DsBreadcrumbs,
   DsButton,
   DsButtonGroup,
   DsCard,
   DsCheckbox,
   DsChip,
+  DsDescriptionList,
   DsDrawer,
   DsDropdownMenu,
   DsEmptyState,
   DsIconButton,
   DsInput,
   DsNotice,
+  DsPagination,
   DsPopover,
   DsProductThumbnail,
   DsProgress,
   DsRadioGroup,
+  DsSearchInput,
   DsSeparator,
   DsSkeleton,
+  DsSlider,
   DsSpinner,
   DsSwitch,
   DsTabs,
   DsTextarea,
+  DsToast,
+  DsToggleButton,
   DsTooltip,
   IconEdit,
   IconPlus,
@@ -93,15 +101,52 @@ export function IconographySection() {
 }
 
 export function ExtendedControlsSection() {
+  const [btnVariant, setBtnVariant] = useState<"primary" | "secondary" | "citron" | "ghost" | "danger">("citron");
+  const [btnSize, setBtnSize] = useState<"sm" | "md" | "lg">("md");
+  const [btnLoading, setBtnLoading] = useState(false);
   const [checked, setChecked] = useState(true);
   const [sw, setSw] = useState(false);
   const [radio, setRadio] = useState<"ANALYSIS" | "COMPARISON">("ANALYSIS");
   const [tab, setTab] = useState<"overview" | "api">("overview");
   const [lastAction, setLastAction] = useState("ยังไม่ได้เลือก");
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [alertOpen, setAlertOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sliderVal, setSliderVal] = useState(25);
+  const [page, setPage] = useState(1);
+  const [togglePressed, setTogglePressed] = useState(false);
+  const [showToast, setShowToast] = useState(false);
 
   return (
     <div className="space-y-5">
+      <DsCard className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-semibold text-[var(--px-ink)]">Interactive Button Workbench (DsButton)</p>
+          <span className="font-mono text-[11px] text-[var(--px-muted)]">
+            variant=&quot;{btnVariant}&quot; size=&quot;{btnSize}&quot; loading=&#123;{String(btnLoading)}&#125;
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {(["primary", "secondary", "citron", "ghost", "danger"] as const).map((v) => (
+            <DsChip key={v} label={v} active={btnVariant === v} onClick={() => setBtnVariant(v)} />
+          ))}
+          <DsSeparator />
+          {(["sm", "md", "lg"] as const).map((s) => (
+            <DsChip key={s} label={`size:${s}`} active={btnSize === s} onClick={() => setBtnSize(s)} />
+          ))}
+          <DsSwitch checked={btnLoading} onChange={setBtnLoading} label="loading" />
+        </div>
+        <div className="flex items-center gap-3 rounded-lg border border-[var(--px-border)] bg-[var(--px-canvas)] p-4">
+          <DsButton
+            variant={btnVariant}
+            size={btnSize}
+            loading={btnLoading}
+            onClick={() => setLastAction(`DsButton(${btnVariant}/${btnSize})`)}
+          >
+            คำนวณผลตัวอย่าง
+          </DsButton>
+        </div>
+      </DsCard>
       <DsCard className="space-y-4">
         <p className="text-sm font-semibold text-[var(--px-ink)]">Icon Buttons, Menus, Tooltips &amp; Popovers (READY_FOR_REUSE)</p>
         <div className="flex flex-wrap items-center gap-3">
@@ -175,6 +220,43 @@ export function ExtendedControlsSection() {
           <DsDrawer open={drawerOpen} title="ตัวอย่าง Drawer (DsDrawer)" onClose={() => setDrawerOpen(false)}>
             <p className="text-sm text-[var(--px-text)]">ใช้ native &lt;dialog&gt; รองรับปุ่ม Escape, backdrop click และ focus containment สำหรับฟอร์มหรือตัวกรองบนมือถือและเดสก์ท็อป</p>
           </DsDrawer>
+          <DsSeparator />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-3">
+              <DsSearchInput value={searchQuery} onChange={setSearchQuery} placeholder="ค้นหา SKU หรือชื่อสินค้า…" />
+              <DsSlider label="สัดส่วนส่วนลดจำลอง (DsSlider)" value={sliderVal} min={0} max={60} step={5} unit="%" onChange={setSliderVal} />
+              <DsBreadcrumbs items={[{ label: "หน้าแรก", href: "/" }, { label: "ระบบออกแบบ", href: "/design-system" }, { label: "UI Components" }]} />
+              <DsPagination page={page} totalPages={5} onPageChange={setPage} />
+            </div>
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <DsToggleButton pressed={togglePressed} onPressedChange={setTogglePressed}>
+                  {togglePressed ? "โหมดเปรียบเทียบ: เปิด" : "โหมดเปรียบเทียบ: ปิด"}
+                </DsToggleButton>
+                <DsButton size="sm" variant="secondary" onClick={() => setShowToast(true)}>แสดง Toast</DsButton>
+                <DsButton size="sm" variant="danger" onClick={() => setAlertOpen(true)}>เปิด AlertDialog</DsButton>
+              </div>
+              {showToast ? (
+                <DsToast tone="success" message="บันทึกการตั้งค่าตัวอย่างสำเร็จ (isolated demo)" onDismiss={() => setShowToast(false)} />
+              ) : null}
+              <DsDescriptionList
+                items={[
+                  { term: "คำค้นหาปัจจุบัน", value: searchQuery || "—" },
+                  { term: "ส่วนลดจำลอง", value: `${sliderVal}%` },
+                ]}
+              />
+            </div>
+          </div>
+          <DsAlertDialog
+            open={alertOpen}
+            title="ยืนยันการลบรายการตัวอย่าง (DsAlertDialog)"
+            description="นี่คือตัวอย่าง AlertDialog สำหรับการยืนยันที่มีผลกระทบสูง ไม่มีการแก้ไขข้อมูลจริง"
+            onConfirm={() => {
+              setLastAction("ยืนยัน AlertDialog");
+              setAlertOpen(false);
+            }}
+            onCancel={() => setAlertOpen(false)}
+          />
         </div>
       </DsCard>
     </div>
@@ -256,6 +338,9 @@ export function InteractionStatesSection() {
 export function MotionSection() {
   const [replayKey, setReplayKey] = useState(0);
   const [staggerVisible, setStaggerVisible] = useState(true);
+  const [durationMs, setDurationMs] = useState<140 | 190 | 420>(190);
+  const [shifted, setShifted] = useState(false);
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -263,6 +348,16 @@ export function MotionSection() {
           Tokens: `--px-duration-fast` (140ms), `--px-duration-state` (190ms), `--px-ease-standard` (`cubic-bezier(0.2, 0.75, 0.25, 1)`).
         </p>
         <div className="flex flex-wrap gap-2">
+          {([140, 190, 420] as const).map((ms) => (
+            <DsButton
+              key={ms}
+              size="sm"
+              variant={durationMs === ms ? "citron" : "secondary"}
+              onClick={() => setDurationMs(ms)}
+            >
+              {ms}ms
+            </DsButton>
+          ))}
           <DsButton size="sm" variant="secondary" onClick={() => setStaggerVisible((v) => !v)}>
             {staggerVisible ? "ซ่อน Stagger" : "แสดง Stagger"}
           </DsButton>
@@ -271,12 +366,31 @@ export function MotionSection() {
           </DsButton>
         </div>
       </div>
+      <DsCard className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-semibold text-[var(--px-ink)]">
+            Interactive Duration Preview ({durationMs}ms · cubic-bezier(0.2, 0.75, 0.25, 1))
+          </p>
+          <DsButton size="sm" variant="secondary" onClick={() => setShifted((s) => !s)}>
+            ทดสอบการเคลื่อนไหว
+          </DsButton>
+        </div>
+        <div className="relative h-8 overflow-hidden rounded-lg border border-[var(--px-border)] bg-[var(--px-canvas)] p-1">
+          <div
+            data-testid="motion-duration-indicator"
+            style={{ transitionDuration: `${durationMs}ms` }}
+            className={`h-full w-24 rounded-md bg-[var(--px-citron)] transition-transform ease-[var(--px-ease-standard)] motion-reduce:transition-none ${
+              shifted ? "translate-x-40" : "translate-x-0"
+            }`}
+          />
+        </div>
+      </DsCard>
       <div className="grid gap-3 sm:grid-cols-3">
         {["140ms Fast", "190ms State", "Active Press"].map((label, idx) => (
           <div
             key={label}
-            style={{ transitionDelay: `${idx * 45}ms` }}
-            className={`rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-3 text-xs transition-all duration-[var(--px-duration-state)] ease-[var(--px-ease-standard)] motion-reduce:transition-none ${
+            style={{ transitionDelay: `${idx * 45}ms`, transitionDuration: `${durationMs}ms` }}
+            className={`rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-3 text-xs transition-all ease-[var(--px-ease-standard)] motion-reduce:transition-none ${
               staggerVisible ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
             }`}
           >
