@@ -113,18 +113,19 @@ describe("Prisma migration preflight", () => {
     });
   });
 
-  it("recognizes the current canonical dev prefix with the sensitivity migration pending", async () => {
+  it("recognizes the current canonical dev prefix with the products catalog migration pending", async () => {
     const actualMigrations = await runner.loadMigrationFiles();
     expect(actualMigrations.map((migration: { name: string }) => migration.name)).toEqual([
       "20261129010000_create_experiment_runs",
       "20261129011000_restrict_experiment_run_permissions",
       "20261130010000_add_inverse_pricing_analysis_type",
       "20261201010000_add_sensitivity_analysis_type",
+      "20261201020000_create_products_catalog",
     ]);
-    const rows = actualMigrations.slice(0, 3).map((migration: { name: string; script: string }) => row(migration.name, migration.script));
+    const rows = actualMigrations.slice(0, 4).map((migration: { name: string; script: string }) => row(migration.name, migration.script));
     expect(runner.validateMigrationHistory({ migrations: actualMigrations, rows, ledgerExists: true, publicObjectCount: 1 })).toEqual({
-      applied: actualMigrations.slice(0, 3).map((migration: { name: string }) => migration.name),
-      pending: ["20261201010000_add_sensitivity_analysis_type"],
+      applied: actualMigrations.slice(0, 4).map((migration: { name: string }) => migration.name),
+      pending: ["20261201020000_create_products_catalog"],
     });
     expect(runner.validateMigrationHistory({ migrations: actualMigrations, rows: [], ledgerExists: false, publicObjectCount: 0 })).toEqual({
       applied: [],

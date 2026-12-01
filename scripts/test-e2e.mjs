@@ -136,7 +136,7 @@ try {
     "--config",
     "scripts/playwright.config.mjs",
     ...(useTestDatabase
-      ? ["tests/e2e/reports-persistence.spec.ts"]
+      ? ["tests/e2e/reports-persistence.spec.ts", "tests/e2e/products-catalog.spec.ts"]
       : ["tests/e2e/evaluation-lifecycle.spec.ts", "tests/e2e/reports-unavailable.spec.ts"]),
   ], { cwd: root, env: frontendEnv, stdio: "inherit", windowsHide: true });
   process.exitCode = await new Promise((resolve, reject) => {

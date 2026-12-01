@@ -11,9 +11,9 @@ import {
   parseSignedThbToSatangString,
   parseThbToSatangString,
 } from "../lib/format";
-import { useDraftTransfer } from "./DraftTransfer";
+import { useDraftTransfer, type SensitivityDraftInput } from "./DraftTransfer";
 import { ReportSaveControl } from "./ReportSaveControl";
-import { DsBadge, DsButton, DsInput } from "./ds/primitives";
+import { DsBadge, DsButton, DsInput } from "../ui";
 
 type SensitivityResult = Extract<EvaluationResult, { analysisType: "SENSITIVITY" }>;
 
@@ -40,7 +40,7 @@ function formatAxisPoint(axis: SensitivityAxis, val: string | number) {
   return formatSatangToThb(String(val));
 }
 
-function formatSweepInput(input: SensitivityInput) {
+function formatSweepInput(input: SensitivityDraftInput) {
   if (input.sweep.axis === "SALES_QUANTITY") return input.sweep.values.join(", ");
   return input.sweep.valuesSatang.map((s) => formatSatangInput(s)).join(", ");
 }
@@ -104,11 +104,11 @@ export function SensitivityPanel({
   initialInput,
 }: {
   active: boolean;
-  initialInput?: SensitivityInput;
+  initialInput?: SensitivityDraftInput;
 }) {
   const { setDraftDirty } = useDraftTransfer();
   const [unitPrice, setUnitPrice] = useState(() => initialInput ? formatSatangInput(initialInput.baseline.unitPriceSatang) : "2000");
-  const [unitCost, setUnitCost] = useState(() => initialInput ? formatSatangInput(initialInput.baseline.unitCostSatang) : "1300");
+  const [unitCost, setUnitCost] = useState(() => initialInput ? (initialInput.baseline.unitCostSatang === null ? "" : formatSatangInput(initialInput.baseline.unitCostSatang)) : "1300");
   const [quantity, setQuantity] = useState(() => initialInput ? String(initialInput.baseline.salesQuantity) : "100");
   const [stock, setStock] = useState(() => initialInput ? (initialInput.baseline.availableStock ? String(initialInput.baseline.availableStock.units) : "") : "150");
   const [axis, setAxis] = useState<SensitivityAxis>(() => initialInput ? initialInput.sweep.axis : "UNIT_PRICE");

@@ -6,7 +6,7 @@ import { formatExactPercentagePoints, formatPercentagePoints, formatRatioPercent
 import { useEvaluationLifecycle } from "../hooks/useEvaluationLifecycle";
 import { ReportSaveControl } from "./ReportSaveControl";
 import { useDraftTransfer } from "./DraftTransfer";
-import { DsButton, DsInput } from "./ds/primitives";
+import { DsButton, DsInput } from "../ui";
 
 type Draft = {
   basePrice: string; baseCost: string; baseQty: string; baseStock: string;
@@ -63,7 +63,7 @@ function GrossProfitComparisonChart({ baseline, scenario, scale }: { baseline: s
                 </span>
               </div>
               <div className="relative h-3 overflow-hidden rounded-full bg-[var(--px-canvas)]">
-                <span data-testid="comparison-zero-line" className="absolute left-1/2 top-0 z-10 h-full w-px bg-[var(--px-graphite)]" />
+                <span data-testid="comparison-zero-line" className="absolute left-1/2 top-0 z-10 h-full w-px bg-[var(--px-ink)]" />
                 {value !== null && width > 0 && (
                   <span
                     data-testid="comparison-profit-bar"

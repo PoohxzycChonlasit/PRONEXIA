@@ -22,7 +22,9 @@ const vitest = spawn(process.execPath, [
   "apps/backend/src/engine/simulation.test.ts",
   "apps/backend/src/engine/simulation.oracle.test.ts",
   "apps/backend/src/experiments/experiments.integration.test.ts",
+  "apps/backend/src/products/products.integration.test.ts",
   "packages/contracts/src/schemas.test.ts",
+  "packages/contracts/src/products.test.ts",
 ], { cwd: root, env, stdio: "inherit", windowsHide: true });
 const code = await new Promise((resolve, reject) => {
   vitest.once("error", reject);

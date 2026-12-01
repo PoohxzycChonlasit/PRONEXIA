@@ -45,50 +45,13 @@ function profitTone(value: string | null) {
   return BigInt(value) < 0n ? "text-[var(--px-negative-text)]" : "text-[var(--px-forest)]";
 }
 
-type InversePricingResult = Extract<ExperimentRecord["resultSnapshot"], { analysisType: "INVERSE_PRICING" }>;
+import {
+  formatInverseInterval,
+  formatInverseStatus,
+} from "../lib/financial-presentation";
 
-const endpointReasonText: Record<string, string> = {
-  NONNEGATIVE_PRICE_FLOOR: "ราคาต้องไม่ต่ำกว่าศูนย์",
-  USER_MINIMUM_PRICE: "ราคาขั้นต่ำของธุรกิจ",
-  GROSS_PROFIT_TARGET: "เป้ากำไรขั้นต้น",
-  USER_MAXIMUM_PRICE: "ราคาสูงสุดของธุรกิจ",
-  SUPPORTED_PRICE_CAP: "ขีดจำกัดราคาที่ระบบรองรับ",
-};
-
-const emptyIntervalReasonText: Record<string, string> = {
-  POSITIVE_TARGET_WITH_ZERO_QUANTITY: "จำนวนขายเป็นศูนย์ จึงทำกำไรตามเป้าที่เป็นบวกไม่ได้",
-  MINIMUM_PRICE_EXCEEDS_USER_MAXIMUM: "ราคาขั้นต่ำที่ต้องใช้สูงกว่าราคาสูงสุดของธุรกิจ",
-  MINIMUM_PRICE_EXCEEDS_SUPPORTED_CAP: "ราคาขั้นต่ำที่ต้องใช้สูงกว่าขีดจำกัดราคาที่ระบบรองรับ",
-  TARGET_EXCEEDS_MAXIMUM_POSSIBLE_GROSS_PROFIT: "เป้ากำไรสูงกว่ากำไรสูงสุดภายในเพดานราคาที่ระบุ",
-};
-
-function savedEndpointDescription(endpoint: { satang: string; reasons: string[] }) {
-  return `${formatSatangToThb(endpoint.satang)} · ${endpoint.reasons.map((reason) => endpointReasonText[reason] ?? reason).join(" / ")}`;
-}
-
-function savedIntervalDescription(interval: InversePricingResult["businessPriceInterval"]) {
-  if (interval.kind === "FINITE") {
-    return `ตั้งแต่ ${savedEndpointDescription(interval.minimum)} ถึง ${savedEndpointDescription(interval.maximum)}`;
-  }
-  if (interval.kind === "UNBOUNDED") return `ตั้งแต่ ${savedEndpointDescription(interval.minimum)} ขึ้นไป ไม่มีเพดานธุรกิจที่ระบุ`;
-  if (interval.kind === "EMPTY") {
-    const floor = interval.minimum ? ` · ค่าขั้นต่ำ ${savedEndpointDescription(interval.minimum)}` : "";
-    const cap = interval.maximum ? ` · เพดาน ${savedEndpointDescription(interval.maximum)}` : "";
-    return `ไม่มีช่วงราคา: ${emptyIntervalReasonText[interval.reason] ?? interval.reason}${floor}${cap}`;
-  }
-  if (interval.kind === "UNKNOWN") return "ยังระบุช่วงราคาไม่ได้ เพราะไม่ทราบต้นทุนต่อชิ้น";
-  return "ยังไม่ได้เลือกเป้ากำไรขั้นต้น";
-}
-
-function savedInverseStatus(result: InversePricingResult) {
-  if (result.status === "NOT_EVALUATED") return "ยังไม่ได้เลือกเป้ากำไรขั้นต้น";
-  if (result.status === "INFEASIBLE") return savedIntervalDescription(result.businessPriceInterval);
-  if (result.status === "PARTIAL" && result.supportedPriceInterval.kind === "EMPTY") {
-    return `เป้าหมายเกินขอบเขตราคาที่ระบบรองรับ: ${savedIntervalDescription(result.supportedPriceInterval)}`;
-  }
-  if (result.status === "PARTIAL") return "ยังระบุช่วงราคาหรือผลการเงินได้ไม่ครบ เพราะยังไม่ทราบต้นทุนต่อชิ้น";
-  return "มีช่วงราคาที่เป็นไปตามเป้ากำไรและขอบเขตที่ระบุ";
-}
+const savedIntervalDescription = formatInverseInterval;
+const savedInverseStatus = formatInverseStatus;
 
 function savedInverseLimitation(code: string) {
   if (code === "NO_TARGET_SELECTED") return "ยังไม่ได้เลือกเป้ากำไร จึงไม่มีช่วงราคาหรือผลการเงินให้บันทึก";

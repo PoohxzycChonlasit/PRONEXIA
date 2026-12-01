@@ -1,15 +1,15 @@
 import Link from "next/link";
-import type { HomeProofMap } from "../model/home-presentation";
-import { HomeDecisionMap } from "./home-decision-map";
+import { MediaSlot } from "../../../ui";
 
-type HomeHeroProps = { proof: HomeProofMap };
-
-export function HomeHero({ proof }: HomeHeroProps) {
+export function HomeHero() {
   return (
-    <section className="grid min-w-0 gap-8 py-10 sm:py-14 xl:grid-cols-[minmax(0,0.9fr)_minmax(30rem,1.1fr)] xl:items-center xl:gap-12 xl:py-20" aria-labelledby="home-title">
+    <section
+      className="relative z-10 mx-auto grid w-full max-w-[90rem] min-w-0 gap-[clamp(1.5rem,3vw,3rem)] px-4 py-[clamp(2rem,5vw,4.5rem)] sm:px-6 lg:px-10 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] xl:items-center"
+      aria-labelledby="home-title"
+    >
       <div className="min-w-0">
-        <p className="home-eyebrow">RETAIL DECISIONS / THAILAND</p>
-        <p className="mt-5 text-sm font-semibold text-[var(--px-citron)]">ตัวอย่างสังเคราะห์ · Fashion &amp; Apparel</p>
+        <p className="home-eyebrow">RETAIL DECISION INTELLIGENCE / THAILAND</p>
+        <p className="mt-4 text-sm font-semibold text-[var(--px-citron)]">แพลตฟอร์มวิเคราะห์การตัดสินใจสำหรับธุรกิจค้าปลีก</p>
         <h1 id="home-title" className="home-display mt-3 max-w-3xl font-semibold tracking-tight text-[var(--px-ink)]">
           ลองทางราคา<br className="hidden sm:block" />ก่อนลงมือจริง
         </h1>
@@ -20,17 +20,37 @@ export function HomeHero({ proof }: HomeHeroProps) {
           จำนวนขายเป็นสมมติฐานของแต่ละกรณี ไม่ใช่ยอดขายคาดการณ์
         </p>
         <div className="mt-7 flex flex-wrap gap-3">
-          <Link href="/decision-lab" className="inline-flex min-h-12 items-center justify-center rounded-lg bg-[var(--px-citron)] px-5 py-3 text-sm font-bold text-[var(--px-graphite)] transition-colors hover:bg-[var(--px-citron-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]">
+          <Link
+            href="/decision-lab"
+            data-primary-cta="true"
+            className="inline-flex min-h-12 items-center justify-center rounded-lg bg-[var(--px-citron)] px-6 py-3 text-sm font-bold text-[var(--px-graphite)] transition-colors hover:bg-[var(--px-citron-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]"
+          >
             ทดลองวิเคราะห์
           </Link>
-          <Link href="/reports" className="inline-flex min-h-12 items-center justify-center rounded-lg border border-white/30 px-5 py-3 text-sm font-semibold text-[var(--px-ink)] transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]">
+          <Link
+            href="/products"
+            className="inline-flex min-h-12 items-center justify-center rounded-lg border border-white/30 px-5 py-3 text-sm font-semibold text-[var(--px-ink)] transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]"
+          >
+            คลังสินค้า
+          </Link>
+          <Link
+            href="/reports"
+            className="inline-flex min-h-12 items-center justify-center rounded-lg border border-white/30 px-5 py-3 text-sm font-semibold text-[var(--px-ink)] transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]"
+          >
             ดูรายงานที่บันทึก
           </Link>
         </div>
       </div>
 
-      <div className="min-w-0 border-y border-white/20 bg-[linear-gradient(140deg,rgba(216,246,117,0.06),transparent_48%)] px-4 py-5 sm:px-6 sm:py-7 lg:px-7">
-        <HomeDecisionMap {...proof} />
+      <div className="px-settle relative z-10 mx-auto w-full max-w-2xl min-w-0 xl:mx-0">
+        <MediaSlot
+          assetId="HOME-HERO-FG"
+          label="FOREGROUND PRODUCT RENDER"
+          ratioLabel="16:10 · Transparent WebP/PNG"
+          layerLabel="z-10 Foreground"
+          tone="transparent"
+          className="aspect-[16/10] w-full"
+        />
       </div>
     </section>
   );

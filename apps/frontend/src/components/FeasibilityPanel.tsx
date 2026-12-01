@@ -6,7 +6,7 @@ import { formatFeasibilityBounds, formatFeasibilityNote, formatFeasibilityStatus
 import { useEvaluationLifecycle } from "../hooks/useEvaluationLifecycle";
 import { ReportSaveControl } from "./ReportSaveControl";
 import { useDraftTransfer } from "./DraftTransfer";
-import { DsButton, DsInput, DsSelect } from "./ds/primitives";
+import { DsButton, DsInput, DsSelect } from "../ui";
 
 const MAX_MONEY = 1_000_000_000_000n;
 type FeasibilityBounds = Extract<EvaluationResult, { analysisType: "FEASIBILITY" }>["bounds"];

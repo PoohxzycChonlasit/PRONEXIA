@@ -1,58 +1,22 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import type { EvaluationResult, InversePricingInput } from "@pronexia/contracts";
+import type { InversePricingInput } from "@pronexia/contracts";
 import { useEvaluationLifecycle } from "../hooks/useEvaluationLifecycle";
 import { formatRatioPercent, formatSignedSatangInput, formatSatangInput, formatSatangToThb, parseSignedThbToSatangString, parseThbToSatangString } from "../lib/format";
 import { useDraftTransfer } from "./DraftTransfer";
 import { ReportSaveControl } from "./ReportSaveControl";
-import { DsBadge, DsButton, DsInput } from "./ds/primitives";
+import { DsBadge, DsButton, DsInput } from "../ui";
+import {
+  formatInverseInterval,
+  formatInverseStatus,
+  MAX_MONEY_SATANG,
+  type InversePricingResult,
+} from "../lib/financial-presentation";
 
-const MAX_MONEY = 1_000_000_000_000n;
-type InversePricingResult = Extract<EvaluationResult, { analysisType: "INVERSE_PRICING" }>;
-
-const endpointReasonText: Record<string, string> = {
-  NONNEGATIVE_PRICE_FLOOR: "ราคาต้องไม่ต่ำกว่าศูนย์",
-  USER_MINIMUM_PRICE: "ราคาขั้นต่ำของธุรกิจ",
-  GROSS_PROFIT_TARGET: "เป้ากำไรขั้นต้น",
-  USER_MAXIMUM_PRICE: "ราคาสูงสุดของธุรกิจ",
-  SUPPORTED_PRICE_CAP: "ขีดจำกัดราคาที่ระบบรองรับ",
-};
-
-const emptyIntervalReasonText: Record<string, string> = {
-  POSITIVE_TARGET_WITH_ZERO_QUANTITY: "จำนวนขายเป็นศูนย์ จึงทำกำไรตามเป้าที่เป็นบวกไม่ได้",
-  MINIMUM_PRICE_EXCEEDS_USER_MAXIMUM: "ราคาขั้นต่ำที่ต้องใช้สูงกว่าราคาสูงสุดของธุรกิจ",
-  MINIMUM_PRICE_EXCEEDS_SUPPORTED_CAP: "ราคาขั้นต่ำที่ต้องใช้สูงกว่าขีดจำกัดราคาที่ระบบรองรับ",
-  TARGET_EXCEEDS_MAXIMUM_POSSIBLE_GROSS_PROFIT: "เป้ากำไรสูงกว่ากำไรสูงสุดภายในเพดานราคาที่ระบุ",
-};
-
-function endpointDescription(endpoint: { satang: string; reasons: string[] }) {
-  return `${formatSatangToThb(endpoint.satang)} · ${endpoint.reasons.map((reason) => endpointReasonText[reason] ?? reason).join(" / ")}`;
-}
-
-function intervalDescription(interval: InversePricingResult["businessPriceInterval"]) {
-  if (interval.kind === "FINITE") {
-    return `ตั้งแต่ ${endpointDescription(interval.minimum)} ถึง ${endpointDescription(interval.maximum)}`;
-  }
-  if (interval.kind === "UNBOUNDED") return `ตั้งแต่ ${endpointDescription(interval.minimum)} ขึ้นไป ไม่มีเพดานธุรกิจที่ระบุ`;
-  if (interval.kind === "EMPTY") {
-    const cap = interval.maximum ? ` เพดานที่ทราบคือ ${endpointDescription(interval.maximum)}` : "";
-    const floor = interval.minimum ? ` ราคาขั้นต่ำที่คำนวณได้คือ ${endpointDescription(interval.minimum)}` : "";
-    return `ไม่มีช่วงราคาที่สอดคล้อง: ${emptyIntervalReasonText[interval.reason] ?? interval.reason}.${floor}${cap}`;
-  }
-  if (interval.kind === "UNKNOWN") return "ยังระบุช่วงราคาไม่ได้ เพราะยังไม่ทราบต้นทุนต่อชิ้น";
-  return "ยังไม่ได้ประเมิน เพราะยังไม่ได้เลือกเป้ากำไรขั้นต้น";
-}
-
-function statusText(result: InversePricingResult) {
-  if (result.status === "NOT_EVALUATED") return "ยังไม่ได้เลือกเป้ากำไรขั้นต้น";
-  if (result.status === "INFEASIBLE") return intervalDescription(result.businessPriceInterval);
-  if (result.status === "PARTIAL" && result.supportedPriceInterval.kind === "EMPTY") {
-    return `เป้าหมายเกินขอบเขตราคาที่ระบบรองรับ: ${intervalDescription(result.supportedPriceInterval)}`;
-  }
-  if (result.status === "PARTIAL") return "ยังระบุช่วงราคาหรือผลการเงินได้ไม่ครบ เพราะยังไม่ทราบต้นทุนต่อชิ้น";
-  return "มีช่วงราคาที่เป็นไปตามเป้ากำไรและขอบเขตที่ระบุ";
-}
+const MAX_MONEY = MAX_MONEY_SATANG;
+const intervalDescription = formatInverseInterval;
+const statusText = formatInverseStatus;
 
 function PriceIntervalRow({ interval }: {
   interval: InversePricingResult["businessPriceInterval"];

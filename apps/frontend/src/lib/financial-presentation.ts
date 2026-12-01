@@ -1,0 +1,57 @@
+import type { EvaluationResult } from "@pronexia/contracts";
+import { formatSatangToThb } from "./format";
+
+export const MAX_MONEY_SATANG = 1_000_000_000_000n;
+
+export type InversePricingResult = Extract<EvaluationResult, { analysisType: "INVERSE_PRICING" }>;
+
+export const INVERSE_ENDPOINT_REASON_LABELS: Record<string, string> = {
+  NONNEGATIVE_PRICE_FLOOR: "ราคาต้องไม่ต่ำกว่าศูนย์",
+  USER_MINIMUM_PRICE: "ราคาขั้นต่ำของธุรกิจ",
+  GROSS_PROFIT_TARGET: "เป้ากำไรขั้นต้น",
+  USER_MAXIMUM_PRICE: "ราคาสูงสุดของธุรกิจ",
+  SUPPORTED_PRICE_CAP: "ขีดจำกัดราคาที่ระบบรองรับ",
+};
+
+export const INVERSE_EMPTY_INTERVAL_REASON_LABELS: Record<string, string> = {
+  POSITIVE_TARGET_WITH_ZERO_QUANTITY: "จำนวนขายเป็นศูนย์ จึงทำกำไรตามเป้าที่เป็นบวกไม่ได้",
+  MINIMUM_PRICE_EXCEEDS_USER_MAXIMUM: "ราคาขั้นต่ำที่ต้องใช้สูงกว่าราคาสูงสุดของธุรกิจ",
+  MINIMUM_PRICE_EXCEEDS_SUPPORTED_CAP: "ราคาขั้นต่ำที่ต้องใช้สูงกว่าขีดจำกัดราคาที่ระบบรองรับ",
+  TARGET_EXCEEDS_MAXIMUM_POSSIBLE_GROSS_PROFIT: "เป้ากำไรสูงกว่ากำไรสูงสุดภายในเพดานราคาที่ระบุ",
+};
+
+export function formatInverseEndpoint(endpoint: { satang: string; reasons: string[] }): string {
+  return `${formatSatangToThb(endpoint.satang)} · ${endpoint.reasons
+    .map((reason) => INVERSE_ENDPOINT_REASON_LABELS[reason] ?? reason)
+    .join(" / ")}`;
+}
+
+export function formatInverseInterval(interval: InversePricingResult["businessPriceInterval"]): string {
+  if (interval.kind === "FINITE") {
+    return `ตั้งแต่ ${formatInverseEndpoint(interval.minimum)} ถึง ${formatInverseEndpoint(interval.maximum)}`;
+  }
+  if (interval.kind === "UNBOUNDED") {
+    return `ตั้งแต่ ${formatInverseEndpoint(interval.minimum)} ขึ้นไป ไม่มีเพดานธุรกิจที่ระบุ`;
+  }
+  if (interval.kind === "EMPTY") {
+    const cap = interval.maximum ? ` เพดานที่ทราบคือ ${formatInverseEndpoint(interval.maximum)}` : "";
+    const floor = interval.minimum ? ` ราคาขั้นต่ำที่คำนวณได้คือ ${formatInverseEndpoint(interval.minimum)}` : "";
+    return `ไม่มีช่วงราคาที่สอดคล้อง: ${INVERSE_EMPTY_INTERVAL_REASON_LABELS[interval.reason] ?? interval.reason}.${floor}${cap}`;
+  }
+  if (interval.kind === "UNKNOWN") {
+    return "ยังระบุช่วงราคาไม่ได้ เพราะยังไม่ทราบต้นทุนต่อชิ้น";
+  }
+  return "ยังไม่ได้ประเมิน เพราะยังไม่ได้เลือกเป้ากำไรขั้นต้น";
+}
+
+export function formatInverseStatus(result: InversePricingResult): string {
+  if (result.status === "NOT_EVALUATED") return "ยังไม่ได้เลือกเป้ากำไรขั้นต้น";
+  if (result.status === "INFEASIBLE") return formatInverseInterval(result.businessPriceInterval);
+  if (result.status === "PARTIAL" && result.supportedPriceInterval.kind === "EMPTY") {
+    return `เป้าหมายเกินขอบเขตราคาที่ระบบรองรับ: ${formatInverseInterval(result.supportedPriceInterval)}`;
+  }
+  if (result.status === "PARTIAL") {
+    return "ยังระบุช่วงราคาหรือผลการเงินได้ไม่ครบ เพราะยังไม่ทราบต้นทุนต่อชิ้น";
+  }
+  return "มีช่วงราคาที่เป็นไปตามเป้ากำไรและขอบเขตที่ระบุ";
+}

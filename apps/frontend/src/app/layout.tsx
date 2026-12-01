@@ -1,7 +1,15 @@
 import type { Metadata } from "next";
+import localFont from "next/font/local";
 import "./globals.css";
 import { WorkspaceShell } from "../components/WorkspaceShell";
 import { DraftTransferProvider } from "../components/DraftTransfer";
+
+const anuphan = localFont({
+  src: "./fonts/Anuphan-Variable.ttf",
+  variable: "--font-anuphan",
+  display: "swap",
+  weight: "100 700",
+});
 
 export const metadata: Metadata = {
   title: "PRONEXIA — Retail Decision Intelligence",
@@ -10,7 +18,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="th">
+    <html lang="th" className={anuphan.variable}>
       <body className="min-h-screen bg-[var(--px-canvas)] antialiased">
         <DraftTransferProvider>
           <WorkspaceShell>{children}</WorkspaceShell>

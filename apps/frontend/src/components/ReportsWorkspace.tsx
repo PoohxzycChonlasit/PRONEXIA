@@ -120,17 +120,7 @@ export function ReportsWorkspace() {
   }
 
   return (
-    <main className="min-h-[calc(100vh-6.5rem)] bg-[var(--px-canvas)] text-[var(--px-ink)] md:min-h-[calc(100vh-3.5rem)]">
-      <header className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-5 px-4 py-8 sm:px-6 lg:flex-row lg:items-end lg:justify-between lg:px-8 lg:py-10">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-[var(--px-forest)]">คลังผลการตัดสินใจ</p>
-          <h1 className="mt-2 text-3xl font-semibold leading-tight tracking-tight [text-wrap:balance] sm:text-4xl">รายงาน</h1>
-          <p className="mt-3 max-w-2xl text-base leading-7 text-[var(--px-muted)]">เปิดดูผลและข้อมูลตามภาพบันทึกเดิมในเวลาที่สร้างรายงาน โดยไม่มีการคำนวณย้อนหลัง</p>
-        </div>
-        <Link href="/decision-lab" className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-[var(--px-forest)] px-5 py-2 text-sm font-semibold text-[var(--px-on-forest)] transition-colors hover:bg-[var(--px-forest-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)] sm:w-auto">
-          เริ่มวิเคราะห์ <span aria-hidden="true">→</span>
-        </Link>
-      </header>
+    <div className="min-h-[calc(100vh-12rem)] bg-[var(--px-canvas)] text-[var(--px-ink)]">
 
       <section className="mx-auto w-full max-w-6xl min-w-0 px-4 pb-10 sm:px-6 lg:px-8" aria-labelledby="reports-list-title">
         <div className="overflow-hidden rounded-xl border border-[var(--px-border)] bg-[var(--px-surface)] shadow-sm">
@@ -216,6 +206,6 @@ export function ReportsWorkspace() {
           </div>
         </div>}
       </dialog>
-    </main>
+    </div>
   );
 }

@@ -234,8 +234,30 @@ export function DsKpiCard({
   return (
     <div className={"rounded-lg border border-[var(--px-border)] border-t-4 bg-[var(--px-surface)] p-3.5 shadow-sm " + colors.bar}>
       <p className="text-xs font-medium text-[var(--px-muted)]">{label}</p>
-      <p className={"mt-1 break-words text-xl font-semibold tracking-tight tabular-nums " + colors.text}>{value}</p>
+      <p className={"px-metric-num mt-1 break-words text-xl font-semibold tracking-tight " + colors.text}>{value}</p>
       {subtext ? <p className="mt-0.5 text-xs text-[var(--px-muted)]">{subtext}</p> : null}
     </div>
   );
 }
+
+export function PageHeader({
+  title,
+  description,
+  actions,
+}: {
+  title: string;
+  description?: string;
+  actions?: ReactNode;
+}) {
+  return (
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-[var(--px-border)] pb-4">
+      <div>
+        <h1 className="text-[var(--px-type-page)] font-bold tracking-tight text-[var(--px-ink)]">{title}</h1>
+        {description ? <p className="mt-1 text-sm text-[var(--px-muted)]">{description}</p> : null}
+      </div>
+      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+    </header>
+  );
+}
+
+export { DsDialog } from "../../ui/DsDialog";

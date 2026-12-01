@@ -1,0 +1,106 @@
+"use client";
+
+import { DsBadge, type DsTone } from "../../../ui";
+
+const FOUNDATION_SWATCHES = [
+  { name: "Canvas", token: "--px-canvas", hex: "#0B0B0C", role: "พื้นหลังหลักของระบบ (Dark Monochrome)" },
+  { name: "Surface", token: "--px-surface", hex: "#111113", role: "พื้นผิวการ์ด ตาราง และแถบควบคุม" },
+  { name: "Elevated", token: "--px-surface-raised", hex: "#19191D", role: "พื้นผิวยกระดับและช่องกรอกข้อมูล" },
+  { name: "Border", token: "--px-border", hex: "#29292E", role: "เส้นแบ่งโครงสร้างหลัก" },
+  { name: "Ink", token: "--px-ink", hex: "#F5F5F5", role: "ข้อความหลักและหัวข้อ" },
+  { name: "Muted", token: "--px-muted", hex: "#A1A1AA", role: "คำอธิบายและเมตาดาทา" },
+  { name: "Citron", token: "--px-citron", hex: "#D8F675", role: "จุดเน้นหลักและโฟกัส (ข้อความ #0B0B0C)" },
+  { name: "Profit", token: "--px-profit", hex: "#1E8E4A", role: "สัญลักษณ์กราฟกำไร (ข้อความ #86EFAC)" },
+];
+
+const SEMANTIC_PAIRS: Array<{
+  name: string;
+  accent: string;
+  text: string;
+  surface: string;
+  tone: DsTone;
+  role: string;
+}> = [
+  { name: "รายรับ · Revenue", accent: "--px-revenue", text: "--px-revenue-text", surface: "--px-revenue-surface", tone: "revenue", role: "ยอดขายและรายรับ" },
+  { name: "กำไร · Profit", accent: "--px-profit", text: "--px-profit-text", surface: "--px-profit-surface", tone: "profit", role: "กำไรขั้นต้น (แยกความหมายจากผลต่างบวก/ลบ)" },
+  { name: "ต้นทุน · Cost", accent: "--px-cost", text: "--px-cost-text", surface: "--px-cost-surface", tone: "cost", role: "ต้นทุนขายและรายการต้นทุน" },
+  { name: "สต็อก · Inventory", accent: "--px-inventory", text: "--px-inventory-text", surface: "--px-inventory-surface", tone: "inventory", role: "จำนวนคงเหลือและข้อจำกัดสต็อก" },
+  { name: "ติดลบ · Negative", accent: "--px-negative", text: "--px-negative-text", surface: "--px-negative-surface", tone: "negative", role: "ผลขาดทุนหรือผลต่างติดลบ" },
+  { name: "ไม่ทราบ · Unknown", accent: "--px-unknown", text: "--px-unknown-text", surface: "--px-unknown-surface", tone: "unknown", role: "ข้อมูลที่ยังระบุไม่ได้ (ไม่เท่ากับศูนย์)" },
+];
+
+export function FoundationsSection() {
+  return (
+    <div className="space-y-8">
+      <section className="space-y-3" aria-labelledby="ds-foundations-heading">
+        <h2 id="ds-foundations-heading" className="text-lg font-semibold text-[var(--px-ink)]">
+          1. สีหลักของแบรนด์และพื้นผิว (Brand &amp; Surface Tokens)
+        </h2>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {FOUNDATION_SWATCHES.map((item) => (
+            <div
+              key={item.token}
+              className="flex items-center gap-3 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-3"
+            >
+              <span
+                className="size-10 shrink-0 rounded-md border border-[var(--px-border)]"
+                style={{ backgroundColor: `var(${item.token})` }}
+              />
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-[var(--px-ink)]">
+                  {item.name} <span className="font-mono text-xs text-[var(--px-muted)]">{item.hex}</span>
+                </p>
+                <p className="text-xs text-[var(--px-muted)]">{item.role}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="space-y-3" aria-labelledby="ds-semantic-heading">
+        <h2 id="ds-semantic-heading" className="text-lg font-semibold text-[var(--px-ink)]">
+          2. สีเชิงความหมายทางการเงิน (Financial Semantic Tokens)
+        </h2>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {SEMANTIC_PAIRS.map((pair) => (
+            <div
+              key={pair.name}
+              className="rounded-lg border border-[var(--px-border)] p-3.5"
+              style={{ backgroundColor: `var(${pair.surface})` }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold" style={{ color: `var(${pair.text})` }}>
+                  {pair.name}
+                </span>
+                <DsBadge tone={pair.tone}>{pair.tone}</DsBadge>
+              </div>
+              <p className="mt-1.5 text-xs text-[var(--px-text)]">{pair.role}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-5">
+        <h2 className="text-lg font-semibold text-[var(--px-ink)]">
+          3. ตัวอักษรและตัวเลขตาราง (Self-Hosted Anuphan + Tabular Numerals)
+        </h2>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <p className="text-xs font-medium text-[var(--px-muted)]">Heading &amp; Thai Readability</p>
+            <p className="mt-1 text-2xl font-bold tracking-tight text-[var(--px-ink)]">
+              ลองทางราคาก่อนลงมือจริง
+            </p>
+            <p className="mt-1 text-sm text-[var(--px-text)]">
+              รองรับวรรณยุกต์ไทยและตัวเลขตาราง (tnum) โดยไม่เรียกฟอนต์จากภายนอก
+            </p>
+          </div>
+          <div className="rounded-lg bg-[var(--px-surface-raised)] p-3.5 font-mono text-sm">
+            <p className="px-metric-num text-[var(--px-ink)]">200,000.00 THB</p>
+            <p className="px-metric-num text-[var(--px-profit-text)]">+70,000.00 THB (7/20)</p>
+            <p className="px-metric-num text-[var(--px-negative-text)]">-10,000.00 THB (-65/9 pp)</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

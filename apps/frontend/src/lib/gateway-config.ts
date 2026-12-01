@@ -24,3 +24,14 @@ export function resolveFrontendGatewayConfig(
 
   return { appOrigin: new URL(appOrigin), backendOrigin: BACKEND_ORIGIN, internalApiSecret: secret };
 }
+
+export function isAllowedSameOriginRequest(
+  headers: Pick<Headers, "get">,
+  method: "GET" | "POST" | "PATCH" | "DELETE",
+  origin: URL,
+): boolean {
+  if (headers.get("host") !== origin.host) return false;
+  const requestOrigin = headers.get("origin");
+  if (method === "GET") return requestOrigin === null || requestOrigin === origin.origin;
+  return requestOrigin === origin.origin;
+}

@@ -21,3 +21,22 @@ model ExperimentRun {
   @@index([createdAt(sort: Desc), id(sort: Desc)], map: "experiment_runs_created_at_id_idx")
   @@map("experiment_runs")
 }
+
+model Product {
+  id              String    @id @default(uuid()) @db.Uuid
+  sku             String    @unique(map: "products_sku_key") @db.VarChar(64)
+  name            String    @db.VarChar(120)
+  category        String?   @db.VarChar(80)
+  unitPriceSatang BigInt    @map("unit_price_satang")
+  unitCostSatang  BigInt?   @map("unit_cost_satang")
+  source          String    @default("MANUAL") @db.VarChar(16)
+  seedKey         String?   @unique(map: "products_seed_key_key") @map("seed_key") @db.VarChar(100)
+  revision        Int       @default(1)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
+  archivedAt      DateTime? @map("archived_at") @db.Timestamptz(3)
+
+  @@index([archivedAt, updatedAt(sort: Desc), id(sort: Desc)], map: "products_archived_updated_id_idx")
+  @@index([name], map: "products_name_idx")
+  @@map("products")
+}

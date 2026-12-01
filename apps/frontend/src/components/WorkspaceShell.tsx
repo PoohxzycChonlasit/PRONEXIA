@@ -8,6 +8,7 @@ import { useDraftTransfer } from "./DraftTransfer";
 
 const areas = [
   { href: "/", title: "หน้าแรก", productName: "Home", shortLabel: "H", description: "ภาพรวมตัวอย่างและข้อมูลตัดสินใจ" },
+  { href: "/products", title: "สินค้า", productName: "Products", shortLabel: "ส", description: "คลังสินค้าและต้นทุน" },
   { href: "/decision-lab", title: "วิเคราะห์", productName: "Decision Lab", shortLabel: "ว", description: "วิเคราะห์และจำลองทางเลือก" },
   { href: "/reports", title: "รายงาน", productName: "Reports", shortLabel: "ร", description: "ประวัติผลการวิเคราะห์" },
 ] as const;
@@ -22,16 +23,25 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
   const { transferRevision } = useDraftTransfer();
-  const activeArea = pathname.startsWith("/reports/") || pathname === "/reports"
-    ? areas[2]
-    : pathname === "/decision-lab"
-      ? areas[1]
-      : areas[0];
+  const [hasMountedLab, setHasMountedLab] = useState(pathname === "/decision-lab");
+  if (pathname === "/decision-lab" && !hasMountedLab) {
+    setHasMountedLab(true);
+  }
+  const activeArea = pathname === "/design-system"
+    ? { href: "/design-system", title: "ระบบออกแบบ", productName: "Design System", shortLabel: "D", description: "คลังคอมโพเนนต์และโทเคน" }
+    : pathname.startsWith("/reports/") || pathname === "/reports"
+      ? areas[3]
+      : pathname === "/decision-lab"
+        ? areas[2]
+        : pathname === "/products"
+          ? areas[1]
+          : areas[0];
 
   const isHome = pathname === "/";
 
   return (
     <>
+    {(!isHome || hasMountedLab) && (
     <div className={isHome ? "hidden" : "min-h-screen bg-[var(--px-canvas)] text-[var(--px-ink)] md:flex"}>
       <a
         href="#workspace-content"
@@ -72,7 +82,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                 aria-label={area.title}
                 aria-current={active ? "page" : undefined}
                 title={sidebarExpanded ? undefined : area.title}
-                className={`block rounded-lg border px-3 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)] ${sidebarExpanded ? "" : "text-center"} ${active ? "border-transparent bg-[var(--px-surface-raised)] text-[var(--px-forest)]" : "border-transparent text-[var(--px-text)] hover:bg-[var(--px-surface-raised)]"}`}
+                className={`block rounded-lg border px-3 py-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)] ${sidebarExpanded ? "" : "text-center"} ${active ? "border-[var(--px-forest)]/30 bg-[var(--px-surface-raised)] text-[var(--px-forest)] shadow-2xs" : "border-transparent text-[var(--px-text)] hover:bg-[var(--px-surface-raised)]"}`}
               >
                 <span className="block text-sm font-semibold">{sidebarExpanded ? area.title : area.shortLabel}</span>
                 {sidebarExpanded && <span className="mt-0.5 block text-xs text-[var(--px-muted)]">{area.productName} · {area.description}</span>}
@@ -120,11 +130,14 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
         </header>
 
         <div id="workspace-content" tabIndex={-1} className="min-w-0">
-          <DecisionStudio key={transferRevision} hidden={pathname !== "/decision-lab"} />
+          {(pathname === "/decision-lab" || hasMountedLab) ? (
+            <DecisionStudio key={transferRevision} hidden={pathname !== "/decision-lab"} />
+          ) : null}
           {!isHome && children}
         </div>
       </div>
     </div>
+    )}
     {isHome && children}
     </>
   );

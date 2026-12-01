@@ -1,14 +1,23 @@
 import Link from "next/link";
+import { MediaSlot } from "../../../ui";
 
 export function HomeCapabilities() {
   return (
     <section id="capabilities" className="border-t border-white/15 py-10 sm:py-14" aria-labelledby="capabilities-title">
       <div className="grid gap-6 md:grid-cols-[minmax(12rem,0.65fr)_minmax(0,1.35fr)] md:gap-10">
-        <div>
+        <div className="space-y-4">
           <p className="home-eyebrow">02 / ตัดสินใจด้วยตัวเลข</p>
           <h2 id="capabilities-title" className="mt-3 max-w-sm text-2xl font-semibold tracking-tight text-[var(--px-ink)] sm:text-3xl">
             จากคำถาม<br />สู่ภาพที่เปรียบเทียบได้
           </h2>
+          <MediaSlot
+            assetId="HOME-EDITORIAL-01"
+            label="RETAIL EDITORIAL IMAGE"
+            ratioLabel="16:10 · Static Editorial"
+            layerLabel="z-10 Editorial"
+            tone="dark"
+            className="aspect-[16/10] w-full"
+          />
         </div>
         <ol className="grid gap-0 sm:grid-cols-3 sm:divide-x sm:divide-white/15">
           <li className="border-t border-white/15 py-4 sm:border-t-0 sm:px-5 sm:py-0 sm:first:pl-0">

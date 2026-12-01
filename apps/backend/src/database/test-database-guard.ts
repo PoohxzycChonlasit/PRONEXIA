@@ -35,6 +35,18 @@ type AppPrivilegeSnapshot = {
   has_column_references: boolean;
   public_has_run_grant: boolean;
   app_has_public_sequence_privilege: boolean;
+  products_exists?: boolean;
+  products_is_table?: boolean | null;
+  can_select_products?: boolean;
+  can_insert_products?: boolean;
+  can_update_products?: boolean;
+  can_delete_products?: boolean;
+  can_truncate_products?: boolean;
+  can_reference_products?: boolean;
+  can_trigger_products?: boolean;
+  can_maintain_products?: boolean;
+  can_update_immutable_product_cols?: boolean;
+  public_has_products_grant?: boolean;
 };
 
 export function assertTestDatabaseUrl(connectionString: string, expectedUser: string): URL {
@@ -89,6 +101,17 @@ export function assertTestDatabasePrivileges(row: AppPrivilegeSnapshot | undefin
   ) {
     throw new Error("Refusing database access: isolated test app role does not have exactly the expected experiment_runs privileges");
   }
+  if (row.products_exists !== undefined) {
+    if (
+      !row.products_exists || !row.products_is_table ||
+      !row.can_select_products || !row.can_insert_products || row.can_update_products ||
+      row.can_delete_products || row.can_truncate_products || row.can_reference_products ||
+      row.can_trigger_products || row.can_maintain_products ||
+      row.can_update_immutable_product_cols || row.public_has_products_grant
+    ) {
+      throw new Error("Refusing database access: isolated test app role does not have exactly the expected products privileges");
+    }
+  }
 }
 
 export async function verifyIsolatedTestTarget(connectionString: string, expectedUser: string): Promise<void> {
@@ -100,6 +123,7 @@ export async function verifyIsolatedTestTarget(connectionString: string, expecte
       WITH target AS (
         SELECT to_regclass('public._prisma_migrations') AS ledger_oid,
                to_regclass('public.experiment_runs') AS runs_oid,
+               to_regclass('public.products') AS products_oid,
                (SELECT oid FROM pg_roles WHERE rolname = current_user) AS app_oid,
                (SELECT oid FROM pg_roles WHERE rolname = '${EXPECTED_MIGRATOR}') AS migrator_oid,
                (SELECT oid FROM pg_namespace WHERE nspname = 'public') AS public_oid
@@ -172,13 +196,37 @@ export async function verifyIsolatedTestTarget(connectionString: string, expecte
                SELECT 1 FROM pg_attribute att CROSS JOIN LATERAL aclexplode(att.attacl) a
                 WHERE att.attrelid = target.runs_oid AND att.attnum > 0 AND NOT att.attisdropped AND a.grantee = 0
              ) AS public_has_run_grant,
-             EXISTS (
+              EXISTS (
                SELECT 1 FROM pg_class c
                 WHERE c.relnamespace = target.public_oid AND c.relkind = 'S'
                   AND (has_sequence_privilege(target.app_oid, c.oid, 'USAGE') OR
                        has_sequence_privilege(target.app_oid, c.oid, 'SELECT') OR
                        has_sequence_privilege(target.app_oid, c.oid, 'UPDATE'))
-             ) AS app_has_public_sequence_privilege
+             ) AS app_has_public_sequence_privilege,
+             (target.products_oid IS NOT NULL) AS products_exists,
+             (SELECT c.relkind IN ('r','p') FROM pg_class c WHERE c.oid = target.products_oid) AS products_is_table,
+             COALESCE(has_table_privilege(target.app_oid, target.products_oid, 'SELECT'), false) AS can_select_products,
+             COALESCE(has_table_privilege(target.app_oid, target.products_oid, 'INSERT'), false) AS can_insert_products,
+             COALESCE(has_table_privilege(target.app_oid, target.products_oid, 'UPDATE'), false) AS can_update_products,
+             COALESCE(has_table_privilege(target.app_oid, target.products_oid, 'DELETE'), false) AS can_delete_products,
+             COALESCE(has_table_privilege(target.app_oid, target.products_oid, 'TRUNCATE'), false) AS can_truncate_products,
+             COALESCE(has_table_privilege(target.app_oid, target.products_oid, 'REFERENCES'), false) AS can_reference_products,
+             COALESCE(has_table_privilege(target.app_oid, target.products_oid, 'TRIGGER'), false) AS can_trigger_products,
+             COALESCE(has_table_privilege(target.app_oid, target.products_oid, 'MAINTAIN'), false) AS can_maintain_products,
+             COALESCE(
+               has_column_privilege(target.app_oid, target.products_oid, 'id', 'UPDATE') OR
+               has_column_privilege(target.app_oid, target.products_oid, 'sku', 'UPDATE') OR
+               has_column_privilege(target.app_oid, target.products_oid, 'source', 'UPDATE') OR
+               has_column_privilege(target.app_oid, target.products_oid, 'seed_key', 'UPDATE') OR
+               has_column_privilege(target.app_oid, target.products_oid, 'created_at', 'UPDATE'), false
+             ) AS can_update_immutable_product_cols,
+             EXISTS (
+               SELECT 1 FROM pg_class c CROSS JOIN LATERAL aclexplode(COALESCE(c.relacl, acldefault('r', c.relowner))) a
+                WHERE c.oid = target.products_oid AND a.grantee = 0
+               UNION ALL
+               SELECT 1 FROM pg_attribute att CROSS JOIN LATERAL aclexplode(att.attacl) a
+                WHERE att.attrelid = target.products_oid AND att.attnum > 0 AND NOT att.attisdropped AND a.grantee = 0
+             ) AS public_has_products_grant
         FROM pg_roles role CROSS JOIN target
        WHERE role.rolname = current_user
     `);
