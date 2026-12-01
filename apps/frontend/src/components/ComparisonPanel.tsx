@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { ComparisonInput } from "@pronexia/contracts";
+import { useEffect, useRef, useState } from "react";
+import type { ComparisonInput, EvaluationEnvelope } from "@pronexia/contracts";
 import { formatExactPercentagePoints, formatPercentagePoints, formatRatioPercent, formatSatangInput, formatSatangToThb, parseThbToSatangString } from "../lib/format";
 import { useEvaluationLifecycle } from "../hooks/useEvaluationLifecycle";
 import { ReportSaveControl } from "./ReportSaveControl";
@@ -82,8 +82,25 @@ function GrossProfitComparisonChart({ baseline, scenario, scale }: { baseline: s
   );
 }
 
+interface RetainedComparisonState {
+  draft: Draft;
+  baseStockCompatible: boolean;
+  scenarioStockCompatible: boolean;
+  pricingType: "DIRECT" | "DISCOUNT_BPS";
+  discountPct: string;
+  horizonDays: string;
+  quantityEvidence: "ASSUMPTION" | "REPORTED_OBSERVATION";
+  source: "MANUAL" | "DEMO";
+  productLabel: string;
+  envelope: EvaluationEnvelope | null;
+}
+
 export function ComparisonPanel({ initialInput, active = true }: { initialInput?: ComparisonInput; active?: boolean }) {
-  const [draft, setDraft] = useState<Draft>(() => initialInput ? {
+  const { setDraftDirty, transferRevision, getRetainedPanel, setRetainedPanel } = useDraftTransfer();
+  const retained = getRetainedPanel<RetainedComparisonState>("COMPARISON");
+  const mountRevisionRef = useRef(transferRevision);
+
+  const [draft, setDraft] = useState<Draft>(() => retained?.draft ?? (initialInput ? {
     basePrice: formatSatangInput(initialInput.baseline.unitPriceSatang),
     baseCost: initialInput.baseline.unitCostSatang === null ? "" : formatSatangInput(initialInput.baseline.unitCostSatang),
     baseQty: String(initialInput.baseline.salesQuantity),
@@ -92,17 +109,27 @@ export function ComparisonPanel({ initialInput, active = true }: { initialInput?
     scenCost: initialInput.scenario.unitCostSatang === null ? "" : formatSatangInput(initialInput.scenario.unitCostSatang),
     scenQty: String(initialInput.scenario.salesQuantity),
     scenStock: initialInput.scenario.availableStock === null ? "" : String(initialInput.scenario.availableStock.units),
-  } : EMPTY);
-  const [baseStockCompatible, setBaseStockCompatible] = useState(() => initialInput?.baseline.availableStock?.compatible ?? true);
-  const [scenarioStockCompatible, setScenarioStockCompatible] = useState(() => initialInput?.scenario.availableStock?.compatible ?? true);
-  const [pricingType, setPricingType] = useState<"DIRECT" | "DISCOUNT_BPS">(() => initialInput?.scenario.pricing.type ?? "DIRECT");
-  const [discountPct, setDiscountPct] = useState(() => initialInput?.scenario.pricing.type === "DISCOUNT_BPS" ? (initialInput.scenario.pricing.basisPoints / 100).toFixed(2).replace(/\.?0+$/, "") : "");
-  const [horizonDays, setHorizonDays] = useState(() => String(initialInput?.context.horizonDays ?? 30));
-  const [quantityEvidence, setQuantityEvidence] = useState<"ASSUMPTION" | "REPORTED_OBSERVATION">(() => initialInput?.context.quantityEvidence ?? "ASSUMPTION");
-  const [source, setSource] = useState<"MANUAL" | "DEMO">(() => initialInput?.context.source ?? "MANUAL");
-  const [productLabel, setProductLabel] = useState(() => initialInput?.context.productLabel ?? "");
-  const { setDraftDirty } = useDraftTransfer();
-  const { loading, envelope, errorMessage, invalidateDraft: invalidateEvaluation, setValidationError, evaluate } = useEvaluationLifecycle();
+  } : EMPTY));
+  const [baseStockCompatible, setBaseStockCompatible] = useState(() => retained?.baseStockCompatible ?? (initialInput?.baseline.availableStock?.compatible ?? true));
+  const [scenarioStockCompatible, setScenarioStockCompatible] = useState(() => retained?.scenarioStockCompatible ?? (initialInput?.scenario.availableStock?.compatible ?? true));
+  const [pricingType, setPricingType] = useState<"DIRECT" | "DISCOUNT_BPS">(() => retained?.pricingType ?? (initialInput?.scenario.pricing.type ?? "DIRECT"));
+  const [discountPct, setDiscountPct] = useState(() => retained?.discountPct ?? (initialInput?.scenario.pricing.type === "DISCOUNT_BPS" ? (initialInput.scenario.pricing.basisPoints / 100).toFixed(2).replace(/\.?0+$/, "") : ""));
+  const [horizonDays, setHorizonDays] = useState(() => retained?.horizonDays ?? String(initialInput?.context.horizonDays ?? 30));
+  const [quantityEvidence, setQuantityEvidence] = useState<"ASSUMPTION" | "REPORTED_OBSERVATION">(() => retained?.quantityEvidence ?? (initialInput?.context.quantityEvidence ?? "ASSUMPTION"));
+  const [source, setSource] = useState<"MANUAL" | "DEMO">(() => retained?.source ?? (initialInput?.context.source ?? "MANUAL"));
+  const [productLabel, setProductLabel] = useState(() => retained?.productLabel ?? (initialInput?.context.productLabel ?? ""));
+  const { loading, envelope, errorMessage, invalidateDraft: invalidateEvaluation, setValidationError, evaluate } = useEvaluationLifecycle(retained?.envelope);
+
+  const latestRef = useRef<RetainedComparisonState>({
+    draft, baseStockCompatible, scenarioStockCompatible, pricingType, discountPct, horizonDays, quantityEvidence, source, productLabel, envelope,
+  });
+  useEffect(() => {
+    latestRef.current = { draft, baseStockCompatible, scenarioStockCompatible, pricingType, discountPct, horizonDays, quantityEvidence, source, productLabel, envelope };
+  }, [draft, baseStockCompatible, scenarioStockCompatible, pricingType, discountPct, horizonDays, quantityEvidence, source, productLabel, envelope]);
+  useEffect(() => {
+    const revision = mountRevisionRef.current;
+    return () => { setRetainedPanel("COMPARISON", latestRef.current, revision); };
+  }, [setRetainedPanel]);
 
   function invalidatePending() { setSource("MANUAL"); setDraftDirty(true); invalidateEvaluation(); }
 

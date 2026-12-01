@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 export type MediaSlotLabel =
   | "HERO MOTION VIDEO"
@@ -23,6 +23,8 @@ export type MediaSlotProps = {
   videoSrc?: string;
   posterSrc?: string;
   fit?: "cover" | "contain";
+  focalPoint?: string;
+  autoPlay?: boolean;
   alt?: string;
   className?: string;
   children?: ReactNode;
@@ -38,72 +40,142 @@ export function MediaSlot({
   videoSrc,
   posterSrc,
   fit = "cover",
+  focalPoint = "center",
+  autoPlay = false,
   alt = "",
   className = "",
   children,
 }: MediaSlotProps) {
-  const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const activeSrc = videoSrc ?? imageSrc ?? null;
-  const mediaFailed = Boolean(activeSrc) && failedSrc === activeSrc;
+  const [failedVideoSrc, setFailedVideoSrc] = useState<string | null>(null);
+  const [failedImageSrc, setFailedImageSrc] = useState<string | null>(null);
+  const [pausedByUser, setPausedByUser] = useState(() => !autoPlay);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  const showVideo = Boolean(videoSrc) && failedVideoSrc !== videoSrc;
+  const showImage = !showVideo && Boolean(imageSrc) && failedImageSrc !== imageSrc;
+  const hasActiveMedia = showVideo || showImage;
   const fitClass = fit === "contain" ? "object-contain" : "object-cover";
 
-  const toneClass =
-    tone === "dark"
-      ? "border-[var(--px-border-strong)] bg-[var(--px-surface)]/90 text-[var(--px-text)]"
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!showVideo || !video) return;
+    const reducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (reducedMotion || pausedByUser || !autoPlay) {
+      video.pause();
+    }
+
+    if (typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) {
+          video.pause();
+        } else if (autoPlay && !pausedByUser && !reducedMotion) {
+          void video.play().catch(() => {});
+        }
+      },
+      { threshold: 0.15 },
+    );
+    observer.observe(video);
+    return () => {
+      observer.disconnect();
+      video.pause();
+    };
+  }, [showVideo, autoPlay, pausedByUser]);
+
+  const toneClass = hasActiveMedia
+    ? "border-[var(--px-border)] bg-[var(--px-canvas)] text-[var(--px-text)]"
+    : tone === "dark"
+      ? "border-dashed border-[var(--px-border-strong)] bg-[var(--px-surface)]/90 text-[var(--px-text)]"
       : tone === "transparent"
-        ? "border-[var(--px-citron)]/35 bg-[var(--px-surface)]/55 text-[var(--px-ink)] backdrop-blur-[2px]"
-        : "border-[var(--px-border-strong)] bg-[var(--px-surface-raised)]/80 text-[var(--px-text)]";
+        ? "border-dashed border-[var(--px-citron)]/35 bg-[var(--px-surface)]/55 text-[var(--px-ink)] backdrop-blur-[2px]"
+        : "border-dashed border-[var(--px-border-strong)] bg-[var(--px-surface-raised)]/80 text-[var(--px-text)]";
 
   return (
     <div
       data-media-slot="true"
+      data-media-state={showVideo ? "video" : showImage ? "image" : "placeholder"}
       data-asset-id={assetId}
       data-media-label={label}
-      aria-hidden={children || alt ? undefined : true}
-      className={`relative overflow-hidden rounded-[var(--px-radius-panel)] border border-dashed ${toneClass} ${className}`}
+      aria-hidden={children || alt || showVideo ? undefined : true}
+      className={`relative overflow-hidden rounded-[var(--px-radius-panel)] border ${toneClass} ${className}`}
     >
-      {videoSrc && !mediaFailed ? (
-        <video
-          src={videoSrc}
-          poster={posterSrc}
-          muted
-          loop
-          playsInline
-          preload="metadata"
-          onError={() => setFailedSrc(videoSrc)}
-          className={`absolute inset-0 h-full w-full ${fitClass}`}
-        />
-      ) : imageSrc && !mediaFailed ? (
-        /* eslint-disable-next-line @next/next/no-img-element */
-        <img
-          src={imageSrc}
-          alt={alt}
-          loading="lazy"
-          decoding="async"
-          onError={() => setFailedSrc(imageSrc)}
-          className={`absolute inset-0 h-full w-full ${fitClass}`}
-        />
-      ) : null}
-      <div
-        className="pointer-events-none absolute inset-0 opacity-25"
-        style={{
-          backgroundImage:
-            "repeating-linear-gradient(-45deg, currentColor 0, currentColor 1px, transparent 1px, transparent 14px)",
-        }}
-      />
-      <div className="relative z-10 flex h-full w-full flex-col justify-between p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold tracking-wider">
-          <span className="rounded bg-[var(--px-graphite)]/85 px-2 py-0.5 text-[var(--px-citron)]">
-            {label}
-          </span>
-          <span className="font-mono opacity-80">{assetId}</span>
-        </div>
-        {children ? <div className="my-auto">{children}</div> : null}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono opacity-75">
-          <span>{ratioLabel}</span>
-          {layerLabel ? <span>{layerLabel}</span> : null}
-        </div>
-      </div>
+      {showVideo ? (
+        <>
+          <video
+            ref={videoRef}
+            src={videoSrc}
+            poster={posterSrc}
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            style={{ objectPosition: focalPoint }}
+            onPlay={() => setPausedByUser(false)}
+            onPause={() => setPausedByUser(true)}
+            onError={() => setFailedVideoSrc(videoSrc ?? null)}
+            className={`absolute inset-0 h-full w-full ${fitClass}`}
+          />
+          <button
+            type="button"
+            aria-label={pausedByUser ? "เล่นวิดีโอ" : "หยุดวิดีโอชั่วคราว"}
+            onClick={() => {
+              const video = videoRef.current;
+              if (!video) return;
+              if (video.paused) {
+                setPausedByUser(false);
+                void video.play().catch(() => {});
+              } else {
+                setPausedByUser(true);
+                video.pause();
+              }
+            }}
+            className="absolute bottom-3 right-3 z-20 rounded-md border border-[var(--px-border-strong)] bg-[var(--px-graphite)]/85 px-2.5 py-1 text-[11px] font-medium text-[var(--px-ink)] hover:bg-[var(--px-surface-raised)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]"
+          >
+            {pausedByUser ? "Play" : "Pause"}
+          </button>
+          {children ? <div className="relative z-10 h-full w-full">{children}</div> : null}
+        </>
+      ) : showImage ? (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={imageSrc}
+            alt={alt}
+            loading="lazy"
+            decoding="async"
+            style={{ objectPosition: focalPoint }}
+            onError={() => setFailedImageSrc(imageSrc ?? null)}
+            className={`absolute inset-0 h-full w-full ${fitClass}`}
+          />
+          {children ? <div className="relative z-10 h-full w-full">{children}</div> : null}
+        </>
+      ) : (
+        <>
+          <div
+            className="pointer-events-none absolute inset-0 opacity-25"
+            style={{
+              backgroundImage:
+                "repeating-linear-gradient(-45deg, currentColor 0, currentColor 1px, transparent 1px, transparent 14px)",
+            }}
+          />
+          <div className="relative z-10 flex h-full w-full flex-col justify-between p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold tracking-wider">
+              <span className="rounded bg-[var(--px-graphite)]/85 px-2 py-0.5 text-[var(--px-citron)]">
+                {label}
+              </span>
+              <span className="font-mono opacity-80">{assetId}</span>
+            </div>
+            {children ? <div className="my-auto">{children}</div> : null}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono opacity-80">
+              <span>{ratioLabel}</span>
+              {layerLabel ? <span>{layerLabel}</span> : null}
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

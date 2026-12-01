@@ -98,29 +98,55 @@ test.describe("Design System Workbench (/design-system)", () => {
     }
   });
 
-  test("D06 lifecycle unmounts DecisionStudio off /decision-lab while retaining Analysis draft", async ({ page }) => {
+  test("D06 lifecycle unmounts DecisionStudio off /decision-lab while retaining drafts across all 5 modes", async ({ page }) => {
     await page.goto("/decision-lab");
     await expect(page.getByTestId("decision-studio-main")).toBeVisible();
 
-    const labelInput = page.getByRole("textbox").first();
-    await labelInput.fill("D06 Retained Draft SKU");
-    await expect(labelInput).toHaveValue("D06 Retained Draft SKU");
+    // 1. ANALYSIS draft
+    await page.getByRole("textbox").first().fill("D06 Analysis Draft");
+    await expect(page.getByRole("textbox").first()).toHaveValue("D06 Analysis Draft");
+
+    // 2. COMPARISON draft
+    await page.getByRole("button", { name: "เปรียบเทียบทางเลือก" }).click();
+    await page.getByRole("textbox").first().fill("D06 Comparison Draft");
+    await expect(page.getByRole("textbox").first()).toHaveValue("D06 Comparison Draft");
+
+    // 3. FEASIBILITY draft
+    await page.getByRole("button", { name: "ประเมินเป้าหมาย" }).click();
+    await page.getByRole("textbox").first().fill("D06 Feasibility Draft");
+    await expect(page.getByRole("textbox").first()).toHaveValue("D06 Feasibility Draft");
+
+    // 4. INVERSE_PRICING draft
+    await page.getByRole("button", { name: "หาราคาตามเป้ากำไร" }).click();
+    await page.getByRole("textbox").first().fill("D06 Inverse Draft");
+    await expect(page.getByRole("textbox").first()).toHaveValue("D06 Inverse Draft");
+
+    // 5. SENSITIVITY draft
+    await page.getByRole("button", { name: "วิเคราะห์ความอ่อนไหว" }).click();
+    await page.getByRole("textbox").first().fill("D06 Sensitivity Draft");
+    await expect(page.getByRole("textbox").first()).toHaveValue("D06 Sensitivity Draft");
 
     // Navigate away to Home — DecisionStudio must be completely unmounted (not merely hidden)
     await page.getByRole("link", { name: "กลับไปยังหน้าแรก PRONEXIA" }).first().click();
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByTestId("decision-studio-main")).toHaveCount(0);
 
-    // Navigate back to Decision Lab — draft must be restored from retained state
+    // Navigate back to Decision Lab — active mode (SENSITIVITY) and all 4 other modes must retain their drafts
     await page.getByRole("link", { name: /วิเคราะห์|Decision Lab/i }).first().click();
     await expect(page).toHaveURL(/\/decision-lab$/);
     await expect(page.getByTestId("decision-studio-main")).toBeVisible();
-    await expect(page.getByRole("textbox").first()).toHaveValue("D06 Retained Draft SKU");
+    await expect(page.getByRole("textbox").first()).toHaveValue("D06 Sensitivity Draft");
 
-    // Switch across all other modes and return to ANALYSIS — only active panel mounts, draft survives
+    await page.getByRole("button", { name: "หาราคาตามเป้ากำไร" }).click();
+    await expect(page.getByRole("textbox").first()).toHaveValue("D06 Inverse Draft");
+
+    await page.getByRole("button", { name: "ประเมินเป้าหมาย" }).click();
+    await expect(page.getByRole("textbox").first()).toHaveValue("D06 Feasibility Draft");
+
     await page.getByRole("button", { name: "เปรียบเทียบทางเลือก" }).click();
-    await expect(page.getByRole("button", { name: "เปรียบเทียบทางเลือก" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("textbox").first()).toHaveValue("D06 Comparison Draft");
+
     await page.getByRole("button", { name: "วิเคราะห์การเงิน" }).click();
-    await expect(page.getByRole("textbox").first()).toHaveValue("D06 Retained Draft SKU");
+    await expect(page.getByRole("textbox").first()).toHaveValue("D06 Analysis Draft");
   });
 });

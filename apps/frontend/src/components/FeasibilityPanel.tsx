@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { EvaluationResult, FeasibilityInput } from "@pronexia/contracts";
+import { useEffect, useRef, useState } from "react";
+import type { EvaluationEnvelope, EvaluationResult, FeasibilityInput } from "@pronexia/contracts";
 import { formatFeasibilityBounds, formatFeasibilityNote, formatFeasibilityStatus, formatSatangInput, formatSatangToThb, formatSignedSatangInput, parseSignedThbToSatangString, parseThbToSatangString } from "../lib/format";
 import { useEvaluationLifecycle } from "../hooks/useEvaluationLifecycle";
 import { ReportSaveControl } from "./ReportSaveControl";
@@ -129,20 +129,49 @@ function Field({ id, label, value, onChange, placeholder, hint, maxLength }: { i
   return <DsInput id={id} name={id} label={label} type="text" inputMode="decimal" autoComplete="off" spellCheck={false} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} maxLength={maxLength} hint={hint} className="mt-1 min-h-11 rounded-lg bg-[var(--px-surface-raised)] py-2.5" />;
 }
 
+interface RetainedFeasibilityState {
+  unitPrice: string;
+  unitCost: string;
+  costUnknown: boolean;
+  stock: string;
+  stockNotApplicable: boolean;
+  minRevenue: string;
+  minProfit: string;
+  horizonDays: string;
+  quantityEvidence: "ASSUMPTION" | "REPORTED_OBSERVATION";
+  source: "MANUAL" | "DEMO";
+  productLabel: string;
+  envelope: EvaluationEnvelope | null;
+}
+
 export function FeasibilityPanel({ initialInput, active = true }: { initialInput?: FeasibilityInput; active?: boolean }) {
-  const [unitPrice, setUnitPrice] = useState(() => initialInput ? formatSatangInput(initialInput.unitPriceSatang) : "");
-  const [unitCost, setUnitCost] = useState(() => initialInput ? (initialInput.unitCostSatang === null ? "" : formatSatangInput(initialInput.unitCostSatang)) : "");
-  const [costUnknown, setCostUnknown] = useState(() => initialInput?.unitCostSatang === null);
-  const [stock, setStock] = useState(() => initialInput ? (initialInput.availableStock === null ? "" : String(initialInput.availableStock)) : "");
-  const [stockNotApplicable, setStockNotApplicable] = useState(() => initialInput?.stockConstraint === "NOT_APPLICABLE");
-  const [minRevenue, setMinRevenue] = useState(() => initialInput ? (initialInput.minimumRevenueSatang === null ? "" : formatSatangInput(initialInput.minimumRevenueSatang)) : "");
-  const [minProfit, setMinProfit] = useState(() => initialInput ? (initialInput.minimumGrossProfitSatang === null ? "" : formatSignedSatangInput(initialInput.minimumGrossProfitSatang)) : "");
-  const [horizonDays, setHorizonDays] = useState(() => String(initialInput?.context.horizonDays ?? 30));
-  const [quantityEvidence, setQuantityEvidence] = useState<"ASSUMPTION" | "REPORTED_OBSERVATION">(() => initialInput?.context.quantityEvidence ?? "ASSUMPTION");
-  const [source, setSource] = useState<"MANUAL" | "DEMO">(() => initialInput?.context.source ?? "MANUAL");
-  const [productLabel, setProductLabel] = useState(() => initialInput?.context.productLabel ?? "");
-  const { setDraftDirty } = useDraftTransfer();
-  const { loading, envelope, errorMessage, invalidateDraft: invalidateEvaluation, setValidationError, evaluate } = useEvaluationLifecycle();
+  const { setDraftDirty, transferRevision, getRetainedPanel, setRetainedPanel } = useDraftTransfer();
+  const retained = getRetainedPanel<RetainedFeasibilityState>("FEASIBILITY");
+  const mountRevisionRef = useRef(transferRevision);
+
+  const [unitPrice, setUnitPrice] = useState(() => retained?.unitPrice ?? (initialInput ? formatSatangInput(initialInput.unitPriceSatang) : ""));
+  const [unitCost, setUnitCost] = useState(() => retained?.unitCost ?? (initialInput ? (initialInput.unitCostSatang === null ? "" : formatSatangInput(initialInput.unitCostSatang)) : ""));
+  const [costUnknown, setCostUnknown] = useState(() => retained?.costUnknown ?? (initialInput?.unitCostSatang === null));
+  const [stock, setStock] = useState(() => retained?.stock ?? (initialInput ? (initialInput.availableStock === null ? "" : String(initialInput.availableStock)) : ""));
+  const [stockNotApplicable, setStockNotApplicable] = useState(() => retained?.stockNotApplicable ?? (initialInput?.stockConstraint === "NOT_APPLICABLE"));
+  const [minRevenue, setMinRevenue] = useState(() => retained?.minRevenue ?? (initialInput ? (initialInput.minimumRevenueSatang === null ? "" : formatSatangInput(initialInput.minimumRevenueSatang)) : ""));
+  const [minProfit, setMinProfit] = useState(() => retained?.minProfit ?? (initialInput ? (initialInput.minimumGrossProfitSatang === null ? "" : formatSignedSatangInput(initialInput.minimumGrossProfitSatang)) : ""));
+  const [horizonDays, setHorizonDays] = useState(() => retained?.horizonDays ?? String(initialInput?.context.horizonDays ?? 30));
+  const [quantityEvidence, setQuantityEvidence] = useState<"ASSUMPTION" | "REPORTED_OBSERVATION">(() => retained?.quantityEvidence ?? (initialInput?.context.quantityEvidence ?? "ASSUMPTION"));
+  const [source, setSource] = useState<"MANUAL" | "DEMO">(() => retained?.source ?? (initialInput?.context.source ?? "MANUAL"));
+  const [productLabel, setProductLabel] = useState(() => retained?.productLabel ?? (initialInput?.context.productLabel ?? ""));
+  const { loading, envelope, errorMessage, invalidateDraft: invalidateEvaluation, setValidationError, evaluate } = useEvaluationLifecycle(retained?.envelope);
+
+  const latestRef = useRef<RetainedFeasibilityState>({
+    unitPrice, unitCost, costUnknown, stock, stockNotApplicable, minRevenue, minProfit, horizonDays, quantityEvidence, source, productLabel, envelope,
+  });
+  useEffect(() => {
+    latestRef.current = { unitPrice, unitCost, costUnknown, stock, stockNotApplicable, minRevenue, minProfit, horizonDays, quantityEvidence, source, productLabel, envelope };
+  }, [unitPrice, unitCost, costUnknown, stock, stockNotApplicable, minRevenue, minProfit, horizonDays, quantityEvidence, source, productLabel, envelope]);
+  useEffect(() => {
+    const revision = mountRevisionRef.current;
+    return () => { setRetainedPanel("FEASIBILITY", latestRef.current, revision); };
+  }, [setRetainedPanel]);
 
   function invalidatePending() { setSource("MANUAL"); setDraftDirty(true); invalidateEvaluation(); }
 

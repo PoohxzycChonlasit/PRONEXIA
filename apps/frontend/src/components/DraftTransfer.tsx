@@ -14,6 +14,10 @@ export type DraftTransferInput = Exclude<EvaluationInput, { analysisType: "SENSI
 
 type SaveIntent = (typeof SaveRequestSchema)["_output"];
 export type PendingSave = { intent: SaveIntent; status: "SAVING" | "UNKNOWN" };
+export type SaveOutcome =
+  | { status: "SAVED"; sourceRequestId: string; recordId: string }
+  | { status: "FAILED"; sourceRequestId: string; message: string }
+  | { status: "UNKNOWN"; sourceRequestId: string; message: string };
 
 interface DraftTransferValue {
   pendingInput: DraftTransferInput | null;
@@ -23,6 +27,8 @@ interface DraftTransferValue {
   setDraftDirty: (dirty: boolean) => void;
   pendingSave: PendingSave | null;
   setPendingSave: (pending: PendingSave | null) => void;
+  lastSaveOutcome: SaveOutcome | null;
+  setLastSaveOutcome: (outcome: SaveOutcome | null) => void;
   activeMode: StudioMode;
   setActiveMode: (mode: StudioMode) => void;
   getRetainedPanel: <T>(mode: StudioMode) => T | undefined;
@@ -37,6 +43,7 @@ export function DraftTransferProvider({ children }: { children: React.ReactNode 
   const transferRevisionRef = useRef(0);
   const [draftDirty, setDraftDirty] = useState(false);
   const [pendingSave, setPendingSave] = useState<PendingSave | null>(null);
+  const [lastSaveOutcome, setLastSaveOutcome] = useState<SaveOutcome | null>(null);
   const [activeMode, setActiveMode] = useState<StudioMode>("ANALYSIS");
   const retainedPanelsRef = useRef<Partial<Record<StudioMode, unknown>>>({});
 
@@ -52,6 +59,7 @@ export function DraftTransferProvider({ children }: { children: React.ReactNode 
   const transferInput = useCallback((input: DraftTransferInput) => {
     transferRevisionRef.current += 1;
     retainedPanelsRef.current = {};
+    setLastSaveOutcome(null);
     setActiveMode(input.analysisType);
     setPendingInput(input);
     setDraftDirty(false);
@@ -67,12 +75,14 @@ export function DraftTransferProvider({ children }: { children: React.ReactNode 
       setDraftDirty,
       pendingSave,
       setPendingSave,
+      lastSaveOutcome,
+      setLastSaveOutcome,
       activeMode,
       setActiveMode,
       getRetainedPanel,
       setRetainedPanel,
     }),
-    [pendingInput, transferInput, transferRevision, draftDirty, pendingSave, activeMode, getRetainedPanel, setRetainedPanel],
+    [pendingInput, transferInput, transferRevision, draftDirty, pendingSave, lastSaveOutcome, activeMode, getRetainedPanel, setRetainedPanel],
   );
   return <DraftTransferContext.Provider value={value}>{children}</DraftTransferContext.Provider>;
 }

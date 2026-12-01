@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import type { EvaluationResult, SensitivityAxis, SensitivityInput } from "@pronexia/contracts";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import type { EvaluationEnvelope, EvaluationResult, SensitivityAxis, SensitivityInput } from "@pronexia/contracts";
 import { useEvaluationLifecycle } from "../hooks/useEvaluationLifecycle";
 import {
   formatRatioPercent,
@@ -99,6 +99,19 @@ function SensitivityChart({ result }: { result: SensitivityResult }) {
   );
 }
 
+interface RetainedSensitivityState {
+  unitPrice: string;
+  unitCost: string;
+  quantity: string;
+  stock: string;
+  axis: SensitivityAxis;
+  sweepText: string;
+  targetProfit: string;
+  productLabel: string;
+  source: "MANUAL" | "DEMO";
+  envelope: EvaluationEnvelope | null;
+}
+
 export function SensitivityPanel({
   active,
   initialInput,
@@ -106,23 +119,37 @@ export function SensitivityPanel({
   active: boolean;
   initialInput?: SensitivityDraftInput;
 }) {
-  const { setDraftDirty } = useDraftTransfer();
-  const [unitPrice, setUnitPrice] = useState(() => initialInput ? formatSatangInput(initialInput.baseline.unitPriceSatang) : "2000");
-  const [unitCost, setUnitCost] = useState(() => initialInput ? (initialInput.baseline.unitCostSatang === null ? "" : formatSatangInput(initialInput.baseline.unitCostSatang)) : "1300");
-  const [quantity, setQuantity] = useState(() => initialInput ? String(initialInput.baseline.salesQuantity) : "100");
-  const [stock, setStock] = useState(() => initialInput ? (initialInput.baseline.availableStock ? String(initialInput.baseline.availableStock.units) : "") : "150");
-  const [axis, setAxis] = useState<SensitivityAxis>(() => initialInput ? initialInput.sweep.axis : "UNIT_PRICE");
-  const [sweepText, setSweepText] = useState(() => initialInput ? formatSweepInput(initialInput) : "1500, 2000, 2500");
+  const { setDraftDirty, transferRevision, getRetainedPanel, setRetainedPanel } = useDraftTransfer();
+  const retained = getRetainedPanel<RetainedSensitivityState>("SENSITIVITY");
+  const mountRevisionRef = useRef(transferRevision);
+
+  const [unitPrice, setUnitPrice] = useState(() => retained?.unitPrice ?? (initialInput ? formatSatangInput(initialInput.baseline.unitPriceSatang) : "2000"));
+  const [unitCost, setUnitCost] = useState(() => retained?.unitCost ?? (initialInput ? (initialInput.baseline.unitCostSatang === null ? "" : formatSatangInput(initialInput.baseline.unitCostSatang)) : "1300"));
+  const [quantity, setQuantity] = useState(() => retained?.quantity ?? (initialInput ? String(initialInput.baseline.salesQuantity) : "100"));
+  const [stock, setStock] = useState(() => retained?.stock ?? (initialInput ? (initialInput.baseline.availableStock ? String(initialInput.baseline.availableStock.units) : "") : "150"));
+  const [axis, setAxis] = useState<SensitivityAxis>(() => retained?.axis ?? (initialInput ? initialInput.sweep.axis : "UNIT_PRICE"));
+  const [sweepText, setSweepText] = useState(() => retained?.sweepText ?? (initialInput ? formatSweepInput(initialInput) : "1500, 2000, 2500"));
   const [targetProfit, setTargetProfit] = useState(() =>
-    initialInput
+    retained?.targetProfit ?? (initialInput
       ? (initialInput.minimumGrossProfitSatang === null ? "" : formatSignedSatangInput(initialInput.minimumGrossProfitSatang))
-      : "70000",
+      : "70000"),
   );
-  const [productLabel, setProductLabel] = useState(() => initialInput ? (initialInput.context.productLabel ?? "") : "เสื้อยืดรุ่นทดสอบความอ่อนไหว");
-  const [source, setSource] = useState<"MANUAL" | "DEMO">(() => initialInput ? initialInput.context.source : "MANUAL");
+  const [productLabel, setProductLabel] = useState(() => retained?.productLabel ?? (initialInput ? (initialInput.context.productLabel ?? "") : "เสื้อยืดรุ่นทดสอบความอ่อนไหว"));
+  const [source, setSource] = useState<"MANUAL" | "DEMO">(() => retained?.source ?? (initialInput ? initialInput.context.source : "MANUAL"));
   const [validationError, setValidationError] = useState<string | null>(null);
 
-  const lifecycle = useEvaluationLifecycle();
+  const lifecycle = useEvaluationLifecycle(retained?.envelope);
+
+  const latestRef = useRef<RetainedSensitivityState>({
+    unitPrice, unitCost, quantity, stock, axis, sweepText, targetProfit, productLabel, source, envelope: lifecycle.envelope,
+  });
+  useEffect(() => {
+    latestRef.current = { unitPrice, unitCost, quantity, stock, axis, sweepText, targetProfit, productLabel, source, envelope: lifecycle.envelope };
+  }, [unitPrice, unitCost, quantity, stock, axis, sweepText, targetProfit, productLabel, source, lifecycle.envelope]);
+  useEffect(() => {
+    const revision = mountRevisionRef.current;
+    return () => { setRetainedPanel("SENSITIVITY", latestRef.current, revision); };
+  }, [setRetainedPanel]);
 
   function markEdited() {
     setDraftDirty(true);

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import type { InversePricingInput } from "@pronexia/contracts";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import type { EvaluationEnvelope, InversePricingInput } from "@pronexia/contracts";
 import { useEvaluationLifecycle } from "../hooks/useEvaluationLifecycle";
 import { formatRatioPercent, formatSignedSatangInput, formatSatangInput, formatSatangToThb, parseSignedThbToSatangString, parseThbToSatangString } from "../lib/format";
 import { useDraftTransfer } from "./DraftTransfer";
@@ -130,6 +130,19 @@ function MoneyField({
   );
 }
 
+interface RetainedInversePricingState {
+  productLabel: string;
+  unitCost: string;
+  costUnknown: boolean;
+  salesQuantity: string;
+  minimumGrossProfit: string;
+  minimumUnitPrice: string;
+  maximumUnitPrice: string;
+  horizonDays: string;
+  source: "MANUAL" | "DEMO";
+  envelope: EvaluationEnvelope | null;
+}
+
 export function InversePricingPanel({
   initialInput,
   active = true,
@@ -137,18 +150,31 @@ export function InversePricingPanel({
   initialInput?: InversePricingInput;
   active?: boolean;
 }) {
-  const { setDraftDirty, pendingSave } = useDraftTransfer();
+  const { setDraftDirty, pendingSave, transferRevision, getRetainedPanel, setRetainedPanel } = useDraftTransfer();
+  const retained = getRetainedPanel<RetainedInversePricingState>("INVERSE_PRICING");
+  const mountRevisionRef = useRef(transferRevision);
   const saveInFlight = pendingSave?.status === "SAVING";
-  const [productLabel, setProductLabel] = useState(() => initialInput?.context.productLabel ?? "");
-  const [unitCost, setUnitCost] = useState(() => initialInput?.unitCostSatang == null ? "" : formatSatangInput(initialInput.unitCostSatang));
-  const [costUnknown, setCostUnknown] = useState(() => initialInput?.unitCostSatang === null);
-  const [salesQuantity, setSalesQuantity] = useState(() => initialInput ? String(initialInput.salesQuantity) : "");
-  const [minimumGrossProfit, setMinimumGrossProfit] = useState(() => initialInput?.minimumGrossProfitSatang == null ? "" : formatSignedSatangInput(initialInput.minimumGrossProfitSatang));
-  const [minimumUnitPrice, setMinimumUnitPrice] = useState(() => initialInput?.minimumUnitPriceSatang == null ? "" : formatSatangInput(initialInput.minimumUnitPriceSatang));
-  const [maximumUnitPrice, setMaximumUnitPrice] = useState(() => initialInput?.maximumUnitPriceSatang == null ? "" : formatSatangInput(initialInput.maximumUnitPriceSatang));
-  const [horizonDays, setHorizonDays] = useState(() => String(initialInput?.context.horizonDays ?? 30));
-  const [source, setSource] = useState<"MANUAL" | "DEMO">(() => initialInput?.context.source ?? "MANUAL");
-  const { loading, envelope, errorMessage, invalidateDraft, setValidationError, evaluate } = useEvaluationLifecycle();
+  const [productLabel, setProductLabel] = useState(() => retained?.productLabel ?? (initialInput?.context.productLabel ?? ""));
+  const [unitCost, setUnitCost] = useState(() => retained?.unitCost ?? (initialInput?.unitCostSatang == null ? "" : formatSatangInput(initialInput.unitCostSatang)));
+  const [costUnknown, setCostUnknown] = useState(() => retained?.costUnknown ?? (initialInput?.unitCostSatang === null));
+  const [salesQuantity, setSalesQuantity] = useState(() => retained?.salesQuantity ?? (initialInput ? String(initialInput.salesQuantity) : ""));
+  const [minimumGrossProfit, setMinimumGrossProfit] = useState(() => retained?.minimumGrossProfit ?? (initialInput?.minimumGrossProfitSatang == null ? "" : formatSignedSatangInput(initialInput.minimumGrossProfitSatang)));
+  const [minimumUnitPrice, setMinimumUnitPrice] = useState(() => retained?.minimumUnitPrice ?? (initialInput?.minimumUnitPriceSatang == null ? "" : formatSatangInput(initialInput.minimumUnitPriceSatang)));
+  const [maximumUnitPrice, setMaximumUnitPrice] = useState(() => retained?.maximumUnitPrice ?? (initialInput?.maximumUnitPriceSatang == null ? "" : formatSatangInput(initialInput.maximumUnitPriceSatang)));
+  const [horizonDays, setHorizonDays] = useState(() => retained?.horizonDays ?? String(initialInput?.context.horizonDays ?? 30));
+  const [source, setSource] = useState<"MANUAL" | "DEMO">(() => retained?.source ?? (initialInput?.context.source ?? "MANUAL"));
+  const { loading, envelope, errorMessage, invalidateDraft, setValidationError, evaluate } = useEvaluationLifecycle(retained?.envelope);
+
+  const latestRef = useRef<RetainedInversePricingState>({
+    productLabel, unitCost, costUnknown, salesQuantity, minimumGrossProfit, minimumUnitPrice, maximumUnitPrice, horizonDays, source, envelope,
+  });
+  useEffect(() => {
+    latestRef.current = { productLabel, unitCost, costUnknown, salesQuantity, minimumGrossProfit, minimumUnitPrice, maximumUnitPrice, horizonDays, source, envelope };
+  }, [productLabel, unitCost, costUnknown, salesQuantity, minimumGrossProfit, minimumUnitPrice, maximumUnitPrice, horizonDays, source, envelope]);
+  useEffect(() => {
+    const revision = mountRevisionRef.current;
+    return () => { setRetainedPanel("INVERSE_PRICING", latestRef.current, revision); };
+  }, [setRetainedPanel]);
   const inverseResult = envelope?.resultSnapshot.analysisType === "INVERSE_PRICING" ? envelope.resultSnapshot : null;
   const inverseInput = envelope?.inputSnapshot.analysisType === "INVERSE_PRICING" ? envelope.inputSnapshot : null;
   const canSave = inverseResult !== null && inverseResult.status !== "NOT_EVALUATED";
