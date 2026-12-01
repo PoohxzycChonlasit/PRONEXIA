@@ -160,17 +160,32 @@ export function DsTabs<T extends string>({
   onChange: (value: T) => void;
   items: readonly { value: T; label: string }[];
 }) {
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   return (
     <div role="tablist" aria-label={ariaLabel} className="inline-flex flex-wrap gap-1 rounded-lg border border-[var(--px-border)] bg-[var(--px-canvas)] p-1">
-      {items.map((item) => {
+      {items.map((item, idx) => {
         const active = item.value === value;
         return (
           <button
             key={item.value}
+            ref={(el) => { tabRefs.current[idx] = el; }}
             type="button"
             role="tab"
             aria-selected={active}
+            tabIndex={active ? 0 : -1}
             onClick={() => onChange(item.value)}
+            onKeyDown={(e) => {
+              let next = -1;
+              if (e.key === "ArrowRight") next = (idx + 1) % items.length;
+              else if (e.key === "ArrowLeft") next = (idx - 1 + items.length) % items.length;
+              else if (e.key === "Home") next = 0;
+              else if (e.key === "End") next = items.length - 1;
+              if (next >= 0) {
+                e.preventDefault();
+                onChange(items[next].value);
+                tabRefs.current[next]?.focus();
+              }
+            }}
             className={`min-h-9 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--px-focus)] ${
               active
                 ? "bg-[var(--px-citron)] text-[var(--px-graphite)]"
@@ -194,11 +209,17 @@ export function DsDropdownMenu({
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
     if (!open) return;
+    itemRefs.current[0]?.focus();
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
     }
     function onClick(e: MouseEvent) {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
@@ -214,6 +235,7 @@ export function DsDropdownMenu({
   return (
     <div ref={ref} className="relative inline-block">
       <button
+        ref={triggerRef}
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
@@ -228,14 +250,25 @@ export function DsDropdownMenu({
           role="menu"
           className="absolute left-0 z-30 mt-1.5 min-w-44 rounded-lg border border-[var(--px-border-strong)] bg-[var(--px-surface)] p-1 shadow-xl"
         >
-          {items.map((item) => (
+          {items.map((item, idx) => (
             <button
               key={item.id}
+              ref={(el) => { itemRefs.current[idx] = el; }}
               type="button"
               role="menuitem"
+              onKeyDown={(e) => {
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  itemRefs.current[(idx + 1) % items.length]?.focus();
+                } else if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  itemRefs.current[(idx - 1 + items.length) % items.length]?.focus();
+                }
+              }}
               onClick={() => {
                 item.onSelect();
                 setOpen(false);
+                triggerRef.current?.focus();
               }}
               className="flex w-full items-center rounded-md px-3 py-2 text-left text-sm text-[var(--px-text)] hover:bg-[var(--px-surface-raised)] hover:text-[var(--px-ink)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
             >
@@ -257,6 +290,16 @@ export function DsTooltip({
 }) {
   const id = useId();
   const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    if (!visible) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setVisible(false);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [visible]);
+
   return (
     <span
       className="relative inline-flex"
@@ -288,9 +331,34 @@ export function DsPopover({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    }
+    function onClick(e: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("mousedown", onClick);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("mousedown", onClick);
+    };
+  }, [open]);
+
   return (
-    <div className="relative inline-block">
+    <div ref={containerRef} className="relative inline-block">
       <button
+        ref={triggerRef}
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}

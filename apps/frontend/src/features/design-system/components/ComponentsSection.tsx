@@ -87,9 +87,9 @@ export function ComponentsSection() {
           <div className="border-t border-[var(--px-border)] pt-4">
             <p className="mb-2 text-xs font-medium text-[var(--px-muted)]">ภาพแทนสินค้า (DsProductThumbnail — Placeholder Identity)</p>
             <div className="flex flex-wrap items-center gap-3">
-              <DsProductThumbnail sku="HD-001" name="Classic Hoodie" category="Apparel" size="sm" />
-              <DsProductThumbnail sku="DN-001" name="Denim Jeans" category="Apparel" size="md" />
-              <DsProductThumbnail sku="PL-001" name="Cotton Polo" category="Apparel" size="md" />
+              <DsProductThumbnail sku="TEE-001" name="Classic Cotton Tee" category="T-Shirts" size="sm" />
+              <DsProductThumbnail sku="DEN-002" name="Selvedge Denim Jacket" category="Denim" size="md" />
+              <DsProductThumbnail sku="HOD-001" name="Everyday Hoodie" category="Hoodies" size="md" />
             </div>
           </div>
         </div>

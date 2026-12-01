@@ -183,18 +183,29 @@ export function ExtendedControlsSection() {
 
 export function LayoutSection() {
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <DsCard>
-        <p className="text-sm font-semibold text-[var(--px-ink)]">Full-Bleed Editorial Home</p>
-        <p className="mt-1 text-xs text-[var(--px-muted)]">
-          Full-width Hero (`left: 0, right: 100%`) behind floating `.px-glass-nav`, followed by `max-w-[90rem]` Financial Proof, Capabilities, and Reports sections.
-        </p>
+    <div className="grid gap-4 lg:grid-cols-2">
+      <DsCard className="space-y-3">
+        <p className="text-sm font-semibold text-[var(--px-ink)]">Full-Bleed Editorial Home (320–1920px)</p>
+        <div className="overflow-hidden rounded-lg border border-[var(--px-border)] bg-[var(--px-canvas)] p-2.5 text-[10px] font-mono">
+          <div className="px-glass-nav mb-2 flex justify-between rounded-md px-2 py-1 text-[var(--px-citron)]">
+            <span>PX · Glass Navbar (z-20)</span>
+            <span>หน้าแรก / วิเคราะห์ / รายงาน</span>
+          </div>
+          <div className="grid gap-2 rounded-md border border-dashed border-[var(--px-border-strong)] p-2 sm:grid-cols-2">
+            <div className="rounded bg-[var(--px-surface)] p-2 text-[var(--px-ink)]">Headline + CTA (z-10)</div>
+            <div className="rounded bg-[var(--px-surface-raised)] p-2 text-[var(--px-muted)]">HOME-HERO-FG (16:10)</div>
+          </div>
+        </div>
       </DsCard>
-      <DsCard>
-        <p className="text-sm font-semibold text-[var(--px-ink)]">Analytical Workspace Shell</p>
-        <p className="mt-1 text-xs text-[var(--px-muted)]">
-          Collapsible left sidebar on desktop (`md:flex`), horizontal nav on mobile, omitted on initial Home load (D06). Split 2-column form/result grid in Decision Lab.
-        </p>
+      <DsCard className="space-y-3">
+        <p className="text-sm font-semibold text-[var(--px-ink)]">Analytical Workspace Shell (D06 Lazy Mount)</p>
+        <div className="grid grid-cols-[4rem_minmax(0,1fr)] gap-2 overflow-hidden rounded-lg border border-[var(--px-border)] bg-[var(--px-canvas)] p-2.5 text-[10px] font-mono">
+          <div className="rounded bg-[var(--px-surface)] p-2 text-[var(--px-muted)]">Sidebar</div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <div className="rounded bg-[var(--px-surface)] p-2 text-[var(--px-ink)]">Inputs Form</div>
+            <div className="rounded bg-[var(--px-surface-raised)] p-2 text-[var(--px-profit-text)]">Results + Chart</div>
+          </div>
+        </div>
       </DsCard>
     </div>
   );
@@ -205,10 +216,10 @@ export function ProductComponentsSection() {
     <div className="grid gap-4 sm:grid-cols-2">
       <DsCard elevated className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <DsProductThumbnail sku="HD-001" name="Classic Hoodie" category="Apparel" size="md" />
+          <DsProductThumbnail sku="TEE-001" name="Classic Cotton Tee" category="T-Shirts" size="md" />
           <div>
-            <p className="font-mono text-xs font-semibold text-[var(--px-ink)]">HD-001</p>
-            <p className="text-sm font-semibold text-[var(--px-ink)]">Classic Hoodie</p>
+            <p className="font-mono text-xs font-semibold text-[var(--px-ink)]">TEE-001</p>
+            <p className="text-sm font-semibold text-[var(--px-ink)]">Classic Cotton Tee</p>
             <p className="text-xs text-[var(--px-muted)]">2,000.00 THB · ต้นทุน 1,300.00 THB</p>
           </div>
         </div>
@@ -216,14 +227,14 @@ export function ProductComponentsSection() {
       </DsCard>
       <DsCard elevated className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <DsProductThumbnail sku="PL-001" name="Cotton Polo" category="Apparel" size="md" />
+          <DsProductThumbnail sku="HOD-001" name="Everyday Hoodie" category="Hoodies" size="md" />
           <div>
-            <p className="font-mono text-xs font-semibold text-[var(--px-ink)]">PL-001</p>
-            <p className="text-sm font-semibold text-[var(--px-ink)]">Cotton Polo</p>
-            <p className="text-xs text-[var(--px-unknown-text)]">690.00 THB · ต้นทุน: ไม่ทราบ (≠ 0)</p>
+            <p className="font-mono text-xs font-semibold text-[var(--px-ink)]">HOD-001</p>
+            <p className="text-sm font-semibold text-[var(--px-ink)]">Everyday Hoodie</p>
+            <p className="text-xs text-[var(--px-muted)]">1,690.00 THB · ต้นทุน 950.00 THB</p>
           </div>
         </div>
-        <DsBadge tone="unknown">UNKNOWN COST</DsBadge>
+        <DsBadge tone="neutral">DEMO</DsBadge>
       </DsCard>
     </div>
   );
@@ -244,15 +255,35 @@ export function InteractionStatesSection() {
 
 export function MotionSection() {
   const [replayKey, setReplayKey] = useState(0);
+  const [staggerVisible, setStaggerVisible] = useState(true);
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-[var(--px-muted)]">
           Tokens: `--px-duration-fast` (140ms), `--px-duration-state` (190ms), `--px-ease-standard` (`cubic-bezier(0.2, 0.75, 0.25, 1)`).
         </p>
-        <DsButton variant="secondary" className="min-h-9 px-3 py-1.5 text-xs" onClick={() => setReplayKey((k) => k + 1)}>
-          เล่นซ้ำเอฟเฟกต์ (Replay)
-        </DsButton>
+        <div className="flex flex-wrap gap-2">
+          <DsButton size="sm" variant="secondary" onClick={() => setStaggerVisible((v) => !v)}>
+            {staggerVisible ? "ซ่อน Stagger" : "แสดง Stagger"}
+          </DsButton>
+          <DsButton size="sm" variant="citron" onClick={() => setReplayKey((k) => k + 1)}>
+            เล่นซ้ำพาร์ติเคิล (Replay)
+          </DsButton>
+        </div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {["140ms Fast", "190ms State", "Active Press"].map((label, idx) => (
+          <div
+            key={label}
+            style={{ transitionDelay: `${idx * 45}ms` }}
+            className={`rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-3 text-xs transition-all duration-[var(--px-duration-state)] ease-[var(--px-ease-standard)] motion-reduce:transition-none ${
+              staggerVisible ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
+            }`}
+          >
+            <p className="font-semibold text-[var(--px-ink)]">{label}</p>
+            <DsButton size="sm" variant="secondary" className="mt-2">กดเพื่อทดสอบ Press</DsButton>
+          </div>
+        ))}
       </div>
       <div className="relative h-32 overflow-hidden rounded-xl border border-[var(--px-border)] bg-[var(--px-canvas)]">
         <p className="p-4 text-xs text-[var(--px-muted)]">HeroTransitionCascade — 18 bounded CSS particles, 2 finite cycles, `prefers-reduced-motion` safe</p>

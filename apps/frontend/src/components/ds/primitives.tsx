@@ -75,6 +75,7 @@ export function DsNotice({
 }
 
 type ButtonVariant = "primary" | "secondary" | "citron" | "ghost" | "danger";
+type ButtonSize = "sm" | "md" | "lg";
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   primary: "bg-[var(--px-forest)] text-[var(--px-on-forest)] border-[var(--px-forest)] hover:bg-[var(--px-forest-hover)]",
@@ -84,24 +85,60 @@ const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   danger: "bg-[var(--px-negative)] text-[var(--px-on-negative)] border-[var(--px-negative)] hover:bg-[var(--px-negative-text)]",
 };
 
-export const DsButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }>(function DsButton({
-  variant = "primary",
-  className = "",
-  children,
-  ...props
-}, ref) {
+const BUTTON_SIZES: Record<ButtonSize, string> = {
+  sm: "min-h-9 px-2.5 py-1 text-xs",
+  md: "min-h-10 px-3 py-1.5 text-sm",
+  lg: "min-h-12 px-5 py-2.5 text-sm font-semibold",
+};
+
+export const DsButton = forwardRef<
+  HTMLButtonElement,
+  ButtonHTMLAttributes<HTMLButtonElement> & {
+    variant?: ButtonVariant;
+    size?: ButtonSize;
+    loading?: boolean;
+    leftIcon?: ReactNode;
+    rightIcon?: ReactNode;
+  }
+>(function DsButton(
+  {
+    variant = "primary",
+    size = "md",
+    loading = false,
+    leftIcon,
+    rightIcon,
+    disabled,
+    className = "",
+    children,
+    ...props
+  },
+  ref,
+) {
   return (
     <button
       {...props}
       ref={ref}
+      disabled={disabled || loading}
+      aria-busy={loading || props["aria-busy"]}
       className={
-        "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)] disabled:cursor-not-allowed disabled:opacity-60 " +
+        "inline-flex items-center justify-center gap-1.5 rounded-md border font-medium transition-[background-color,border-color,color,transform] duration-[var(--px-duration-fast)] ease-[var(--px-ease-standard)] active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)] disabled:cursor-not-allowed disabled:opacity-60 " +
+        BUTTON_SIZES[size] +
+        " " +
         BUTTON_VARIANTS[variant] +
         " " +
         className
       }
     >
+      {loading ? (
+        <span
+          aria-hidden="true"
+          className="size-3.5 animate-spin rounded-full border-2 border-current border-t-transparent"
+        />
+      ) : (
+        leftIcon
+      )}
       {children}
+      {!loading ? rightIcon : null}
     </button>
   );
 });

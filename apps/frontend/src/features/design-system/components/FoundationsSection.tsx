@@ -101,6 +101,31 @@ export function FoundationsSection() {
           </div>
         </div>
       </section>
+
+      <section className="rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-5">
+        <h2 className="text-lg font-semibold text-[var(--px-ink)]">
+          4. สเกลระยะห่าง มุมโค้ง ลำดับชั้น และเบรกพอยต์ (Spacing, Radius, Z-Index &amp; Breakpoints)
+        </h2>
+        <div className="mt-4 grid gap-4 sm:grid-cols-3 text-xs text-[var(--px-text)]">
+          <div className="rounded-lg bg-[var(--px-surface-raised)] p-3 font-mono">
+            <p className="font-semibold text-[var(--px-ink)]">Spacing &amp; Radius</p>
+            <p className="mt-1 text-[var(--px-muted)]">--px-space-1..16 (4px–64px)</p>
+            <p className="text-[var(--px-muted)]">--px-radius-control: 0.55rem</p>
+            <p className="text-[var(--px-muted)]">--px-radius-panel: 1rem</p>
+          </div>
+          <div className="rounded-lg bg-[var(--px-surface-raised)] p-3 font-mono">
+            <p className="font-semibold text-[var(--px-ink)]">Z-Index Layers</p>
+            <p className="mt-1 text-[var(--px-muted)]">z-0: Full-bleed BG</p>
+            <p className="text-[var(--px-muted)]">z-10: Hero FG / Cascade</p>
+            <p className="text-[var(--px-muted)]">z-20..50: Glass Nav / Menus / Dialogs</p>
+          </div>
+          <div className="rounded-lg bg-[var(--px-surface-raised)] p-3 font-mono">
+            <p className="font-semibold text-[var(--px-ink)]">Verified Viewports</p>
+            <p className="mt-1 text-[var(--px-muted)]">320 · 390 · 768 px</p>
+            <p className="text-[var(--px-muted)]">1024 · 1440 · 1920 px</p>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

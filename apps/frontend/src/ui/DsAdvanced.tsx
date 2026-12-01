@@ -38,7 +38,9 @@ export function DsProgress({
   max?: number;
   label: string;
 }) {
-  const pct = Math.max(0, Math.min(100, (value / max) * 100));
+  const safeMax = Number.isFinite(max) && max > 0 ? max : 100;
+  const clamped = Math.max(0, Math.min(safeMax, Number.isFinite(value) ? value : 0));
+  const pct = (clamped / safeMax) * 100;
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between text-xs text-[var(--px-muted)]">
@@ -48,13 +50,13 @@ export function DsProgress({
       <div
         role="progressbar"
         aria-label={label}
-        aria-valuenow={value}
+        aria-valuenow={clamped}
         aria-valuemin={0}
-        aria-valuemax={max}
+        aria-valuemax={safeMax}
         className="h-2 w-full overflow-hidden rounded-full bg-[var(--px-surface-raised)]"
       >
         <div
-          className="h-full rounded-full bg-[var(--px-citron)] transition-all duration-[var(--px-duration-state)]"
+          className="h-full rounded-full bg-[var(--px-citron)] transition-all duration-[var(--px-duration-state)] motion-reduce:transition-none"
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -82,7 +84,12 @@ export function DsChip({
       }`}
     >
       {onClick ? (
-        <button type="button" onClick={onClick} className="focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]">
+        <button
+          type="button"
+          aria-pressed={active}
+          onClick={onClick}
+          className="focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
+        >
           {label}
         </button>
       ) : (
@@ -132,16 +139,22 @@ export function DsDrawer({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
+    if (!open) return;
     const el = ref.current;
     if (!el) return;
-    if (open && !el.open) {
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!el.open) {
       if (typeof el.showModal === "function") el.showModal();
       else el.setAttribute("open", "");
-    } else if (!open && el.open) {
-      el.close();
     }
+    return () => {
+      if (el.open) el.close();
+      previousFocusRef.current?.focus();
+      previousFocusRef.current = null;
+    };
   }, [open]);
 
   if (!open) return null;

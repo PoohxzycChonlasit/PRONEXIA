@@ -10,7 +10,8 @@ export function ScrollReveal({
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
-  const [revealed, setRevealed] = useState(true);
+  // Fail-open on SSR / no-JS: content starts visible, then progressively arms only if below viewport.
+  const [state, setState] = useState<"visible" | "armed">("visible");
 
   useEffect(() => {
     const el = ref.current;
@@ -18,27 +19,31 @@ export function ScrollReveal({
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const rect = el.getBoundingClientRect();
-    if (rect.top <= window.innerHeight * 0.95) return;
+    if (rect.top <= window.innerHeight * 0.96) return;
 
+    const raf = requestAnimationFrame(() => setState("armed"));
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
-          setRevealed(true);
+          setState("visible");
           observer.disconnect();
         }
       },
       { rootMargin: "0px 0px -6% 0px", threshold: 0.05 },
     );
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+    };
   }, []);
 
   return (
     <div
       ref={ref}
-      data-scroll-reveal={revealed ? "visible" : "pending"}
-      className={`transition-opacity duration-[var(--px-duration-state)] ease-[var(--px-ease-standard)] ${
-        revealed ? "opacity-100" : "opacity-90"
+      data-scroll-reveal={state}
+      className={`transition-all duration-[var(--px-duration-state)] ease-[var(--px-ease-standard)] motion-reduce:transition-none ${
+        state === "visible" ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
       } ${className}`}
     >
       {children}
