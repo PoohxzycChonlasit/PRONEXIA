@@ -67,7 +67,7 @@ The sequence is owner-approved; each later mission requires a separate execution
 
 **Performance observation:** One matched 120-frame, reduced-motion, idle Home sample at 1440 px measured p50 16.7 ms and p95 16.8 ms both before and after; CDP task duration was 42.8 ms before and 23.1 ms after, with layout and style durations recorded as zero. This is a single local idle sample, not evidence of an improvement, production performance, blur cost under active animation, or field Web Vitals. DB-backed tests, product-wide theme/contrast verification and owner acceptance were not run.
 
-**Next proposed slice:** FE-03 may address Home hero and media only after a separate owner assignment, current asset-rights evidence and its own measured acceptance. Preserve the approved temporary hero placeholder until then. Independent integrated review passed the local source and evidence, without rerunning tests. Publication remains pending under the current turn's no-push instruction; the commit identity must be read from Git.
+**Next proposed slice:** FE-03 may address Home hero and media only after a separate owner assignment, current asset-rights evidence and its own measured acceptance. Preserve the approved temporary hero placeholder until then. Independent integrated review passed the local source and evidence, without rerunning tests. The prior verification turn deferred publication under its no-push instruction; read the current checkpoint and remote identity from Git.
 
 
 ## 1. Product definition and discovery (D003 V0.2)
