@@ -40,11 +40,81 @@ import {
   IconTrash,
   MediaSlot,
 } from "../../../ui";
+import { MaterialSurface } from "../../../components/material";
 import { HeroTransitionCascade } from "../../home/components/HeroTransitionCascade";
+
+const MATERIAL_SPECIMENS = [
+  { id: "a", variant: "satin-ceramic", name: "A · Satin Ceramic", note: "Primary ceramic surface" },
+  { id: "d", variant: "clear-glass", name: "D · Clear Coated Glass", note: "Featured translucent surface" },
+  { id: "e", variant: "pearl-ceramic", name: "E · Pearl Ceramic", note: "Selective emphasis surface" },
+] as const;
 
 export function MaterialsSection() {
   return (
     <div className="space-y-6">
+      <section aria-labelledby="approved-materials-title" className="space-y-3">
+        <div>
+          <h3 id="approved-materials-title" className="text-sm font-semibold text-[var(--px-ink)]">Approved materials · A / D / E</h3>
+          <p className="mt-1 text-xs text-[var(--px-muted)]">Scoped specimens use the shared material primitives. Tab to each control to inspect its keyboard focus treatment.</p>
+        </div>
+        <div className="pxMaterialScope grid min-w-0 gap-3 rounded-xl bg-[var(--mat-canvas)] p-3 text-[var(--mat-ink)] sm:grid-cols-2 sm:p-4 lg:grid-cols-3">
+          {MATERIAL_SPECIMENS.map(({ id, variant, name, note }) => (
+            <div key={id} className="min-w-0 space-y-2">
+              <MaterialSurface
+                variant={variant}
+                density="normal"
+                depth="standard"
+                data-testid={`material-${id}-normal`}
+                className="min-h-36"
+              >
+                <p className="text-xs font-semibold text-[var(--mat-ink)]">{name}</p>
+                <p className="mt-1 min-h-8 text-xs leading-5 text-[var(--mat-ink-secondary)]">{note} · Normal density</p>
+              </MaterialSurface>
+              <MaterialSurface
+                variant={variant}
+                density="compact"
+                depth="subtle"
+                data-testid={`material-${id}-compact`}
+              >
+                <p className="text-xs font-medium text-[var(--mat-ink)]">{name} · Compact</p>
+              </MaterialSurface>
+            </div>
+          ))}
+          <MaterialSurface
+            as="button"
+            type="button"
+            variant="satin-ceramic"
+            density="normal"
+            depth="standard"
+            interactive
+            data-testid="material-interactive-focus"
+            aria-label="ตัวอย่างพื้นผิวโต้ตอบ ใช้ปุ่ม Tab เพื่อตรวจสอบโฟกัส"
+            className="min-h-11 w-full text-left font-sans sm:col-span-2 lg:col-span-3"
+          >
+            <span className="block text-xs font-semibold text-[var(--mat-ink)]">Interactive surface · Keyboard focus</span>
+            <span className="mt-1 block text-xs leading-5 text-[var(--mat-ink-secondary)]">ใช้ Tab เพื่อดูวงโฟกัส และเปิด reduced motion เพื่อตรวจสอบการเคลื่อนไหว</span>
+          </MaterialSurface>
+          <MaterialSurface as="button" type="button" variant="clear-glass" density="compact" interactive data-testid="material-glass-focus" className="min-h-11 w-full text-left sm:col-span-2 lg:col-span-3">
+            <span className="text-xs font-semibold text-[var(--mat-ink)]">D · Interactive glass focus</span>
+          </MaterialSurface>
+          <MaterialSurface variant="satin-ceramic" density="compact" depth="subtle" data-testid="material-subtle-parent" className="sm:col-span-2 lg:col-span-3">
+            <MaterialSurface variant="satin-ceramic" density="compact" depth="standard" data-testid="material-standard-child">
+              <p className="text-xs font-semibold text-[var(--mat-ink)]">Nested standard depth</p>
+            </MaterialSurface>
+          </MaterialSurface>
+          <MaterialSurface
+            variant="clear-glass"
+            density="compact"
+            depth="subtle"
+            transparency="opaque"
+            data-testid="material-d-opaque-fallback"
+            className="sm:col-span-2 lg:col-span-3"
+          >
+            <p className="text-xs font-semibold text-[var(--mat-ink)]">D · Opaque fallback</p>
+            <p className="mt-1 text-xs leading-5 text-[var(--mat-ink-secondary)]">ใช้พื้นผิวทึบเมื่อความโปร่งใสหรือเอฟเฟกต์พื้นหลังไม่พร้อมใช้งาน</p>
+          </MaterialSurface>
+        </div>
+      </section>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <DsCard>
           <p className="text-xs font-mono text-[var(--px-muted)]">Solid Surface · --px-surface</p>

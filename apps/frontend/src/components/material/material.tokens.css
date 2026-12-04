@@ -9,7 +9,7 @@
   --mat-ink: #111312;
   --mat-ink-secondary: #3b403d;
   --mat-ink-muted: #52525b;
-  --mat-focus-ring: #1fb8f9;
+  --mat-focus-ring: #145d7c;
   --mat-contrast-bg: #111312;
 
   /* Exact Owner-Approved Solid Semantic Colors (Zero Gradients) */
@@ -19,6 +19,14 @@
   --mat-inventory: #7127f1;
   --mat-negative: #f42547;
   --mat-neutral: #52525b;
+
+  /* Existing light showcase foregrounds, separate from chart/mark colors. */
+  --mat-revenue-text: #145984;
+  --mat-cost-text: #84450a;
+  --mat-profit-text: #176038;
+  --mat-inventory-text: #56407d;
+  --mat-negative-text: #9f2632;
+  --mat-neutral-text: #52525b;
 
   --mat-radius-sm: 14px;
   --mat-radius-md: 22px;

@@ -1,6 +1,7 @@
 /* PRONEXIA — Shared Material Surface Primitives (A: Satin Ceramic, D: Clear Glass, E: Pearl Ceramic) */
 
 .surface {
+  --mat-outer-shadow: initial;
   position: relative;
   isolation: isolate;
   border-radius: var(--mat-radius-md, 22px);
@@ -17,18 +18,28 @@
   pointer-events: none;
 }
 
-.surface > * {
-  position: relative;
-  z-index: 2;
-}
+.compact { padding: 0.75rem; }
+.normal { padding: 1.25rem; }
+.subtleDepth { --mat-outer-shadow: 0 1px 2px rgba(20, 20, 18, 0.14), 0 5px 10px -6px rgba(20, 20, 18, 0.2); }
 
 .radiusSm { border-radius: var(--mat-radius-sm, 14px); }
 .radiusMd { border-radius: var(--mat-radius-md, 22px); }
 .radiusLg { border-radius: var(--mat-radius-lg, 28px); }
 .radiusPill { border-radius: var(--mat-radius-pill, 9999px); }
 
-.interactive:hover { transform: translateY(-1px); }
-.interactive:active { transform: translateY(1px); }
+.interactive:focus-visible {
+  outline: 3px solid #111312;
+  outline-offset: 3px;
+}
+.interactive:focus-visible::after {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 7px #fff;
+  z-index: 3;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .interactive:not(:disabled):not([aria-disabled="true"]):hover { transform: translateY(-1px); }
+}
+.interactive:not(:disabled):not([aria-disabled="true"]):active { transform: translateY(1px); }
 
 /* A: Satin Ceramic — Default Primary Surface */
 .satinCeramic {
@@ -39,15 +50,14 @@
     inset 2px 0 2px rgba(255, 255, 255, 0.85),
     inset 0 -6px 7px rgba(152, 148, 140, 0.34),
     inset 0 -1.5px 0 rgba(118, 114, 106, 0.48),
-    0 2px 3px rgba(20, 20, 18, 0.14),
-    0 14px 26px -10px rgba(20, 20, 18, 0.22);
+    var(--mat-outer-shadow, 0 2px 3px rgba(20, 20, 18, 0.14), 0 14px 26px -10px rgba(20, 20, 18, 0.22));
 }
 
 .satinCeramic::before {
   background-image:
     radial-gradient(62% 48% at 18% 12%, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0) 68%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E");
-  z-index: 1;
+  z-index: -1;
 }
 
 /* D: Clear Coated Glass — Featured Analytical Visualization Surface */
@@ -60,20 +70,22 @@
     inset 0 0 0 5px rgba(90, 96, 94, 0.22),
     inset 0 -5px 6px rgba(72, 78, 76, 0.32),
     inset 0 -1.5px 0 rgba(56, 62, 60, 0.46),
-    0 3px 5px rgba(16, 18, 17, 0.16),
-    0 20px 36px -12px rgba(16, 18, 17, 0.24);
+    var(--mat-outer-shadow, 0 3px 5px rgba(16, 18, 17, 0.16), 0 20px 36px -12px rgba(16, 18, 17, 0.24));
 }
 
 .clearGlass::before {
   background:
     radial-gradient(50% 24% at 22% 5%, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0) 74%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0) 20%, rgba(17, 24, 20, 0.04) 100%);
-  z-index: 1;
+  z-index: -1;
 }
 
 .clearGlass::after {
   box-shadow: inset 0 -2px 4px rgba(255, 255, 255, 0.75);
-  z-index: 1;
+  z-index: -1;
+}
+.clearGlass.interactive:focus-visible::after {
+  box-shadow: inset 0 -2px 4px rgba(255, 255, 255, 0.75), 0 0 0 2px #fff, 0 0 0 7px #fff;
 }
 
 /* E: Pearl Ceramic — Selective Emphasis */
@@ -84,15 +96,27 @@
     inset 0 2.5px 2px rgba(255, 255, 255, 1),
     inset 0 -6px 8px rgba(142, 140, 134, 0.36),
     inset 0 -1.5px 0 rgba(108, 106, 100, 0.5),
-    0 2px 4px rgba(18, 20, 19, 0.15),
-    0 16px 30px -10px rgba(18, 20, 19, 0.24);
+    var(--mat-outer-shadow, 0 2px 4px rgba(18, 20, 19, 0.15), 0 16px 30px -10px rgba(18, 20, 19, 0.24));
 }
 
 .pearlCeramic::before {
   background:
     radial-gradient(64% 44% at 76% 16%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0) 64%),
     linear-gradient(125deg, rgba(255, 255, 255, 0) 34%, rgba(255, 255, 255, 0.65) 50%, rgba(230, 236, 240, 0.28) 62%, rgba(255, 255, 255, 0) 76%);
-  z-index: 1;
+  z-index: -1;
+}
+
+/* Explicit and automatic opaque paths keep dark foregrounds readable without blur. */
+.clearGlass.opaque {
+  background: linear-gradient(158deg, #fff 0%, #f6f7f6 55%, #eceeed 100%);
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .clearGlass { background: linear-gradient(158deg, #fff 0%, #f6f7f6 55%, #eceeed 100%); }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .clearGlass { background: linear-gradient(158deg, #fff 0%, #f6f7f6 55%, #eceeed 100%); }
 }
 
 /* Localized Contrast-Support Pill (#111312 backing for #1FB8F9, #F9851F, #22C55E, #F42547) */
@@ -111,4 +135,10 @@
   .surface {
     transition: none !important;
   }
+  .interactive:not(:disabled):not([aria-disabled="true"]):hover,
+  .interactive:not(:disabled):not([aria-disabled="true"]):active { transform: none; }
+}
+
+@media (forced-colors: active) {
+  .interactive:focus-visible { outline: 3px solid Highlight; outline-offset: 3px; }
 }

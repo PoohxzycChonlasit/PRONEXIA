@@ -3,6 +3,62 @@ import { expect, test } from "@playwright/test";
 test.use({ baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000" });
 
 test.describe("Design System Workbench (/design-system)", () => {
+  test("material specimens retain independent density, depth, focus and opaque fallback", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/design-system");
+    await page.getByRole("button", { name: /Material System/i }).click();
+    for (const width of [320, 390, 768, 1024, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const id of ["a", "d", "e"]) {
+        const normal = page.getByTestId(`material-${id}-normal`);
+        const compact = page.getByTestId(`material-${id}-compact`);
+        await expect(normal).toBeVisible();
+        await expect(compact).toBeVisible();
+        expect(await normal.evaluate((el) => getComputedStyle(el).paddingTop)).toBe("20px");
+        expect(await compact.evaluate((el) => getComputedStyle(el).paddingTop)).toBe("12px");
+        const normalShadow = await normal.evaluate((el) => getComputedStyle(el).boxShadow);
+        const compactShadow = await compact.evaluate((el) => getComputedStyle(el).boxShadow);
+        expect(normalShadow).toContain("inset");
+        expect(compactShadow).toContain("inset");
+        expect(compactShadow).not.toBe(normalShadow);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+    const opaque = page.getByTestId("material-d-opaque-fallback");
+    const background = await opaque.evaluate((el) => getComputedStyle(el).backgroundImage);
+    expect(background).not.toContain("rgba(");
+    expect(background).toContain("linear-gradient");
+    const normal = page.getByTestId("material-a-normal");
+    const identities = await Promise.all(["a", "d", "e"].map((id) => page.getByTestId(`material-${id}-normal`).evaluate((el) => getComputedStyle(el).backgroundImage)));
+    expect(new Set(identities).size).toBe(3);
+    const nested = page.getByTestId("material-standard-child");
+    expect(await nested.evaluate((el) => getComputedStyle(el).boxShadow)).toBe(await normal.evaluate((el) => getComputedStyle(el).boxShadow));
+    expect(await normal.locator("p").first().evaluate((el) => getComputedStyle(el).position)).toBe("static");
+    const focus = page.getByTestId("material-interactive-focus");
+    const unfocusedShadow = await focus.evaluate((el) => getComputedStyle(el).boxShadow);
+    await page.keyboard.press("Tab");
+    await focus.focus();
+    await expect(focus).toBeFocused();
+    expect(await focus.evaluate((el) => getComputedStyle(el).outlineWidth)).toBe("3px");
+    expect(await focus.evaluate((el) => getComputedStyle(el).boxShadow)).toBe(unfocusedShadow);
+    await focus.hover();
+    expect(await focus.evaluate((el) => getComputedStyle(el).transform)).toBe("none");
+    expect(await focus.evaluate((el) => getComputedStyle(el).transitionDuration)).toBe("0s");
+    const glassFocus = page.getByTestId("material-glass-focus");
+    const glassUnfocused = await glassFocus.evaluate((el) => getComputedStyle(el, "::after").boxShadow);
+    await glassFocus.focus();
+    await expect(glassFocus).toBeFocused();
+    expect(await glassFocus.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
+    const glassFocused = await glassFocus.evaluate((el) => getComputedStyle(el, "::after").boxShadow);
+    expect(glassFocused).toContain("inset");
+    expect(glassFocused).not.toBe(glassUnfocused);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
+    expect(await page.evaluate(() => matchMedia("(prefers-reduced-transparency: reduce)").matches)).toBe(true);
+    expect(await page.getByTestId("material-d-normal").evaluate((el) => getComputedStyle(el).backgroundImage)).not.toContain("rgba(");
+    await cdp.detach();
+  });
+
   test("exposes all 15 categories and verifies interactive keyboard/focus/motion behaviors", async ({ page }) => {
     await page.goto("/design-system");
 

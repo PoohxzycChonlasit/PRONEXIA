@@ -515,4 +515,63 @@ test.describe("Home Experience V2", () => {
     expect(timing.count).toBeGreaterThan(10);
     console.log("FRAME_TIMING_10_TO_01=" + JSON.stringify(timing));
   });
+
+  test("global Home pause disables material indicator transitions and restores them on resume", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${BASE_URL}/`, { waitUntil: "networkidle" });
+    const toggle = page.locator('[data-hero-motion-toggle="desktop"]');
+    const intel = page.locator("#intelligence");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await intel.locator('[data-h02-dot="negative-profit"]').click();
+    const properties = () => intel.locator('[class*="transition-all"]').evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).transitionProperty));
+    expect((await properties()).every((property) => property === "none")).toBe(true);
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect((await properties()).some((property) => property !== "none")).toBe(true);
+  });
+
+  test("Home material text and scenario focus use contrast-safe light-surface foregrounds", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(`${BASE_URL}/`, { waitUntil: "networkidle" });
+    const intel = page.locator("#intelligence");
+    await intel.scrollIntoViewIfNeeded();
+    const transitions = await intel.locator('[class*="transition-all"]').evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).transitionProperty));
+    expect(transitions.length).toBeGreaterThan(0);
+    expect(transitions.every((property) => property === "none")).toBe(true);
+    for (const scenario of ["baseline", "negative-profit", "zero-sales"]) {
+      await intel.locator(`[data-h02-dot="${scenario}"]`).click();
+      const values = await intel.locator('[data-material-variant] [style*="--mat-"]').evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).color));
+      expect(values.length).toBeGreaterThanOrEqual(6);
+      for (const value of values) {
+        const rgb = value.match(/\d+/g)?.slice(0, 3).map(Number);
+        expect(rgb).toHaveLength(3);
+        const luminance = (channels: number[]) => channels.map((channel) => {
+          const v = channel / 255;
+          return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        }).reduce((sum, channel, i) => sum + channel * [0.2126, 0.7152, 0.0722][i], 0);
+        const fg = luminance(rgb!);
+        for (const background of [[233, 231, 226], [234, 232, 227], [255, 255, 255]]) {
+          const bg = luminance(background);
+          expect((Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05)).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+    const dot = intel.locator('[data-h02-dot="baseline"]');
+    await page.keyboard.press("Tab");
+    await dot.focus();
+    await expect(dot).toBeFocused();
+    const outline = await dot.evaluate((node) => ({ color: getComputedStyle(node).outlineColor, width: getComputedStyle(node).outlineWidth }));
+    const channels = outline.color.match(/\d+/g)?.slice(0, 3).map(Number);
+    expect(channels).toHaveLength(3);
+    const luminance = (rgb: number[]) => rgb.map((channel) => {
+      const v = channel / 255;
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    }).reduce((sum, channel, i) => sum + channel * [0.2126, 0.7152, 0.0722][i], 0);
+    const ink = luminance(channels!);
+    const canvas = luminance([234, 232, 227]);
+    expect((Math.max(ink, canvas) + 0.05) / (Math.min(ink, canvas) + 0.05)).toBeGreaterThanOrEqual(3);
+    expect(parseFloat(outline.width)).toBeGreaterThanOrEqual(2);
+  });
 });

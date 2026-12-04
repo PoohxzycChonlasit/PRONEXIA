@@ -112,12 +112,18 @@ export function HomeIntelligenceGrid() {
       : scenario.grossProfitStatus === "ZERO"
         ? SEMANTIC.neutral
         : SEMANTIC.profit;
-  const deltaColor =
+  const gpTextColor =
+    scenario.grossProfitStatus === "NEGATIVE"
+      ? "var(--mat-negative-text)"
+      : scenario.grossProfitStatus === "ZERO"
+        ? "var(--mat-neutral-text)"
+        : "var(--mat-profit-text)";
+  const deltaTextColor =
     scenario.profitDeltaStatus === "NEGATIVE"
-      ? SEMANTIC.negative
+      ? "var(--mat-negative-text)"
       : scenario.profitDeltaStatus === "ZERO"
-        ? SEMANTIC.neutral
-        : SEMANTIC.profit;
+        ? "var(--mat-neutral-text)"
+        : "var(--mat-profit-text)";
 
   // Tile 01: Revenue ECharts (in-place update)
   const revenueChartOption = useMemo<PronexiaEChartsOption>(
@@ -313,7 +319,7 @@ export function HomeIntelligenceGrid() {
               <span
                 data-h02-kpi="revenue"
                 className="text-xl font-bold tabular-nums"
-                style={{ color: SEMANTIC.revenue, textShadow: GLYPH_SHADOW }}
+                style={{ color: "var(--mat-revenue-text)" }}
               >
                 {formatUnsignedThb(scenario.revenueThb)}
               </span>
@@ -330,7 +336,7 @@ export function HomeIntelligenceGrid() {
               <span
                 data-h02-kpi="cogs"
                 className="text-xl font-bold tabular-nums"
-                style={{ color: SEMANTIC.cost, textShadow: GLYPH_SHADOW }}
+                style={{ color: "var(--mat-cost-text)" }}
               >
                 {formatUnsignedThb(scenario.cogsThb)}
               </span>
@@ -347,7 +353,7 @@ export function HomeIntelligenceGrid() {
               <span
                 data-h02-kpi="gp"
                 className="text-xl font-bold tabular-nums"
-                style={{ color: gpColor, textShadow: GLYPH_SHADOW }}
+                style={{ color: gpTextColor }}
               >
                 {formatSignedThb(scenario.grossProfitThb)}
               </span>
@@ -367,9 +373,8 @@ export function HomeIntelligenceGrid() {
                 style={{
                   color:
                     scenario.grossMarginStatus === "UNKNOWN" || scenario.grossMarginStatus === "ZERO"
-                      ? SEMANTIC.neutral
-                      : gpColor,
-                  textShadow: GLYPH_SHADOW,
+                      ? "var(--mat-neutral-text)"
+                      : gpTextColor,
                 }}
               >
                 {scenario.grossMarginStatus === "UNKNOWN"
@@ -380,8 +385,9 @@ export function HomeIntelligenceGrid() {
             <div className="flex flex-col gap-2">
               <div className="h-3 w-full overflow-hidden rounded-full bg-black/10" aria-hidden="true">
                 <div
-                  className="h-full rounded-full transition-all duration-300"
+                  className="h-full rounded-full transition-all duration-300 motion-reduce:transition-none"
                   style={{
+                    transition: effectiveReduced ? "none" : undefined,
                     width: `${marginBarPct.toFixed(1)}%`,
                     backgroundColor: scenario.grossMarginStatus === "NEGATIVE" ? SEMANTIC.negative : SEMANTIC.profit,
                   }}
@@ -389,7 +395,7 @@ export function HomeIntelligenceGrid() {
               </div>
               <div className="flex items-center justify-between text-xs tabular-nums text-[#52525b]">
                 <span>{isTh ? "ส่วนต่างจากกรณีฐาน" : "Delta vs baseline"}</span>
-                <span className="font-bold" style={{ color: deltaColor, textShadow: GLYPH_SHADOW }}>
+                <span className="font-bold" style={{ color: deltaTextColor }}>
                   {scenario.profitDeltaStatus === "ZERO" ? "฿0" : formatSignedThb(scenario.profitDeltaVsBaselineThb)}
                 </span>
               </div>
@@ -404,8 +410,7 @@ export function HomeIntelligenceGrid() {
                 data-h02-feas={scenario.feasibility.status}
                 className="text-base font-bold tabular-nums"
                 style={{
-                  color: scenario.feasibility.status === "FEASIBLE" ? SEMANTIC.profit : SEMANTIC.negative,
-                  textShadow: GLYPH_SHADOW,
+                  color: scenario.feasibility.status === "FEASIBLE" ? "var(--mat-profit-text)" : "var(--mat-negative-text)",
                 }}
               >
                 {scenario.feasibility.status === "FEASIBLE"
@@ -417,19 +422,19 @@ export function HomeIntelligenceGrid() {
               <div className="relative h-3 w-full rounded-full bg-black/10" aria-hidden="true">
                 {scenario.feasibility.status === "FEASIBLE" && (
                   <div
-                    className="absolute inset-y-0 rounded-full bg-[#7127F1] transition-all duration-300"
-                    style={{ left: `${feasLeftPct.toFixed(2)}%`, width: `${feasWidthPct.toFixed(2)}%` }}
+                    className="absolute inset-y-0 rounded-full bg-[#7127F1] transition-all duration-300 motion-reduce:transition-none"
+                    style={{ left: `${feasLeftPct.toFixed(2)}%`, width: `${feasWidthPct.toFixed(2)}%`, transition: effectiveReduced ? "none" : undefined }}
                   />
                 )}
                 <div
                   data-h02-marker="true"
-                  className="absolute -inset-y-1 w-1 -translate-x-1/2 rounded-full bg-[#111312] transition-all duration-300"
-                  style={{ left: `${markerLeftPct.toFixed(2)}%` }}
+                  className="absolute -inset-y-1 w-1 -translate-x-1/2 rounded-full bg-[#111312] transition-all duration-300 motion-reduce:transition-none"
+                  style={{ left: `${markerLeftPct.toFixed(2)}%`, transition: effectiveReduced ? "none" : undefined }}
                 />
               </div>
               <div className="flex items-center justify-between text-xs tabular-nums text-[#52525b]">
                 <span>0</span>
-                <span className="font-semibold" style={{ color: SEMANTIC.inventory, textShadow: GLYPH_SHADOW }}>
+                <span className="font-semibold" style={{ color: "var(--mat-inventory-text)" }}>
                   {scenario.salesQuantity} {isTh ? "ชิ้น" : "units"}
                 </span>
                 <span>{LIVING_FIXED_PARAMS.availableStock}</span>
@@ -454,8 +459,8 @@ export function HomeIntelligenceGrid() {
             <div className="flex flex-col gap-2">
               <div className="h-3 w-full overflow-hidden rounded-full bg-black/10" aria-hidden="true">
                 <div
-                  className="h-full rounded-full bg-[#1FB8F9] transition-all duration-300"
-                  style={{ width: `${sensBarPct.toFixed(1)}%` }}
+                  className="h-full rounded-full bg-[#1FB8F9] transition-all duration-300 motion-reduce:transition-none"
+                  style={{ width: `${sensBarPct.toFixed(1)}%`, transition: effectiveReduced ? "none" : undefined }}
                 />
               </div>
               <div className="flex items-center justify-between text-xs tabular-nums text-[#52525b]">
@@ -483,14 +488,15 @@ export function HomeIntelligenceGrid() {
                   aria-pressed={selected}
                   aria-label={`${item.indexLabel} ${isTh ? item.titleTh : item.titleEn}`}
                   onClick={() => goToIndex(idx, true)}
-                  className="grid size-7 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-[#1fb8f9]"
+                  className="grid size-7 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-[var(--mat-focus-ring)]"
                 >
                   <span
                     aria-hidden="true"
+                    style={{ transition: effectiveReduced ? "none" : undefined }}
                     className={
                       selected
-                        ? "h-2 w-5 rounded-full bg-[#111312] transition-all duration-300"
-                        : "size-2 rounded-full bg-black/25 transition-all duration-300 hover:bg-black/50"
+                        ? "h-2 w-5 rounded-full bg-[#111312] transition-all duration-300 motion-reduce:transition-none"
+                        : "size-2 rounded-full bg-black/25 transition-all duration-300 motion-reduce:transition-none hover:bg-black/50"
                     }
                   />
                 </button>

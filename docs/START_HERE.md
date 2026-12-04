@@ -1,6 +1,14 @@
 # PRONEXIA — Project knowledge entrypoint
 
-## Current mission — PRONEXIA-FE-01 (2026-12-04)
+## Current work — PRONEXIA-FE-02 material foundation (2026-12-04)
+
+The local FE-02 candidate is based on `cf54570fe4ce28d553afc1cea86b0be288c185e6` on `checkpoint/pronexia-current`. The current turn explicitly prohibits push, merge, deployment and FE-03. The material adoption map, scoped implementation, actual results, contrast and performance limits are in [DESIGN](DESIGN.md#fe-02-shared-material-foundation--local-candidate-2026-12-04). The baseline's unrelated generated `next-env.d.ts` change and local artifacts remain outside this work.
+
+Candidate evidence: lint exit 0 (four existing warnings), typecheck exit 0, gateway 97/97, frontend build exit 0, DB-free E2E 38/38 after a documented test-expectation correction; before/after Home and Design System captures cover six requested widths. Source review initially found focus/depth/reduced-motion issues, which were corrected; independent source and final integrated reviews passed the corrections and global-pause fix; the reviewer inspected the candidate and evidence without rerunning tests. DB-backed gates, product-wide contrast/theme qualification, real-user value and owner acceptance remain unverified. Local screenshots and measurements are temporary artifacts. No application activation, database operation, dependency update, merge, push or deployment was performed.
+
+**Continuation:** Preserve the independently reviewed local candidate. Publication must wait until the current turn's no-push restriction no longer applies; do not start FE-03 without a separate owner mission.
+
+## Historical mission — PRONEXIA-FE-01 (2026-12-04)
 
 The owner authorized FE-01 specification reconciliation and documentation publication only. At recovery, canonical branch `checkpoint/pronexia-current`, local HEAD and remote ref all matched `809df26a40c29a123539453ea7f70fd832af2b83`. The existing generated/untracked artifacts and local `apps/frontend/next-env.d.ts` modification are unrelated and must be preserved. [DESIGN](DESIGN.md#authoritative-master-frontend-specification--fe-01-2026-12-04) is the single active Master Frontend Specification, source-to-capability map, ordered FE-01–FE-14 roadmap and proposed FE-02 scope. Later missions need separate execution assignments.
 
