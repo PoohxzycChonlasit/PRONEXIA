@@ -67,6 +67,8 @@ The sequence is owner-approved; each later mission requires a separate execution
 
 **Performance observation:** One matched 120-frame, reduced-motion, idle Home sample at 1440 px measured p50 16.7 ms and p95 16.8 ms both before and after; CDP task duration was 42.8 ms before and 23.1 ms after, with layout and style durations recorded as zero. This is a single local idle sample, not evidence of an improvement, production performance, blur cost under active animation, or field Web Vitals. DB-backed tests, product-wide theme/contrast verification and owner acceptance were not run.
 
+**Focus correction and closure:** The earlier focus shadow stacked two white rings, hiding the dark 3 px outline (root cause). The fix inserts `0 0 0 5px #111312` between them for `.interactive` and clear glass; a rendered sample showed a 3 px `rgb(17,19,18)` band, and the e2e assertions use `expect.poll` to wait out the 170 ms transition. Final lint, typecheck, gateway 97/97 and DB-free e2e 38/38 passed; independent review of the final diff passed. Not audited: other interactive variants with their own focus shadows, and DB-backed gates.
+
 **Next proposed slice:** FE-03 may address Home hero and media only after a separate owner assignment, current asset-rights evidence and its own measured acceptance. Preserve the approved temporary hero placeholder until then. Independent integrated review passed the local source and evidence, without rerunning tests. The prior verification turn deferred publication under its no-push instruction; read the current checkpoint and remote identity from Git.
 
 

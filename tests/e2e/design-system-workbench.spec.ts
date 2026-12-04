@@ -40,6 +40,7 @@ test.describe("Design System Workbench (/design-system)", () => {
     await focus.focus();
     await expect(focus).toBeFocused();
     expect(await focus.evaluate((el) => getComputedStyle(el).outlineWidth)).toBe("3px");
+    await expect.poll(() => focus.evaluate((el) => getComputedStyle(el, "::after").boxShadow)).toContain("rgb(17, 19, 18) 0px 0px 0px 5px");
     expect(await focus.evaluate((el) => getComputedStyle(el).boxShadow)).toBe(unfocusedShadow);
     await focus.hover();
     expect(await focus.evaluate((el) => getComputedStyle(el).transform)).toBe("none");
@@ -49,8 +50,10 @@ test.describe("Design System Workbench (/design-system)", () => {
     await glassFocus.focus();
     await expect(glassFocus).toBeFocused();
     expect(await glassFocus.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
+    await expect.poll(() => glassFocus.evaluate((el) => getComputedStyle(el, "::after").boxShadow)).toContain("rgb(17, 19, 18) 0px 0px 0px 5px");
     const glassFocused = await glassFocus.evaluate((el) => getComputedStyle(el, "::after").boxShadow);
     expect(glassFocused).toContain("inset");
+    expect(glassFocused).toContain("rgb(17, 19, 18) 0px 0px 0px 5px");
     expect(glassFocused).not.toBe(glassUnfocused);
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
