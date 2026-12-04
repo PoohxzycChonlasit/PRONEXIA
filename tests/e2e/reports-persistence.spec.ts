@@ -512,3 +512,70 @@ test("AC07: 21-point F10 boundary payloads pass Next.js gateway -> NestJS -> Pos
     expect(Buffer.byteLength(detailText, "utf8")).toBeLessThan(256 * 1024);
   }
 });
+
+test("PRX-03: feasibility evaluates, saves, opens detail, reuses as fresh draft, cancels delete, and confirms deletion", async ({ page }) => {
+  const title = `Feasibility synthetic ${crypto.randomUUID()}`;
+  await page.goto(DECISION_LAB_URL);
+  const mode = page.getByRole("button", { name: "ประเมินเป้าหมาย" });
+  await mode.click();
+  await expect(mode).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "ใส่ข้อมูลสาธิต" }).click();
+  await expect(page.locator("#feasPrice")).toHaveValue("1800");
+  await expect(page.locator("#feasCost")).toHaveValue("1300");
+  await expect(page.locator("#feasStock")).toHaveValue("150");
+  await expect(page.locator("#feasProfit")).toHaveValue("70000");
+
+  await page.getByRole("button", { name: "คำนวณช่วงจำนวน" }).click();
+  await expect(page.getByTestId("feas-status")).toHaveText("มีช่วงจำนวนที่สอดคล้อง");
+  await expect(page.getByTestId("feas-bounds")).toHaveText("140–150 ชิ้น");
+
+  await page.locator("#feasibility-report-title").fill(title);
+  const saveRespPromise = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/v1/experiments");
+  await page.getByRole("button", { name: "บันทึกรายงาน" }).click();
+  const saveResp = await saveRespPromise;
+  expect([200, 201]).toContain(saveResp.status());
+  const saved = await saveResp.json() as { id: string };
+  cleanupIds.push(saved.id);
+  await expect(page.getByRole("region", { name: "บันทึกผลการวิเคราะห์" }).getByRole("status")).toContainText("บันทึกผลการวิเคราะห์แล้ว");
+
+  await page.getByRole("navigation", { name: "พื้นที่ทำงานหลัก" }).getByRole("link", { name: "รายงาน", exact: true }).click();
+  const row = page.getByRole("row").filter({ hasText: title });
+  await expect(row).toBeVisible({ timeout: 20_000 });
+  await expect(row).toContainText("ประเมินเป้าหมาย");
+  await row.getByRole("link", { name: title }).click();
+  await expect(page.locator("main:visible h1")).toHaveText(title);
+  await expect(page.getByRole("region", { name: "ผลที่บันทึกไว้" })).toContainText("140–150 ชิ้น");
+  await expect(page.getByRole("region", { name: "ผลที่บันทึกไว้" })).toContainText("มีช่วงจำนวนที่สอดคล้อง");
+
+  await page.getByRole("button", { name: "ใช้ข้อมูลนี้เป็นร่างใหม่" }).click();
+  const replaceDialog = page.getByRole("dialog", { name: "แทนที่แบบร่างปัจจุบันหรือไม่" });
+  await expect(replaceDialog).toBeVisible();
+  await replaceDialog.getByRole("button", { name: "แทนที่แบบร่าง" }).click();
+  await expect(page).toHaveURL(DECISION_LAB_URL);
+  await expect(page.getByRole("button", { name: "ประเมินเป้าหมาย" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#feasPrice")).toHaveValue("1800");
+  await expect(page.locator("#feasCost")).toHaveValue("1300");
+  await expect(page.locator("#feasStock")).toHaveValue("150");
+  await expect(page.locator("#feasProfit")).toHaveValue("70000");
+  await expect(page.getByTestId("feas-bounds")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "บันทึกรายงาน" })).toBeDisabled();
+
+  await page.getByRole("button", { name: "คำนวณช่วงจำนวน" }).click();
+  await expect(page.getByTestId("feas-bounds")).toHaveText("140–150 ชิ้น");
+
+  await page.getByRole("navigation", { name: "พื้นที่ทำงานหลัก" }).getByRole("link", { name: "รายงาน", exact: true }).click();
+  await expect(row).toBeVisible({ timeout: 20_000 });
+  await row.getByRole("button", { name: `ลบรายงาน ${title}` }).click();
+  const deleteDialog = page.getByRole("dialog", { name: "ลบรายงานนี้หรือไม่" });
+  await expect(deleteDialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(deleteDialog).toBeHidden();
+  await expect(row).toBeVisible();
+
+  await row.getByRole("button", { name: `ลบรายงาน ${title}` }).click();
+  await expect(deleteDialog).toBeVisible();
+  await deleteDialog.getByRole("button", { name: "ยืนยันลบ" }).click();
+  await expect(row).toHaveCount(0);
+  const cleanupIndex = cleanupIds.indexOf(saved.id);
+  if (cleanupIndex >= 0) cleanupIds.splice(cleanupIndex, 1);
+});

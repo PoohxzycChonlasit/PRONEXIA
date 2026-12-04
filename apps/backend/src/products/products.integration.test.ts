@@ -6,7 +6,7 @@ import { Client } from "pg";
 import type { ProductListResponse, ProductRecord } from "@pronexia/contracts";
 import { AppModule } from "../app.module.js";
 import { loadBackendConfig } from "../config.js";
-import { verifyIsolatedTestTarget } from "../database/test-database-guard.js";
+import { verifyIsolatedTestTarget, withVerifiedTestMigratorClient } from "../database/test-database-guard.js";
 // @ts-expect-error Untyped ESM seed script
 import { SEED_PRODUCTS, runSeed } from "../../../../scripts/seed-products.mjs";
 
@@ -41,17 +41,16 @@ describe.skipIf(!runIntegration)("ProductsController & Seed (isolated real Postg
   });
 
   afterAll(async () => {
-    const migratorUrl = process.env.TEST_MIGRATION_DATABASE_URL;
-    if (migratorUrl && createdIds.length > 0) {
-      const client = new Client({ connectionString: migratorUrl });
-      await client.connect();
-      try {
-        await client.query("DELETE FROM public.products WHERE id = ANY($1::uuid[]) AND seed_key IS NULL", [createdIds]);
-      } finally {
-        await client.end();
+    try {
+      const migratorUrl = process.env.TEST_MIGRATION_DATABASE_URL;
+      if (migratorUrl && createdIds.length > 0) {
+        await withVerifiedTestMigratorClient(migratorUrl, async (client) => {
+          await client.query("DELETE FROM public.products WHERE id = ANY($1::uuid[]) AND seed_key IS NULL", [createdIds]);
+        });
       }
+    } finally {
+      if (app) await app.close();
     }
-    if (app) await app.close();
   });
 
   it("AC07/AC08: seeds 12 demo products idempotently and preserves edits", async () => {

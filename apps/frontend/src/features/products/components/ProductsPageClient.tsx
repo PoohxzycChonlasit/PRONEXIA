@@ -11,10 +11,14 @@ import type {
 } from "@pronexia/contracts";
 import { formatSatangInput, parseThbToSatangString } from "../../../lib/format";
 import { useDraftTransfer } from "../../../components/DraftTransfer";
-import { DsButton, DsDialog, DsNotice } from "../../../components/ds/primitives";
+import { DsButton, DsNotice } from "../../../components/ds/primitives";
+import { DsDialog } from "../../../ui";
 import { buildProductTransferInput, type ProductTransferMode } from "../model/product-transfer";
 import { ProductForm } from "./ProductForm";
 import { ProductTable } from "./ProductTable";
+import { CatalogAnalyticsPanel } from "./CatalogAnalyticsPanel";
+import { PRODUCT_TRANSFER_MODES } from "../model/product-transfer";
+import { formatSatangToThb } from "../../../lib/format";
 
 export function ProductsPageClient() {
   const router = useRouter();
@@ -22,6 +26,8 @@ export function ProductsPageClient() {
 
   const [items, setItems] = useState<ProductRecord[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [cursorStack, setCursorStack] = useState<Array<string | null>>([null]);
+  const [pageSize, setPageSize] = useState<10 | 20 | 50>(10);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [uncertainOutcome, setUncertainOutcome] = useState(false);
@@ -33,6 +39,7 @@ export function ProductsPageClient() {
   const [sortOrder, setSortOrder] = useState<SortDirection>("desc");
 
   const [editorOpen, setEditorOpen] = useState(false);
+  const [analyticsOpen, setAnalyticsOpen] = useState(false);
   const [editing, setEditing] = useState<ProductRecord | null>(null);
   const [sku, setSku] = useState("");
   const [name, setName] = useState("");
@@ -42,6 +49,7 @@ export function ProductsPageClient() {
   const [submitting, setSubmitting] = useState(false);
 
   const [archiveTarget, setArchiveTarget] = useState<ProductRecord | null>(null);
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [transferModes, setTransferModes] = useState<Record<string, ProductTransferMode>>({});
   const [pendingTransfer, setPendingTransfer] = useState<{
     product: ProductRecord;
@@ -52,7 +60,10 @@ export function ProductsPageClient() {
   const pendingCreateIdRef = useRef<string | null>(null);
 
   const loadProducts = useCallback(
-    async (cursor?: string, append = false) => {
+    async (
+      cursor: string | null = null,
+      transition: "reset" | "next" | "prev" = "reset",
+    ) => {
       const seq = ++requestSeq.current;
       setLoading(true);
       setError(null);
@@ -61,7 +72,7 @@ export function ProductsPageClient() {
           status: statusFilter,
           sortBy,
           sortOrder,
-          limit: "20",
+          limit: String(pageSize),
         });
         if (search.trim()) params.set("search", search.trim());
         if (cursor) params.set("cursor", cursor);
@@ -73,8 +84,15 @@ export function ProductsPageClient() {
           return;
         }
         const data = json as ProductListResponse;
-        setItems((prev) => (append ? [...prev, ...data.items] : data.items));
+        setItems(data.items);
         setNextCursor(data.nextCursor);
+        if (transition === "reset") {
+          setCursorStack([null]);
+        } else if (transition === "next") {
+          setCursorStack((prev) => [...prev, cursor]);
+        } else if (transition === "prev") {
+          setCursorStack((prev) => (prev.length > 1 ? prev.slice(0, -1) : [null]));
+        }
         setUncertainOutcome(false);
       } catch {
         if (seq === requestSeq.current) setError("ไม่สามารถเชื่อมต่อคลังสินค้าได้");
@@ -82,12 +100,12 @@ export function ProductsPageClient() {
         if (seq === requestSeq.current) setLoading(false);
       }
     },
-    [search, statusFilter, sortBy, sortOrder],
+    [search, statusFilter, sortBy, sortOrder, pageSize],
   );
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      void loadProducts();
+      void loadProducts(null, "reset");
     }, 0);
     return () => clearTimeout(timer);
   }, [loadProducts]);
@@ -246,7 +264,7 @@ export function ProductsPageClient() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       {error && (
         <div className="space-y-2">
           <DsNotice tone="danger">{error}</DsNotice>
@@ -259,45 +277,179 @@ export function ProductsPageClient() {
       )}
       {statusMessage && <DsNotice tone="success">{statusMessage}</DsNotice>}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-[var(--px-muted)]">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-[var(--px-muted)] sm:text-[13px]">
           คลังสินค้าหลัก · เลือกสินค้าเพื่อส่งเข้า Decision Lab หรือจัดการราคาและต้นทุน
         </p>
-        <DsButton type="button" onClick={openCreate}>
-          เพิ่มสินค้าใหม่
-        </DsButton>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <DsButton
+            type="button"
+            variant="secondary"
+            size="sm"
+            data-testid="products-analytics-toggle"
+            aria-expanded={analyticsOpen}
+            onClick={() => setAnalyticsOpen((open) => !open)}
+          >
+            {analyticsOpen ? "ซ่อน Catalog Analytics" : "Catalog Analytics (หน้าปัจจุบัน)"}
+          </DsButton>
+          <DsButton type="button" variant="citron" size="sm" onClick={openCreate}>
+            เพิ่มสินค้าใหม่
+          </DsButton>
+        </div>
       </div>
 
-      <ProductTable
-        items={items}
-        loading={loading}
-        nextCursor={nextCursor}
-        search={search}
-        statusFilter={statusFilter}
-        sortBy={sortBy}
-        sortOrder={sortOrder}
-        transferModes={transferModes}
-        onSearchChange={setSearch}
-        onStatusFilterChange={setStatusFilter}
-        onSortChange={(f, o) => {
-          setSortBy(f);
-          setSortOrder(o);
-        }}
-        onTransferModeChange={(productId, mode) =>
-          setTransferModes((prev) => ({ ...prev, [productId]: mode }))
-        }
-        onEdit={startEdit}
-        onArchive={setArchiveTarget}
-        onTransfer={requestTransfer}
-        onLoadMore={() => {
-          if (nextCursor) void loadProducts(nextCursor, true);
-        }}
-      />
+      {analyticsOpen && (
+        <CatalogAnalyticsPanel
+          items={items}
+          pageNumber={cursorStack.length}
+          search={search}
+          statusFilter={statusFilter}
+        />
+      )}
+
+      <div className="grid min-w-0 items-start gap-2.5 xl:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="min-w-0">
+          <ProductTable
+            items={items}
+            loading={loading}
+            pageNumber={cursorStack.length}
+            hasPrev={cursorStack.length > 1}
+            hasNext={Boolean(nextCursor)}
+            pageSize={pageSize}
+            search={search}
+            statusFilter={statusFilter}
+            sortBy={sortBy}
+            sortOrder={sortOrder}
+            transferModes={transferModes}
+            onSearchChange={setSearch}
+            onStatusFilterChange={setStatusFilter}
+            onSortChange={(f, o) => {
+              setSortBy(f);
+              setSortOrder(o);
+            }}
+            onPageSizeChange={setPageSize}
+            onTransferModeChange={(productId, mode) =>
+              setTransferModes((prev) => ({ ...prev, [productId]: mode }))
+            }
+            onEdit={startEdit}
+            onArchive={setArchiveTarget}
+            onTransfer={requestTransfer}
+            selectedProductId={(items.find((i) => i.id === selectedProductId) ?? items[0])?.id ?? null}
+            onSelectProduct={setSelectedProductId}
+            onPrevPage={() => {
+              if (cursorStack.length > 1 && !loading) {
+                void loadProducts(cursorStack[cursorStack.length - 2] ?? null, "prev");
+              }
+            }}
+            onNextPage={() => {
+              if (nextCursor && !loading) {
+                void loadProducts(nextCursor, "next");
+              }
+            }}
+          />
+        </div>
+
+        <aside
+          aria-label="ตรวจสอบรายละเอียดสินค้า"
+          data-testid="product-inspector"
+          className="min-w-0 rounded-xl border border-[var(--px-border)] bg-[var(--px-surface)] p-4 [@media(min-width:1280px)_and_(min-height:680px)]:sticky [@media(min-width:1280px)_and_(min-height:680px)]:top-4"
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--px-forest)]">PRODUCT INSPECTOR</p>
+          <h2 className="mt-0.5 text-sm font-semibold text-[var(--px-ink)]">รายละเอียดสินค้าที่เลือก</h2>
+          {items.length === 0 ? (
+            <p className="mt-3 text-xs leading-5 text-[var(--px-muted)]">ยังไม่มีสินค้าที่ตรงเงื่อนไขในหน้านี้</p>
+          ) : (
+            (() => {
+              const activeProduct = items.find((i) => i.id === selectedProductId) ?? items[0]!;
+              return (
+                <div className="mt-3 space-y-3" data-selected-product-id={activeProduct.id}>
+                  <div className="rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-3">
+                    <p data-testid="inspector-product-sku" className="font-mono text-[11px] text-[var(--px-muted)]">{activeProduct.sku}</p>
+                    <p data-testid="inspector-product-name" className="mt-0.5 text-sm font-semibold text-[var(--px-ink)]">{activeProduct.name}</p>
+                    <p className="mt-0.5 text-xs text-[var(--px-muted)]">{activeProduct.category}</p>
+                  </div>
+                  <dl className="divide-y divide-[var(--px-border)] text-xs">
+                    <div className="flex items-center justify-between py-2">
+                      <dt className="text-[var(--px-muted)]">ราคาขาย</dt>
+                      <dd className="font-mono font-semibold tabular-nums text-[var(--px-ink)]">
+                        {formatSatangToThb(activeProduct.unitPriceSatang)}
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between py-2">
+                      <dt className="text-[var(--px-muted)]">ต้นทุนต่อชิ้น</dt>
+                      <dd className="font-mono font-semibold tabular-nums text-[var(--px-ink)]">
+                        {activeProduct.unitCostSatang === null ? "ไม่ทราบ" : formatSatangToThb(activeProduct.unitCostSatang)}
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between py-2">
+                      <dt className="text-[var(--px-muted)]">สถานะ</dt>
+                      <dd className="font-medium text-[var(--px-ink)]">
+                        {activeProduct.archivedAt ? "เก็บถาวร" : "ใช้งาน"}
+                      </dd>
+                    </div>
+                  </dl>
+                  <div className="flex flex-col gap-2 pt-1">
+                    <label className="text-[11px] text-[var(--px-muted)]">
+                      โหมดที่ส่งไป Decision Lab
+                      <select
+                        aria-label={`เลือกโหมดสำหรับ ${activeProduct.sku}`}
+                        value={transferModes[activeProduct.id] ?? "ANALYSIS"}
+                        onChange={(e) => setTransferModes((prev) => ({ ...prev, [activeProduct.id]: e.target.value as ProductTransferMode }))}
+                        className="mt-1 min-h-9 w-full rounded-lg border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-xs text-[var(--px-ink)]"
+                      >
+                        {PRODUCT_TRANSFER_MODES.map((m) => (
+                          <option key={m.value} value={m.value}>
+                            {m.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <DsButton
+                      type="button"
+                      variant="citron"
+                      size="sm"
+                      onClick={() => requestTransfer(activeProduct)}
+                      className="w-full justify-center"
+                    >
+                      ส่งไปวิเคราะห์ใน Decision Lab
+                    </DsButton>
+                    {!activeProduct.archivedAt && (
+                      <div className="grid grid-cols-2 gap-2">
+                        <DsButton
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => startEdit(activeProduct)}
+                          className="w-full justify-center"
+                        >
+                          แก้ไขสินค้านี้
+                        </DsButton>
+                        <DsButton
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setArchiveTarget(activeProduct)}
+                          className="w-full justify-center"
+                        >
+                          เก็บถาวร
+                        </DsButton>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()
+          )}
+        </aside>
+      </div>
 
       <DsDialog
         open={editorOpen}
         ariaLabel={editing ? `แก้ไขสินค้า ${editing.sku}` : "เพิ่มสินค้าใหม่"}
         maxWidthClass="max-w-lg"
+        onClose={() => {
+          if (!submitting) resetForm();
+        }}
       >
         <ProductForm
           editing={editing}
@@ -317,7 +469,13 @@ export function ProductsPageClient() {
         />
       </DsDialog>
 
-      <DsDialog open={Boolean(archiveTarget)} ariaLabel="ยืนยันเก็บถาวรสินค้า">
+      <DsDialog
+        open={Boolean(archiveTarget)}
+        ariaLabel="ยืนยันเก็บถาวรสินค้า"
+        onClose={() => {
+          if (!submitting) setArchiveTarget(null);
+        }}
+      >
         {archiveTarget && (
           <div className="rounded-2xl border border-[var(--px-border)] bg-[var(--px-surface)] p-5 shadow-xl">
             <h3 className="text-base font-semibold text-[var(--px-ink)]">
@@ -338,7 +496,11 @@ export function ProductsPageClient() {
         )}
       </DsDialog>
 
-      <DsDialog open={Boolean(pendingTransfer)} ariaLabel="แทนที่แบบร่างปัจจุบันหรือไม่">
+      <DsDialog
+        open={Boolean(pendingTransfer)}
+        ariaLabel="แทนที่แบบร่างปัจจุบันหรือไม่"
+        onClose={() => setPendingTransfer(null)}
+      >
         {pendingTransfer && (
           <div className="rounded-2xl border border-[var(--px-border)] bg-[var(--px-surface)] p-5 shadow-xl">
             <h3 className="text-base font-semibold text-[var(--px-ink)]">แทนที่แบบร่างปัจจุบันหรือไม่</h3>

@@ -26,6 +26,7 @@ export type MediaSlotProps = {
   focalPoint?: string;
   autoPlay?: boolean;
   alt?: string;
+  hidePlaceholderChrome?: boolean;
   className?: string;
   children?: ReactNode;
 };
@@ -43,12 +44,14 @@ export function MediaSlot({
   focalPoint = "center",
   autoPlay = false,
   alt = "",
+  hidePlaceholderChrome = false,
   className = "",
   children,
 }: MediaSlotProps) {
   const [failedVideoSrc, setFailedVideoSrc] = useState<string | null>(null);
   const [failedImageSrc, setFailedImageSrc] = useState<string | null>(null);
-  const [pausedByUser, setPausedByUser] = useState(() => !autoPlay);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const pausedByUserRef = useRef(!autoPlay);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const showVideo = Boolean(videoSrc) && failedVideoSrc !== videoSrc;
@@ -63,7 +66,7 @@ export function MediaSlot({
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    if (reducedMotion || pausedByUser || !autoPlay) {
+    if (reducedMotion || pausedByUserRef.current || !autoPlay) {
       video.pause();
     }
 
@@ -72,7 +75,7 @@ export function MediaSlot({
       ([entry]) => {
         if (!entry?.isIntersecting) {
           video.pause();
-        } else if (autoPlay && !pausedByUser && !reducedMotion) {
+        } else if (autoPlay && !pausedByUserRef.current && !reducedMotion) {
           void video.play().catch(() => {});
         }
       },
@@ -83,7 +86,7 @@ export function MediaSlot({
       observer.disconnect();
       video.pause();
     };
-  }, [showVideo, autoPlay, pausedByUser]);
+  }, [showVideo, autoPlay]);
 
   const toneClass = hasActiveMedia
     ? "border-[var(--px-border)] bg-[var(--px-canvas)] text-[var(--px-text)]"
@@ -113,28 +116,28 @@ export function MediaSlot({
             playsInline
             preload="metadata"
             style={{ objectPosition: focalPoint }}
-            onPlay={() => setPausedByUser(false)}
-            onPause={() => setPausedByUser(true)}
+            onPlay={() => setIsPlaying(true)}
+            onPause={() => setIsPlaying(false)}
             onError={() => setFailedVideoSrc(videoSrc ?? null)}
             className={`absolute inset-0 h-full w-full ${fitClass}`}
           />
           <button
             type="button"
-            aria-label={pausedByUser ? "เล่นวิดีโอ" : "หยุดวิดีโอชั่วคราว"}
+            aria-label={isPlaying ? "หยุดวิดีโอชั่วคราว" : "เล่นวิดีโอ"}
             onClick={() => {
               const video = videoRef.current;
               if (!video) return;
               if (video.paused) {
-                setPausedByUser(false);
+                pausedByUserRef.current = false;
                 void video.play().catch(() => {});
               } else {
-                setPausedByUser(true);
+                pausedByUserRef.current = true;
                 video.pause();
               }
             }}
             className="absolute bottom-3 right-3 z-20 rounded-md border border-[var(--px-border-strong)] bg-[var(--px-graphite)]/85 px-2.5 py-1 text-[11px] font-medium text-[var(--px-ink)] hover:bg-[var(--px-surface-raised)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]"
           >
-            {pausedByUser ? "Play" : "Pause"}
+            {isPlaying ? "Pause" : "Play"}
           </button>
           {children ? <div className="relative z-10 h-full w-full">{children}</div> : null}
         </>
@@ -152,6 +155,8 @@ export function MediaSlot({
           />
           {children ? <div className="relative z-10 h-full w-full">{children}</div> : null}
         </>
+      ) : hidePlaceholderChrome ? (
+        children ? <div className="relative z-10 h-full w-full">{children}</div> : null
       ) : (
         <>
           <div

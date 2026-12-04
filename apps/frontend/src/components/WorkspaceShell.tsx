@@ -5,12 +5,13 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { DecisionStudio } from "./DecisionStudio";
 import { useDraftTransfer } from "./DraftTransfer";
+import { IconHome, IconLab, IconProducts, IconReports } from "../ui";
 
 const areas = [
-  { href: "/", title: "หน้าแรก", productName: "Home", shortLabel: "H", description: "ภาพรวมตัวอย่างและข้อมูลตัดสินใจ" },
-  { href: "/products", title: "สินค้า", productName: "Products", shortLabel: "ส", description: "คลังสินค้าและต้นทุน" },
-  { href: "/decision-lab", title: "วิเคราะห์", productName: "Decision Lab", shortLabel: "ว", description: "วิเคราะห์และจำลองทางเลือก" },
-  { href: "/reports", title: "รายงาน", productName: "Reports", shortLabel: "ร", description: "ประวัติผลการวิเคราะห์" },
+  { href: "/", title: "หน้าแรก", productName: "Home", Icon: IconHome, description: "ภาพรวมตัวอย่างและข้อมูลตัดสินใจ" },
+  { href: "/products", title: "สินค้า", productName: "Products", Icon: IconProducts, description: "คลังสินค้าและต้นทุน" },
+  { href: "/decision-lab", title: "วิเคราะห์", productName: "Decision Lab", Icon: IconLab, description: "วิเคราะห์และจำลองทางเลือก" },
+  { href: "/reports", title: "รายงาน", productName: "Reports", Icon: IconReports, description: "ประวัติผลการวิเคราะห์" },
 ] as const;
 
 function isActiveArea(href: string, pathname: string) {
@@ -24,7 +25,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
   const { transferRevision } = useDraftTransfer();
   const activeArea = pathname === "/design-system"
-    ? { href: "/design-system", title: "ระบบออกแบบ", productName: "Design System", shortLabel: "D", description: "คลังคอมโพเนนต์และโทเคน" }
+    ? { href: "/design-system", title: "ระบบออกแบบ", productName: "Design System", description: "คลังคอมโพเนนต์และโทเคน" }
     : pathname.startsWith("/reports/") || pathname === "/reports"
       ? areas[3]
       : pathname === "/decision-lab"
@@ -38,7 +39,11 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   return (
     <>
     {!isHome && (
-    <div className="min-h-screen bg-[var(--px-canvas)] text-[var(--px-ink)] md:flex">
+    <div
+      data-testid="workspace-shell"
+      data-sidebar-expanded={String(sidebarExpanded)}
+      className="px-ws-shell min-h-screen bg-[var(--px-canvas)] text-[var(--px-ink)] md:flex md:h-dvh md:overflow-hidden"
+    >
       <a
         href="#workspace-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-[var(--px-citron)] focus:px-4 focus:py-3 focus:font-semibold focus:text-[var(--px-graphite)]"
@@ -46,11 +51,18 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
         ข้ามไปยังเนื้อหาหลัก
       </a>
 
-      <aside className={`hidden shrink-0 border-r border-[var(--px-border)] bg-[var(--px-surface)] text-[var(--px-ink)] md:sticky md:top-0 md:flex md:h-screen md:flex-col ${sidebarExpanded ? "md:w-60" : "md:w-[5.25rem]"}`}>
-        <div className={`flex h-16 items-center border-b border-[var(--px-border)] ${sidebarExpanded ? "justify-between px-3" : "justify-between px-2"}`}>
-          <Link href="/" aria-label="กลับไปยังหน้าแรก PRONEXIA" className="flex min-w-0 items-center gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]">
-            <span aria-hidden="true" className={`grid shrink-0 place-items-center rounded-lg bg-[var(--px-citron)] font-bold text-[var(--px-graphite)] ${sidebarExpanded ? "size-9" : "size-8"}`}>P</span>
-            {sidebarExpanded && <span className="min-w-0"><span className="block text-sm font-bold tracking-[0.12em] text-[var(--px-forest)]">PRONEXIA</span><span className="block text-[10px] text-[var(--px-muted)]">พื้นที่ตัดสินใจค้าปลีก</span></span>}
+      <aside
+        data-testid="workspace-sidebar"
+        className={`px-ws-rail hidden shrink-0 border-r border-[var(--px-border)] text-[var(--px-ink)] transition-[width] duration-200 ease-[var(--px-ease-standard)] motion-reduce:transition-none md:flex md:h-full md:flex-col md:overflow-y-auto md:w-[48px] ${sidebarExpanded ? "lg:w-[168px]" : "lg:w-[48px]"}`}
+      >
+        <div className={`flex h-9 shrink-0 items-center border-b border-[var(--px-border)] ${sidebarExpanded ? "justify-between px-2" : "justify-center gap-1 px-1"}`}>
+          <Link href="/" aria-label="กลับไปยังหน้าแรก PRONEXIA" className="flex min-w-0 items-center gap-1.5 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]">
+            <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded bg-[var(--px-citron)] text-xs font-bold text-[var(--px-graphite)]">P</span>
+            {sidebarExpanded && (
+              <span className="hidden min-w-0 lg:block">
+                <span className="block truncate text-[11px] font-bold tracking-[0.1em] text-[var(--px-forest)]">PRONEXIA</span>
+              </span>
+            )}
           </Link>
           <button
             type="button"
@@ -58,7 +70,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             aria-label={sidebarExpanded ? "ย่อเมนูหลัก" : "ขยายเมนูหลัก"}
             aria-expanded={sidebarExpanded}
             aria-controls="workspace-desktop-navigation"
-            className={`grid shrink-0 place-items-center rounded-md border border-[var(--px-control-border)] text-[var(--px-ink)] hover:bg-[var(--px-surface-raised)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)] ${sidebarExpanded ? "size-9" : "size-8"}`}
+            className="grid size-6 shrink-0 place-items-center rounded border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] text-xs text-[var(--px-ink)] transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)] motion-reduce:transition-none"
           >
             <span aria-hidden="true">{sidebarExpanded ? "‹" : "›"}</span>
           </button>
@@ -66,48 +78,66 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
 
         <nav
           id="workspace-desktop-navigation"
-          className={sidebarExpanded ? "space-y-1 p-3" : "space-y-1 p-2"}
+          className={sidebarExpanded ? "flex-1 space-y-0.5 overflow-y-auto px-1.5 py-1.5" : "flex-1 space-y-0.5 overflow-y-auto px-1 py-1.5"}
           aria-label="พื้นที่ทำงานหลัก"
         >
           {areas.map((area) => {
             const active = isActiveArea(area.href, pathname);
+            const Icon = area.Icon;
             return (
               <Link
                 key={area.href}
                 href={area.href}
                 aria-label={area.title}
                 aria-current={active ? "page" : undefined}
-                title={sidebarExpanded ? undefined : area.title}
-                className={`block rounded-lg border px-3 py-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)] ${sidebarExpanded ? "" : "text-center"} ${active ? "border-[var(--px-forest)]/30 bg-[var(--px-surface-raised)] text-[var(--px-forest)] shadow-2xs" : "border-transparent text-[var(--px-text)] hover:bg-[var(--px-surface-raised)]"}`}
+                title={sidebarExpanded ? undefined : `${area.title} (${area.productName})`}
+                className={`group relative flex items-center rounded border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)] motion-reduce:transition-none ${
+                  sidebarExpanded ? "gap-2 px-2 py-1" : "justify-center p-1.5"
+                } ${
+                  active
+                    ? "border-[#d8f6753b] bg-[#d8f67512] text-[var(--px-citron)] shadow-2xs"
+                    : "border-transparent text-[var(--px-muted)] hover:bg-[var(--px-surface-raised)]/80 hover:text-[var(--px-ink)]"
+                }`}
               >
-                <span className="block text-sm font-semibold">{sidebarExpanded ? area.title : area.shortLabel}</span>
-                {sidebarExpanded && <span className="mt-0.5 block text-xs text-[var(--px-muted)]">{area.productName} · {area.description}</span>}
+                <Icon
+                  size={15}
+                  className={`shrink-0 ${active ? "text-[var(--px-citron)]" : "text-[var(--px-muted)] group-hover:text-[var(--px-ink)]"}`}
+                />
+                {sidebarExpanded && (
+                  <span className="hidden min-w-0 flex-1 truncate text-[13px] font-medium lg:block">{area.title}</span>
+                )}
               </Link>
             );
           })}
         </nav>
 
         {sidebarExpanded && (
-          <p className="mt-auto border-t border-[var(--px-border)] px-4 py-4 text-xs leading-6 text-[var(--px-muted)]">
-            ใช้ตัวเลขที่ระบุเพื่อเปรียบเทียบทางเลือก<br />ไม่ใช่ระบบพยากรณ์ยอดขาย
+          <p className="mt-auto hidden shrink-0 border-t border-[var(--px-border)] px-2 py-1.5 text-[10px] leading-3.5 text-[var(--px-muted)] lg:block">
+            <span aria-hidden="true" className="mr-1 inline-block size-1.5 rounded-full bg-[var(--px-profit)]" />
+            จำลองทางเลือกในเครื่อง
           </p>
         )}
       </aside>
 
-      <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-20 border-b border-[var(--px-border)] bg-[var(--px-surface)] text-[var(--px-ink)]">
-          <div className="flex h-14 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-            <Link href="/" aria-label="กลับไปยังหน้าแรก PRONEXIA" className="rounded-sm font-bold tracking-[0.12em] text-[var(--px-forest)] md:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <header
+          data-testid="workspace-toolbar"
+          className="px-ws-toolbar sticky top-0 z-30 shrink-0 border-b border-[var(--px-border)] bg-[var(--px-surface)] text-[var(--px-ink)] md:static"
+        >
+          <div className="flex h-9 items-center justify-between gap-2 px-3 sm:px-4">
+            <Link href="/" aria-label="กลับไปยังหน้าแรก PRONEXIA" className="rounded-sm text-xs font-bold tracking-[0.12em] text-[var(--px-forest)] md:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]">
               PRONEXIA
             </Link>
-            <p className="hidden min-w-0 text-sm font-semibold md:block">
-              {activeArea.title}<span className="ml-2 font-normal text-[var(--px-muted)]">{activeArea.productName}</span>
+            <p className="hidden min-w-0 items-baseline gap-2 text-xs font-semibold md:flex">
+              <span className="truncate">{activeArea.title}</span>
+              <span className="truncate text-[11px] font-normal text-[var(--px-muted)]">{activeArea.productName}</span>
             </p>
-            <span className="ml-auto rounded-full border border-[var(--px-border)] px-2.5 py-1 text-[11px] font-medium text-[var(--px-forest)]">
+            <span className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-2 py-0.5 text-[10px] font-medium text-[var(--px-forest)]">
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-[var(--px-citron)]" />
               พื้นที่ทำงานในเครื่อง
             </span>
           </div>
-          <nav className="flex gap-1 overflow-x-auto border-t border-[var(--px-border)] px-3 py-2 md:hidden" aria-label="พื้นที่ทำงานหลัก">
+          <nav className="flex gap-1 overflow-x-auto border-t border-[var(--px-border)] bg-[var(--px-surface)] px-2 py-1 md:hidden" aria-label="พื้นที่ทำงานหลัก">
             {areas.map((area) => {
               const active = isActiveArea(area.href, pathname);
               return (
@@ -116,7 +146,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                   href={area.href}
                   aria-label={area.title}
                   aria-current={active ? "page" : undefined}
-                  className={`min-h-10 shrink-0 rounded-md px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)] ${active ? "bg-[var(--px-surface-raised)] text-[var(--px-forest)]" : "text-[var(--px-text)] hover:bg-[var(--px-surface-raised)]"}`}
+                  className={`inline-flex min-h-8 shrink-0 items-center rounded px-2.5 py-1 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)] ${active ? "bg-[var(--px-surface-raised)] text-[var(--px-citron)]" : "text-[var(--px-text)] hover:bg-[var(--px-surface-raised)]"}`}
                 >
                   {area.title}
                 </Link>
@@ -125,7 +155,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
           </nav>
         </header>
 
-        <div id="workspace-content" tabIndex={-1} className="min-w-0">
+        <div id="workspace-content" tabIndex={-1} className="min-h-0 min-w-0 flex-1 md:overflow-y-auto">
           {pathname === "/decision-lab" ? <DecisionStudio key={transferRevision} /> : null}
           {children}
         </div>

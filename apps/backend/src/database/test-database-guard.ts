@@ -235,3 +235,66 @@ export async function verifyIsolatedTestTarget(connectionString: string, expecte
     await client.end().catch(() => undefined);
   }
 }
+
+export type MigratorIdentitySnapshot = {
+  database: string;
+  user_name: string;
+  host: string | null;
+  port: number;
+  is_superuser: boolean;
+  can_create_db: boolean;
+  can_create_role: boolean;
+  can_connect_test: boolean;
+  can_connect_dev: boolean;
+};
+
+/** Pure migrator-role identity check for isolated test cleanup. */
+export function assertIsolatedTestMigratorIdentity(row: MigratorIdentitySnapshot | undefined): void {
+  if (
+    !row ||
+    row.database !== EXPECTED_DATABASE ||
+    row.user_name !== EXPECTED_MIGRATOR ||
+    row.host?.split("/")[0] !== EXPECTED_HOST ||
+    row.port !== EXPECTED_PORT ||
+    row.is_superuser ||
+    row.can_create_db ||
+    row.can_create_role ||
+    !row.can_connect_test ||
+    row.can_connect_dev
+  ) {
+    throw new Error("Refusing migrator cleanup: connected PostgreSQL identity does not match isolated pronexia_test_migrator");
+  }
+}
+
+/**
+ * Validates TEST_MIGRATION_DATABASE_URL, verifies live PostgreSQL identity on
+ * the same connection, and executes the callback only if the target is the
+ * isolated pronexia_test database as non-superuser pronexia_test_migrator.
+ */
+export async function withVerifiedTestMigratorClient<T>(
+  connectionString: string,
+  operation: (client: Client) => Promise<T>,
+): Promise<T> {
+  assertTestDatabaseUrl(connectionString, EXPECTED_MIGRATOR);
+  const client = new Client({ connectionString, connectionTimeoutMillis: 3000 });
+  try {
+    await client.connect();
+    const result = await client.query<MigratorIdentitySnapshot>(`
+      SELECT current_database() AS database,
+             current_user AS user_name,
+             inet_server_addr()::text AS host,
+             inet_server_port() AS port,
+             role.rolsuper AS is_superuser,
+             role.rolcreatedb AS can_create_db,
+             role.rolcreaterole AS can_create_role,
+             has_database_privilege(current_user, 'pronexia_test', 'CONNECT') AS can_connect_test,
+             has_database_privilege(current_user, 'pronexia_dev', 'CONNECT') AS can_connect_dev
+        FROM pg_roles role
+       WHERE role.rolname = current_user
+    `);
+    assertIsolatedTestMigratorIdentity(result.rows[0]);
+    return await operation(client);
+  } finally {
+    await client.end().catch(() => undefined);
+  }
+}

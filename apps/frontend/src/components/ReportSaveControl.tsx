@@ -95,25 +95,27 @@ export function ReportSaveControl({ envelope, canSave, idPrefix, onEvaluationMis
   const requestPending = pendingSave !== null;
 
   return (
-    <section className="mt-5 min-w-0 rounded-xl border border-[var(--px-border)] bg-[var(--px-surface)] p-4 sm:p-5" aria-labelledby={`${idPrefix}-save-report-title`}>
-      <h3 id={`${idPrefix}-save-report-title`} className="text-base font-semibold text-[var(--px-ink)]">บันทึกผลการวิเคราะห์</h3>
-      <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--px-muted)]">บันทึกเมื่อคุณเลือกเท่านั้น รายงานเก็บภาพข้อมูลและผลที่คำนวณไว้ ณ เวลานั้น</p>
-      {pendingSave?.status === "SAVING" && <DsNotice className="mt-3" tone="neutral">กำลังบันทึกผลชุดที่เลือกไว้…</DsNotice>}
-      {pendingSave?.status === "UNKNOWN" && <DsNotice className="mt-3 break-words" tone="warning" role="alert">{lastSaveOutcome?.status === "UNKNOWN" && lastSaveOutcome.sourceRequestId === pendingSave.intent.evaluation.requestId ? lastSaveOutcome.message : "ไม่ทราบว่าบันทึกสำเร็จหรือไม่ โปรดลองส่งคำขอเดิมอีกครั้ง"}{pendingSave.intent.evaluation.requestId !== activeRequestId ? " (คำขอจากผลชุดก่อนหน้า)" : ""}</DsNotice>}
-      {validationError && <DsNotice className="mt-3 break-words" tone="danger">{validationError}</DsNotice>}
-      {!pendingSave && lastSaveOutcome?.status === "FAILED" && <DsNotice className="mt-3 break-words" tone="danger">{lastSaveOutcome.message}{lastSaveOutcome.sourceRequestId !== activeRequestId ? " (ผลชุดก่อนหน้า)" : ""}</DsNotice>}
-      {!pendingSave && lastSaveOutcome?.status === "SAVED" && <DsNotice className="mt-3 break-words" tone="success">บันทึกผลการวิเคราะห์แล้ว · <Link className="text-[var(--px-forest)] underline underline-offset-4 hover:text-[var(--px-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]" href={`/reports/${lastSaveOutcome.recordId}`}>เปิดรายงาน</Link></DsNotice>}
-      {!pendingSave && lastSaveOutcome?.status === "SAVED" && lastSaveOutcome.sourceRequestId !== activeRequestId && <p className="mt-2 text-sm leading-6 text-[var(--px-muted)]">รายงานที่บันทึกเป็นผลชุดก่อนหน้า การแก้ไขปัจจุบันยังไม่ถูกบันทึก</p>}
-      {pendingSave?.status === "UNKNOWN" && retryIntent && <DsButton type="button" variant="secondary" onClick={() => void send(retryIntent)} className="mt-3 min-h-11 rounded-lg px-4">ส่งคำขอบันทึกเดิมอีกครั้ง</DsButton>}
-      <fieldset disabled={pendingSave?.status === "SAVING"} className="mt-4 flex min-w-0 flex-col gap-2 border-0 p-0 sm:flex-row sm:items-end">
+    <section className="mt-2.5 min-w-0 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-3" aria-labelledby={`${idPrefix}-save-report-title`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+        <h3 id={`${idPrefix}-save-report-title`} className="text-xs font-semibold text-[var(--px-ink)]">บันทึกผลการวิเคราะห์</h3>
+        <p className="text-[11px] text-[var(--px-muted)]">บันทึกเมื่อคุณเลือกเท่านั้น · เก็บภาพข้อมูลและผล ณ เวลานั้น</p>
+      </div>
+      {pendingSave?.status === "SAVING" && <DsNotice className="mt-2" tone="neutral">กำลังบันทึกผลชุดที่เลือกไว้…</DsNotice>}
+      {pendingSave?.status === "UNKNOWN" && <DsNotice className="mt-2 break-words" tone="warning" role="alert">{lastSaveOutcome?.status === "UNKNOWN" && lastSaveOutcome.sourceRequestId === pendingSave.intent.evaluation.requestId ? lastSaveOutcome.message : "ไม่ทราบว่าบันทึกสำเร็จหรือไม่ โปรดลองส่งคำขอเดิมอีกครั้ง"}{pendingSave.intent.evaluation.requestId !== activeRequestId ? " (คำขอจากผลชุดก่อนหน้า)" : ""}</DsNotice>}
+      {validationError && <DsNotice className="mt-2 break-words" tone="danger">{validationError}</DsNotice>}
+      {!pendingSave && lastSaveOutcome?.status === "FAILED" && <DsNotice className="mt-2 break-words" tone="danger">{lastSaveOutcome.message}{lastSaveOutcome.sourceRequestId !== activeRequestId ? " (ผลชุดก่อนหน้า)" : ""}</DsNotice>}
+      {!pendingSave && lastSaveOutcome?.status === "SAVED" && <DsNotice className="mt-2 break-words" tone="success">บันทึกผลการวิเคราะห์แล้ว · <Link className="text-[var(--px-forest)] underline underline-offset-4 hover:text-[var(--px-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]" href={`/reports/${lastSaveOutcome.recordId}`}>เปิดรายงาน</Link></DsNotice>}
+      {!pendingSave && lastSaveOutcome?.status === "SAVED" && lastSaveOutcome.sourceRequestId !== activeRequestId && <p className="mt-1.5 text-xs text-[var(--px-muted)]">รายงานที่บันทึกเป็นผลชุดก่อนหน้า การแก้ไขปัจจุบันยังไม่ถูกบันทึก</p>}
+      {pendingSave?.status === "UNKNOWN" && retryIntent && <DsButton type="button" variant="secondary" size="sm" onClick={() => void send(retryIntent)} className="mt-2 rounded px-3">ส่งคำขอบันทึกเดิมอีกครั้ง</DsButton>}
+      <fieldset disabled={pendingSave?.status === "SAVING"} className="mt-2 flex min-w-0 flex-col gap-2 border-0 p-0 sm:flex-row sm:items-end">
         <div className="min-w-0 flex-1">
-          <DsInput id={`${idPrefix}-report-title`} name={`${idPrefix}-report-title`} label={<>ชื่อรายงาน <span className="font-normal text-[var(--px-muted)]">(ไม่บังคับ)</span></>} type="text" autoComplete="off" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} placeholder="ตั้งชื่อรายงาน…" className="min-h-11 rounded-lg bg-[var(--px-surface-raised)]" />
+          <DsInput id={`${idPrefix}-report-title`} name={`${idPrefix}-report-title`} label={<>ชื่อรายงาน <span className="font-normal text-[var(--px-muted)]">(ไม่บังคับ)</span></>} type="text" autoComplete="off" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} placeholder="ตั้งชื่อรายงาน…" className="rounded bg-[var(--px-surface-raised)]" />
         </div>
-        <DsButton type="button" variant="citron" disabled={!envelope || !canSave || requestPending} aria-busy={pendingSave?.status === "SAVING"} onClick={saveCurrent} className="min-h-11 w-full shrink-0 rounded-lg px-4 py-2 sm:w-auto">
+        <DsButton type="button" variant="citron" size="md" disabled={!envelope || !canSave || requestPending} aria-busy={pendingSave?.status === "SAVING"} onClick={saveCurrent} className="w-full shrink-0 rounded px-3.5 sm:w-auto">
           {pendingSave?.status === "SAVING" && pendingSave.intent.evaluation.requestId === activeRequestId ? "กำลังบันทึก…" : "บันทึกรายงาน"}
         </DsButton>
       </fieldset>
-      {!canSave && <p className="mt-2 text-sm leading-6 text-[var(--px-muted)]">ต้องคำนวณผลที่ยังเป็นปัจจุบันก่อน จึงจะบันทึกได้</p>}
+      {!canSave && <p className="mt-1.5 text-[11px] text-[var(--px-muted)]">ต้องคำนวณผลที่ยังเป็นปัจจุบันก่อน จึงจะบันทึกได้</p>}
     </section>
   );
 }

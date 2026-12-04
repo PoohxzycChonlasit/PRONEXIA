@@ -4,7 +4,7 @@ import { ReportsWorkspace } from "../../components/ReportsWorkspace";
 
 export default function ReportsPage() {
   return (
-    <main className="mx-auto w-full max-w-[var(--px-content-wide)] px-4 pt-6 sm:px-6 lg:px-8">
+    <main className="mx-auto w-full max-w-[1680px] px-2.5 pt-2 sm:px-4">
       <PageHeader
         title="รายงานที่บันทึกไว้ (Reports)"
         description="เปิดดูผลวิเคราะห์ย้อนหลัง นำแบบร่างกลับมาใช้ใหม่ หรือลบรายงานที่ไม่ต้องการ"

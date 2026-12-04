@@ -1,0 +1,403 @@
+.workflowComposition {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(270px, 0.88fr);
+  align-items: center;
+  gap: clamp(24px, 4vw, 58px);
+  border-top: 1px solid #cbd0ca;
+  padding-block: clamp(28px, 4.5vw, 54px);
+}
+
+.workflowStage,
+.workflowStory {
+  min-width: 0;
+}
+
+.windowSelector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 13px;
+}
+
+.windowSelectorButton {
+  min-height: 44px;
+  border: 1px solid #aeb8ae;
+  border-radius: 999px;
+  background: #f4f3ef;
+  color: #26352b;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 650;
+  padding: 0 15px;
+  transition: transform 150ms ease, color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+  touch-action: manipulation;
+}
+
+.windowSelectorButton:hover {
+  transform: translateY(-1px);
+  background: #fff;
+}
+
+.windowSelectorButton[aria-pressed="true"] {
+  border-color: #315f49;
+  background: #315f49;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 3px 8px rgba(17,37,25,.18);
+  color: #fff;
+}
+
+.windowSelectorButton:focus-visible,
+.workflowLink:focus-visible {
+  outline: 3px solid #145d7c;
+  outline-offset: 3px;
+}
+
+.windowFigure {
+  min-width: 0;
+  margin: 0;
+}
+
+.windowCanvas {
+  position: relative;
+  isolation: isolate;
+  min-height: clamp(310px, 32vw, 430px);
+  overflow: clip;
+  border: 1px solid rgba(49,95,73,.16);
+  border-radius: 24px;
+  background:
+    radial-gradient(90% 80% at 20% 10%, rgba(255,255,255,.97) 0%, rgba(255,255,255,0) 72%),
+    linear-gradient(145deg, #eeede8, #e1e0da);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.95), inset 0 -4px 8px rgba(94,99,91,.16), 0 12px 28px rgba(17,37,25,.12);
+}
+
+.appWindow {
+  position: absolute;
+  overflow: hidden;
+  border: 1px solid rgba(17, 19, 18, 0.2);
+  border-radius: 15px;
+  background: rgba(255,255,255,.98);
+  box-shadow: 0 14px 28px rgba(17, 19, 18, 0.16), 0 2px 6px rgba(17, 19, 18, 0.08), inset 0 1px 0 rgba(255,255,255,.96);
+  color: #17251c;
+  opacity: .72;
+  transition: transform 180ms ease, opacity 180ms ease, box-shadow 180ms ease;
+}
+
+.productWindow {
+  z-index: 1;
+  top: 5%;
+  left: 2%;
+  width: 68%;
+  transform: rotate(-2deg) scale(.94);
+  transform-origin: top left;
+}
+
+.reportWindow {
+  z-index: 2;
+  top: 10%;
+  right: 1%;
+  width: 64%;
+  transform: rotate(1.4deg) scale(.94);
+  transform-origin: top right;
+}
+
+.decisionWindow {
+  z-index: 3;
+  top: 29%;
+  left: 10%;
+  width: 82%;
+  transform: rotate(-.5deg) scale(.95);
+  transform-origin: center;
+}
+
+.activeWindow {
+  z-index: 5;
+  opacity: 1;
+  transform: translateY(-4px) scale(1);
+  border-color: rgba(49,95,73,.5);
+  box-shadow: 0 22px 40px rgba(17,37,25,.24), 0 3px 8px rgba(17,37,25,.12), inset 0 1px 0 rgba(255,255,255,.98);
+}
+
+.titlebar {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid #e0e4de;
+  background: linear-gradient(180deg, #fff, #f4f5f1);
+  padding: 9px 12px;
+}
+
+.titlebarLabel {
+  overflow: hidden;
+  color: #24352a;
+  font-size: .64rem;
+  font-weight: 750;
+  letter-spacing: .045em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sampleTag {
+  flex: 0 0 auto;
+  border: 1px solid #c4d0c5;
+  border-radius: 999px;
+  background: #edf2ed;
+  color: #315f49;
+  font-size: .54rem;
+  font-weight: 750;
+  letter-spacing: .04em;
+  padding: 3px 7px;
+}
+
+.windowBody {
+  padding: clamp(12px, 1.5vw, 20px);
+}
+
+.windowEyebrow {
+  margin: 0;
+  color: #52705c;
+  font-size: .58rem;
+  font-weight: 700;
+}
+
+.windowHeading {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 7px;
+  font-size: .88rem;
+  font-weight: 750;
+}
+
+.windowMeta {
+  color: #626963;
+  font-size: .56rem;
+  font-weight: 550;
+  text-align: right;
+}
+
+.productFields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 15px 0 0;
+  border-top: 1px solid #e3e6e2;
+  padding-top: 12px;
+}
+
+.productFields dt,
+.caseLabel {
+  color: #626963;
+  font-size: .6rem;
+  line-height: 1.4;
+}
+
+.productFields dd {
+  margin: 3px 0 0;
+  color: #17251c;
+  font-size: clamp(.9rem, 1.3vw, 1.15rem);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 1px rgba(17,19,18,.14);
+}
+
+.reportTitle {
+  margin: 7px 0 0;
+  font-size: .86rem;
+  font-weight: 700;
+}
+
+.unsavedNote {
+  margin: 5px 0 0;
+  color: #4f5c53;
+  font-size: .64rem;
+  line-height: 1.5;
+}
+
+.reportFlow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 12px 0 0;
+  color: #315f49;
+  font-size: .61rem;
+  font-weight: 650;
+}
+
+.reportFlow span {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: #eef2ed;
+  padding: 5px 7px;
+}
+
+.decisionCases {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 12px;
+}
+
+.caseColumn {
+  min-width: 0;
+  border-left: 2px solid #b9c5bb;
+  padding-left: 9px;
+}
+
+.caseColumn:last-child { border-left-color: #315f49; }
+
+.caseInputs {
+  margin: 4px 0 0;
+  color: #454b46;
+  font-size: .65rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.caseProfit {
+  display: block;
+  margin-top: 7px;
+  color: #24543d;
+  font-size: clamp(.9rem, 1.35vw, 1.15rem);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 1px rgba(17,19,18,.16);
+}
+
+.decisionNote {
+  margin: 10px 0 0;
+  border-top: 1px solid #e3e6e2;
+  padding-top: 8px;
+  color: #515b54;
+  font-size: .62rem;
+  line-height: 1.5;
+}
+
+.syntheticDisclosure {
+  margin: 9px 0 0;
+  color: #515b54;
+  font-size: .72rem;
+  line-height: 1.5;
+}
+
+.workflowStory {
+  border-left: 1px solid #cbd0ca;
+  padding: 5px 0 5px clamp(0px, 2.5vw, 34px);
+}
+
+.workflowEyebrow {
+  margin: 0;
+  color: #315f49;
+  font: 700 .68rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: .04em;
+}
+
+.workflowStoryTitle {
+  margin: 9px 0 0;
+  color: #17251c;
+  font-size: clamp(1.45rem, 2.6vw, 2.3rem);
+  font-weight: 700;
+  line-height: 1.22;
+  text-wrap: balance;
+}
+
+.workflowStoryBody {
+  max-width: 42rem;
+  margin: 12px 0 0;
+  color: #454b46;
+  font-size: .94rem;
+  line-height: 1.75;
+}
+
+.decisionModeList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+  margin: 18px 0 0;
+  padding: 13px 0 0;
+  border-top: 1px solid #cbd0ca;
+  list-style: none;
+}
+
+.decisionModeList li {
+  display: flex;
+  min-width: 0;
+  gap: 8px;
+  color: #344338;
+  font-size: .77rem;
+  line-height: 1.5;
+}
+
+.decisionModeList li span {
+  flex: 0 0 auto;
+  color: #626963;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: .65rem;
+}
+
+.workflowLink {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  border-bottom: 1px solid #315f49;
+  color: #24543d;
+  font-size: .88rem;
+  font-weight: 750;
+  text-underline-offset: 4px;
+}
+
+@media (max-width: 920px) {
+  .workflowComposition {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+
+  .workflowStory {
+    border-top: 1px solid #cbd0ca;
+    border-left: 0;
+    padding: 22px 0 0;
+  }
+
+  .windowCanvas { min-height: clamp(290px, 55vw, 410px); }
+}
+
+@media (max-width: 560px) {
+  .windowSelector {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .windowSelectorButton {
+    min-width: 0;
+    padding-inline: 7px;
+    font-size: .74rem;
+  }
+
+  .windowCanvas {
+    min-height: 330px;
+    border-radius: 18px;
+  }
+
+  .productWindow { top: 4%; left: 1%; width: 82%; }
+  .reportWindow { top: 9%; right: 0; width: 78%; }
+  .decisionWindow { top: 29%; left: 3%; width: 94%; }
+  .windowBody { padding: 11px; }
+  .productFields { gap: 6px; }
+  .productFields dt { font-size: .55rem; }
+  .windowHeading { font-size: .78rem; }
+  .windowMeta { font-size: .5rem; }
+  .decisionModeList { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .windowSelectorButton,
+  .appWindow {
+    transition: none;
+  }
+}

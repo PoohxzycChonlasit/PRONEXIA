@@ -10,6 +10,7 @@ import {
   type HistoryResponse,
 } from "@pronexia/contracts";
 import { DsButton, DsNotice } from "./ds/primitives";
+import { ReportDetail } from "./ReportDetail";
 
 const MODE_LABELS = { ANALYSIS: "วิเคราะห์การเงิน", COMPARISON: "เปรียบเทียบทางเลือก", FEASIBILITY: "ประเมินเป้าหมาย", INVERSE_PRICING: "หาราคาตามเป้ากำไร", SENSITIVITY: "วิเคราะห์ความอ่อนไหว" };
 const dateFormat = new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" });
@@ -25,7 +26,17 @@ export function ReportsWorkspace() {
   const [deleteMessage, setDeleteMessage] = useState<string | null>(null);
   const [deleteUnknown, setDeleteUnknown] = useState(false);
   const [deleteOutcome, setDeleteOutcome] = useState<string | null>(null);
+  const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
+  const [isDesktopMasterDetail, setIsDesktopMasterDetail] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1280px)");
+    const update = () => setIsDesktopMasterDetail(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
   const listTitleRef = useRef<HTMLHeadingElement>(null);
   const activeLoadRef = useRef<AbortController | null>(null);
   const loadRevisionRef = useRef(0);
@@ -122,14 +133,15 @@ export function ReportsWorkspace() {
   return (
     <div className="min-h-[calc(100vh-12rem)] bg-[var(--px-canvas)] text-[var(--px-ink)]">
 
-      <section className="mx-auto w-full max-w-6xl min-w-0 px-4 pb-10 sm:px-6 lg:px-8" aria-labelledby="reports-list-title">
-        <div className="overflow-hidden rounded-xl border border-[var(--px-border)] bg-[var(--px-surface)] shadow-sm">
-          <div className="flex min-w-0 flex-col gap-4 border-b border-[var(--px-border)] px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <section className="w-full min-w-0 pb-4" aria-labelledby="reports-list-title">
+        <div className="grid min-w-0 items-start gap-2.5 xl:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
+        <div className="min-w-0 overflow-hidden rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] shadow-xs xl:sticky xl:top-2">
+          <div className="flex min-w-0 items-center justify-between gap-2 border-b border-[var(--px-border)] px-3 py-2">
             <div className="min-w-0">
-              <h2 ref={listTitleRef} id="reports-list-title" tabIndex={-1} className="text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]">รายงานที่บันทึกไว้</h2>
-              <p className="mt-1 text-sm leading-6 text-[var(--px-muted)]">เรียงจากรายการล่าสุด · แสดงหน้าละไม่เกิน 20 รายการ</p>
+              <h2 ref={listTitleRef} id="reports-list-title" tabIndex={-1} className="text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]">รายงานที่บันทึกไว้</h2>
+              <p className="text-[11px] text-[var(--px-muted)]">เรียงจากล่าสุด · หน้าละไม่เกิน 20 รายการ</p>
             </div>
-            <DsButton type="button" variant="secondary" onClick={() => void loadPage()} disabled={loading} className="min-h-11 shrink-0 self-start rounded-lg px-4 sm:self-auto">โหลดใหม่</DsButton>
+            <DsButton type="button" variant="secondary" size="sm" onClick={() => void loadPage()} disabled={loading} className="min-h-7 shrink-0 rounded px-2.5 text-xs">โหลดใหม่</DsButton>
           </div>
 
           {loading ? <p role="status" className="px-5 py-14 text-center text-sm text-[var(--px-muted)]">กำลังโหลดรายงาน…</p> : error ? (
@@ -146,12 +158,31 @@ export function ReportsWorkspace() {
             </div>
           ) : (
             <>
-              <p className="flex items-center gap-2 border-b border-[var(--px-border)] bg-[var(--px-surface-raised)] px-4 py-3 text-xs leading-5 text-[var(--px-muted)] xl:hidden">
-                <span aria-hidden="true" className="text-base font-semibold text-[var(--px-forest)]">↔</span>
-                เลื่อนตารางในแนวนอนเพื่อดูทุกคอลัมน์
-              </p>
+              {/* Mobile readable report list (zero horizontal scroll) */}
+              <ul className="divide-y divide-[var(--px-border)] md:hidden" aria-label="รายการรายงานที่บันทึกไว้">
+                {items.map((item) => (
+                  <li key={item.id} className="p-3 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <Link href={`/reports/${item.id}`} className="block break-words text-sm font-semibold text-[var(--px-forest)] underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]">
+                          {item.title || "รายงานไม่มีชื่อ"}
+                        </Link>
+                        <p className="mt-0.5 text-[11px] font-medium text-[var(--px-ink)]">{MODE_LABELS[item.analysisType]}</p>
+                        <p className="mt-0.5 text-[11px] tabular-nums text-[var(--px-muted)]">
+                          {dateFormat.format(new Date(item.createdAt))} · v{item.modelVersion} (รูปแบบ {item.schemaVersion})
+                        </p>
+                      </div>
+                      <DsButton type="button" variant="danger" size="sm" aria-label={`ลบรายงาน ${item.title || "รายงานไม่มีชื่อ"}`} onClick={() => { setDeleteOutcome(null); setDeleteMessage(null); setDeleteTarget(item); }} className="min-h-8 shrink-0 rounded-md px-2.5 text-xs">
+                        ลบ
+                      </DsButton>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+
+              {/* Desktop compact table */}
               <div
-                className="min-w-0 overflow-x-auto focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--px-focus)]"
+                className="hidden min-w-0 overflow-x-auto md:block focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--px-focus)]"
                 role="region"
                 aria-label="ตารางรายงานที่บันทึกไว้ เลื่อนในแนวนอนเพื่อดูทุกคอลัมน์"
                 tabIndex={0}
@@ -162,33 +193,68 @@ export function ReportsWorkspace() {
                   }
                 }}
               >
-                <table className="w-full min-w-[760px] table-fixed text-left text-sm">
+                <table className="w-full table-fixed text-left text-xs">
                   <caption className="sr-only">รายงานที่บันทึกไว้ เรียงจากใหม่ไปเก่า</caption>
-                  <thead className="bg-[var(--px-canvas)] text-xs text-[var(--px-muted)]">
+                  <thead className="bg-[var(--px-canvas)] text-[11px] text-[var(--px-muted)]">
                     <tr>
-                      <th scope="col" className="w-[34%] px-4 py-3 font-semibold sm:px-5">ชื่อรายงาน</th>
-                      <th scope="col" className="w-[19%] px-3 py-3 font-semibold">ประเภท</th>
-                      <th scope="col" className="w-[20%] px-3 py-3 font-semibold">บันทึกเมื่อ</th>
-                      <th scope="col" className="w-[16%] px-3 py-3 font-semibold">เวอร์ชัน</th>
-                      <th scope="col" className="w-[11%] px-3 py-3 text-right font-semibold">การทำงาน</th>
+                      <th scope="col" className="w-[44%] px-3 py-2 font-semibold xl:w-[54%]">ชื่อรายงาน</th>
+                      <th scope="col" className="w-[22%] px-2.5 py-2 font-semibold xl:w-[30%]">ประเภท</th>
+                      <th scope="col" className="w-[22%] px-2.5 py-2 font-semibold xl:hidden">บันทึกเมื่อ</th>
+                      <th scope="col" className="w-[12%] px-2.5 py-2 text-right font-semibold xl:w-[16%]">การทำงาน</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--px-border)]">
-                    {items.map((item) => <tr key={item.id} className="align-middle transition-colors hover:bg-[var(--px-surface-raised)]">
-                      <th scope="row" className="min-w-0 px-4 py-4 font-medium sm:px-5">
-                        <Link href={`/reports/${item.id}`} className="block break-words text-[var(--px-forest)] underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]">{item.title || "รายงานไม่มีชื่อ"}</Link>
+                    {items.map((item) => {
+                      const isSelected = (items.find((i) => i.id === selectedReportId) ?? items[0])?.id === item.id;
+                      return (
+                      <tr key={item.id} data-selected={isSelected ? "true" : "false"} className={`align-middle transition-colors ${isSelected ? "bg-[#d8f6750b]" : "hover:bg-[var(--px-surface-raised)]"}`}>
+                      <th scope="row" className="min-w-0 px-3 py-2.5 font-medium">
+                        <div className="flex items-start gap-1.5">
+                          <div className="min-w-0 flex-1">
+                            <Link href={`/reports/${item.id}`} className="block break-words text-[13px] text-[var(--px-forest)] underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]">{item.title || "รายงานไม่มีชื่อ"}</Link>
+                            <span className="mt-0.5 block text-[11px] font-normal text-[var(--px-muted)] tabular-nums">
+                              {dateFormat.format(new Date(item.createdAt))} · v{item.modelVersion}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            aria-pressed={isSelected}
+                            aria-label={`เลือกดูตัวอย่างรายงาน ${item.title || "รายงานไม่มีชื่อ"}`}
+                            onClick={() => setSelectedReportId(item.id)}
+                            className="ml-auto hidden shrink-0 rounded border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-2 py-0.5 text-[11px] font-medium text-[var(--px-muted)] hover:text-[var(--px-ink)] xl:inline-flex focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]"
+                          >
+                            {isSelected ? "กำลังดู" : "ดูตัวอย่าง"}
+                          </button>
+                        </div>
                       </th>
-                      <td className="break-words px-3 py-4 text-[var(--px-ink)]">{MODE_LABELS[item.analysisType]}</td>
-                      <td className="break-words px-3 py-4 text-[var(--px-ink)] tabular-nums">{dateFormat.format(new Date(item.createdAt))}</td>
-                      <td className="break-words px-3 py-4 text-xs leading-5 text-[var(--px-muted)] tabular-nums">{item.modelVersion}<br />รูปแบบ {item.schemaVersion}</td>
-                      <td className="px-3 py-3 text-right"><DsButton type="button" variant="danger" aria-label={`ลบรายงาน ${item.title || "รายงานไม่มีชื่อ"}`} onClick={() => { setDeleteOutcome(null); setDeleteMessage(null); setDeleteTarget(item); }} className="min-h-11 min-w-11 rounded-lg px-2">ลบ</DsButton></td>
-                    </tr>)}
+                      <td className="break-words px-2.5 py-2.5 text-[var(--px-ink)]">{MODE_LABELS[item.analysisType]}</td>
+                      <td className="break-words px-2.5 py-2.5 text-[11px] text-[var(--px-muted)] tabular-nums xl:hidden">{dateFormat.format(new Date(item.createdAt))}<br />v{item.modelVersion} · รูปแบบ {item.schemaVersion}</td>
+                      <td className="px-2.5 py-2 text-right"><DsButton type="button" variant="danger" size="sm" aria-label={`ลบรายงาน ${item.title || "รายงานไม่มีชื่อ"}`} onClick={() => { setDeleteOutcome(null); setDeleteMessage(null); setDeleteTarget(item); }} className="min-h-8 rounded-md px-2 text-xs">ลบ</DsButton></td>
+                    </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
               {nextCursor && <div className="border-t border-[var(--px-border)] p-4 text-center"><DsButton type="button" variant="secondary" disabled={loadingMore} aria-busy={loadingMore} onClick={() => void loadPage(nextCursor, true)} className="min-h-11 rounded-lg px-4">{loadingMore ? "กำลังโหลด…" : "โหลดรายงานเพิ่มเติม"}</DsButton></div>}
             </>
           )}
+        </div>
+        <section
+          aria-label="รายละเอียดรายงานที่เลือก"
+          data-testid="reports-inspector"
+          data-selected-report-id={(items.find((i) => i.id === selectedReportId) ?? items[0])?.id ?? ""}
+          className="hidden min-w-0 rounded-xl border border-[var(--px-border)] bg-[var(--px-surface)] p-4 xl:block"
+        >
+          {!isDesktopMasterDetail ? null : items.length === 0 ? (
+            <p className="py-6 text-xs leading-5 text-[var(--px-muted)]">เลือกรายงานจากรายการเพื่อเปิดดูภาพบันทึกเดิม</p>
+          ) : (
+            (() => {
+              const selected = items.find((i) => i.id === selectedReportId) ?? items[0]!;
+              return <ReportDetail key={selected.id} reportId={selected.id} embedded />;
+            })()
+          )}
+        </section>
         </div>
         {deleteOutcome && <DsNotice tone="success" className="mt-4 rounded-lg border px-4 py-3">{deleteOutcome}</DsNotice>}
       </section>

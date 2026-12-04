@@ -1,0 +1,29 @@
+/* PRONEXIA — Shared Material System Tokens (A · D · E)
+ * Scoped to .pxMaterialScope to prevent global Workspace spillover.
+ * Exact owner-approved semantic colors + #111312 contrast-support backing.
+ */
+
+.pxMaterialScope {
+  --mat-canvas: #eae8e3;
+  --mat-canvas-light: #f3f2ee;
+  --mat-ink: #111312;
+  --mat-ink-secondary: #3b403d;
+  --mat-ink-muted: #52525b;
+  --mat-focus-ring: #1fb8f9;
+  --mat-contrast-bg: #111312;
+
+  /* Exact Owner-Approved Solid Semantic Colors (Zero Gradients) */
+  --mat-revenue: #1fb8f9;
+  --mat-cost: #f9851f;
+  --mat-profit: #22c55e;
+  --mat-inventory: #7127f1;
+  --mat-negative: #f42547;
+  --mat-neutral: #52525b;
+
+  --mat-radius-sm: 14px;
+  --mat-radius-md: 22px;
+  --mat-radius-lg: 28px;
+  --mat-radius-pill: 9999px;
+  --mat-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --mat-num-shadow: 0 1px 0 rgba(255, 255, 255, 0.72), 0 2px 6px rgba(17, 19, 18, 0.1);
+}

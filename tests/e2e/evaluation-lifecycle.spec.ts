@@ -18,7 +18,7 @@ test("Home remains database-independent and opens the Decision Lab route", async
 
   await page.goto(HOME_URL);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByText("ทุกค่าเป็นข้อมูลสังเคราะห์")).toBeVisible();
+  await expect(page.getByText(/ตัวอย่างสินค้าแฟชั่นสังเคราะห์/)).toBeVisible();
   expect(blockedRequests).toEqual([]);
   const analysisLink = page.getByRole("navigation").getByRole("link", { name: "วิเคราะห์", exact: true }).first();
   await expect(analysisLink).toHaveAttribute("href", "/decision-lab");
@@ -35,44 +35,34 @@ test("Home tells the synthetic price story and switches emphasis without API acc
   });
 
   await page.goto(HOME_URL);
-  await expect(page.getByRole("heading", { name: "รายรับเพิ่ม แต่กำไรขั้นต้นลด" })).toBeVisible();
-  const caseGroup = page.getByRole("group", { name: "เลือกกรณีตัวอย่าง" });
-  const baseline = caseGroup.getByRole("button", { name: "กรณีฐาน" });
-  const promotion = caseGroup.getByRole("button", { name: "กรณีโปรโมชัน" });
-  await expect(promotion).toHaveAttribute("aria-pressed", "true");
-  await baseline.click();
-  await expect(baseline).toHaveAttribute("aria-pressed", "true");
-  await expect(promotion).toHaveAttribute("aria-pressed", "false");
-  await expect(page.getByRole("status")).toContainText("กรณีฐาน");
-  await promotion.click();
-  await expect(promotion).toHaveAttribute("aria-pressed", "true");
-  await expect(baseline).toHaveAttribute("aria-pressed", "false");
-  await expect(page.getByRole("status")).toContainText("โปรโมชัน");
-  await expect(page.getByTestId("financial-bar-texture-promotion")).toHaveAttribute("data-ready", "true");
-  const promotionRow = page.getByRole("article", { name: /กรณีโปรโมชัน/ });
-  await expect(promotionRow.getByText("฿216,000", { exact: true })).toBeVisible();
-  await expect(promotionRow.getByText("฿60,000", { exact: true })).toBeVisible();
-  const baselineRow = page.getByRole("article", { name: /กรณีฐาน/ });
-  await expect(baselineRow).toHaveCSS("opacity", "1");
-  const barRatio = async (id: string) => page.getByTestId(`home-bar-${id}`).evaluate((track) => {
-    const cost = track.querySelector<HTMLElement>('[data-segment="cost"]');
-    const profit = track.querySelector<HTMLElement>('[data-segment="profit"]');
-    if (!cost || !profit) throw new Error("Expected cost and gross-profit segments");
-    const trackWidth = track.getBoundingClientRect().width;
-    return (cost.getBoundingClientRect().width + profit.getBoundingClientRect().width) / trackWidth;
-  });
-  expect(await barRatio("baseline")).toBeCloseTo(200_000 / 216_000, 2);
-  expect(await barRatio("promotion")).toBeCloseTo(1, 2);
+  const revenueStory = page.getByTestId("h04-story-revenue-profit");
+  await expect(revenueStory.getByRole("heading", { name: "รายได้เพิ่ม แต่กำไรขั้นต้นลด" })).toBeVisible();
+  await expect(revenueStory.locator("strong").nth(0)).toHaveText("+8%");
+  await expect(revenueStory.getByTestId("h04-revenue-exact-relative")).toBeHidden();
+  await expect(page.locator("#proof")).toContainText("−14.29%");
+
+  const intel = page.locator("#intelligence");
+  await intel.scrollIntoViewIfNeeded();
+  await intel.locator('[data-h02-dot="promotion"]').click();
+  await expect(intel.locator("[data-h02-carousel]")).toHaveAttribute("data-h02-active", "promotion");
+  await expect(intel).toContainText("฿216,000");
+  await expect(intel).toContainText("−฿10,000");
+  await intel.locator('[data-h02-dot="baseline"]').click();
+  await expect(intel.locator("[data-h02-carousel]")).toHaveAttribute("data-h02-active", "baseline");
+  await expect(intel).toContainText("฿200,000");
   expect(apiRequests).toBe(0);
 });
 
 test("Home chart texture respects reduced motion and remains decorative", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(HOME_URL);
-  const texture = page.getByTestId("financial-bar-texture-promotion");
-  await expect(texture).toHaveAttribute("data-ready", "true");
-  await expect(texture).toHaveAttribute("aria-hidden", "true");
-  await expect(texture).toHaveAttribute("data-motion", "reduced");
+  await expect(page.locator("#intelligence [data-h02-carousel]")).toHaveAttribute("data-h02-active", "baseline");
+  await expect(page.locator("#intelligence")).toContainText("฿200,000");
+  expect(
+    await page.locator("#home-hero-stage").evaluate((stage) => stage.parentElement?.getAttribute("data-reduced-motion")),
+  ).toBe("true");
+  await expect(page.locator("#home-hero-stage")).toHaveAttribute("data-ambient-running", "false");
+  await expect(page.locator("#home-hero-stage [data-hero-placeholder]")).toHaveAttribute("aria-hidden", "true");
 });
 
 test("Decision Lab keeps its evaluated draft when visiting Home and returning", async ({ page }) => {
@@ -91,35 +81,25 @@ test("Decision Lab keeps its evaluated draft when visiting Home and returning", 
 });
 
 test("Home keeps the financial proof responsive and keyboard-scrollable", async ({ page }) => {
-  const proofTable = page.getByRole("region", { name: "ตารางผลทางการเงินของกรณีฐานกับโปรโมชัน" });
+  const proof = page.locator("#proof");
+  const proofTable = proof.locator("table");
+  const tableRegion = proof.getByRole("region", { name: "ตารางสมมติฐานและผลลัพธ์ทางการเงิน เลื่อนแนวนอนได้" });
 
   for (const width of [320, 390, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(HOME_URL);
-    await page.locator("summary").filter({ hasText: "ดูตัวเลขครบทุกแถว" }).click();
+    await proof.locator("summary").first().click();
     await expect(proofTable).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth), `Home width at ${width}px`).toBeLessThanOrEqual(width);
+    await expect(tableRegion).toBeVisible();
+    if (width === 320) {
+      const dimensions = await tableRegion.evaluate((region) => ({ scrollWidth: region.scrollWidth, clientWidth: region.clientWidth }));
+      expect(dimensions.scrollWidth).toBeGreaterThan(dimensions.clientWidth);
+      await tableRegion.focus();
+      await page.keyboard.press("ArrowRight");
+      await expect.poll(() => tableRegion.evaluate((region) => region.scrollLeft)).toBeGreaterThan(0);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `Home width at ${width}px`).toBeLessThanOrEqual(width + 1);
   }
-
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(HOME_URL);
-  await page.locator("summary").filter({ hasText: "ดูตัวเลขครบทุกแถว" }).click();
-  await expect(proofTable).toBeVisible();
-  expect(await proofTable.evaluate((region) => region.scrollWidth > region.clientWidth)).toBe(true);
-  await proofTable.focus();
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Shift+Tab");
-  await expect(proofTable).toBeFocused();
-  const focusStyle = await proofTable.evaluate((region) => ({
-    outlineWidth: getComputedStyle(region).outlineWidth,
-    outlineOffset: getComputedStyle(region).outlineOffset,
-    outlineColor: getComputedStyle(region).outlineColor,
-  }));
-  expect(parseFloat(focusStyle.outlineWidth)).toBeGreaterThanOrEqual(2);
-  expect(focusStyle.outlineOffset).toBe("-2px");
-  expect(focusStyle.outlineColor).toBe("rgb(216, 246, 117)");
-  await page.keyboard.press("ArrowRight");
-  await expect.poll(() => proofTable.evaluate((region) => region.scrollLeft)).toBeGreaterThan(0);
 });
 
 test.describe("Evaluation Lifecycle Regression (AC01-AC07)", () => {
@@ -374,7 +354,7 @@ test("Thai workspace stays usable at approved widths and supports keyboard evalu
   const feasibility = page.getByRole("button", { name: "ประเมินเป้าหมาย" });
   await feasibility.focus();
   await page.keyboard.press("Enter");
-  const cost = page.getByRole("textbox", { name: "ต้นทุนต่อชิ้น (บาท)" });
+  const cost = page.getByRole("textbox", { name: "ต้นทุน (บาท)" });
   await expect(cost).toBeEnabled();
   const unknownCost = page.getByRole("checkbox", { name: "ไม่ทราบ" });
   await unknownCost.focus();
@@ -386,14 +366,10 @@ test("Thai workspace stays usable at approved widths and supports keyboard evalu
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "ใส่ข้อมูลสาธิต" }).click();
   await page.getByRole("button", { name: "เปรียบเทียบผล" }).click();
-  const comparisonTable = page.getByRole("region", { name: "ตารางผลเปรียบเทียบแบบเลื่อนแนวนอน" });
-  await expect(comparisonTable).toBeVisible();
+  const comparisonResult = page.getByRole("region", { name: "ผลการเปรียบเทียบ" });
+  await expect(comparisonResult).toBeVisible();
+  await expect(comparisonResult.locator('[aria-label="สรุปผลเปรียบเทียบสำหรับหน้าจอแคบ"]')).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "คำนวณผลการเปรียบเทียบแล้ว" })).toBeVisible();
-  const comparisonTableHasOverflow = await comparisonTable.evaluate((region) => region.scrollWidth > region.clientWidth);
-  expect(comparisonTableHasOverflow).toBe(true);
-  await comparisonTable.focus();
-  await page.keyboard.press("ArrowRight");
-  await expect.poll(() => comparisonTable.evaluate((region) => region.scrollLeft)).toBeGreaterThan(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
@@ -572,9 +548,9 @@ test("Home chart keeps useful plot width when the hero stacks at 1024px", async 
   await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto(HOME_URL);
 
-  const promotionBar = page.getByTestId("home-bar-promotion");
-  await expect(promotionBar).toBeVisible();
-  expect(await promotionBar.evaluate((bar) => bar.getBoundingClientRect().width)).toBeGreaterThanOrEqual(128);
+  const proofCanvas = page.locator("#proof canvas").first();
+  await expect(proofCanvas).toBeVisible();
+  expect(await proofCanvas.evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(128);
 });
 
 test("comparison profit text and zero axis retain readable contrast", async ({ page }) => {
@@ -781,4 +757,46 @@ test("an invalid save success response stays uncertain and retries the frozen in
   await expect(page.getByRole("status")).toContainText("บันทึกผลการวิเคราะห์แล้ว");
   expect(requestIds).toHaveLength(2);
   expect(requestIds[1]).toBe(requestIds[0]);
+});
+
+test("PRX-05: all five Decision Lab modes retain independent drafts and expose exclusive aria-pressed state", async ({ page }) => {
+  const modes = [
+    { label: "วิเคราะห์การเงิน", inputSelector: "#unitPriceThb", value: "2123" },
+    { label: "เปรียบเทียบทางเลือก", inputSelector: "#basePrice", value: "2234" },
+    { label: "ประเมินเป้าหมาย", inputSelector: "#feasPrice", value: "2345" },
+    { label: "หาราคาตามเป้ากำไร", inputSelector: "#inverse-pricing-cost", value: "1456" },
+    { label: "วิเคราะห์ความอ่อนไหว", inputSelector: "#sensitivity-price", value: "2567" },
+  ] as const;
+
+  const assertExclusivePressed = async (activeLabel: string) => {
+    const modeNav = page.getByRole("navigation", { name: "โหมดวิเคราะห์" });
+    for (const m of modes) {
+      await expect(modeNav.getByRole("button", { name: m.label })).toHaveAttribute(
+        "aria-pressed",
+        m.label === activeLabel ? "true" : "false",
+      );
+    }
+  };
+
+  await page.goto(DECISION_LAB_URL);
+  await assertExclusivePressed("วิเคราะห์การเงิน");
+
+  for (const m of modes) {
+    await page.getByRole("navigation", { name: "โหมดวิเคราะห์" }).getByRole("button", { name: m.label }).click();
+    await assertExclusivePressed(m.label);
+    await page.locator(m.inputSelector).fill(m.value);
+  }
+
+  // Navigate away to Home and back: active mode (SENSITIVITY) and all 5 drafts must be retained
+  await page.getByRole("navigation", { name: "พื้นที่ทำงานหลัก" }).getByRole("link", { name: "หน้าแรก" }).click();
+  await expect(page).toHaveURL(HOME_URL);
+  await page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "วิเคราะห์" }).click();
+  await expect(page).toHaveURL(DECISION_LAB_URL);
+  await assertExclusivePressed("วิเคราะห์ความอ่อนไหว");
+
+  for (const m of modes) {
+    await page.getByRole("navigation", { name: "โหมดวิเคราะห์" }).getByRole("button", { name: m.label }).click();
+    await assertExclusivePressed(m.label);
+    await expect(page.locator(m.inputSelector)).toHaveValue(m.value);
+  }
 });

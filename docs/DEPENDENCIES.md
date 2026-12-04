@@ -58,3 +58,63 @@ These skills are on-demand references under [`.agents/skills/`](../.agents/skill
 - Skill README/package scripts and references were inspected but not run. No upstream script was executed, no dependency was installed, and no application manifest or lockfile was changed in this mission. Skills are advisory Markdown/reference content; they do not alter the application dependency graph or grant authorization.
 
 The P0 workspace uses local Thai font fallbacks. Leelawadee UI and Tahoma were present on the verification host. The separate design-system preview retains its existing Next font imports, which can fetch font files during production builds. Both upstream font projects publish SIL Open Font License 1.1 terms. [Anuphan license](https://github.com/google/fonts/blob/main/ofl/anuphan/OFL.txt) · [Plus Jakarta Sans license](https://github.com/google/fonts/blob/main/ofl/plusjakartasans/OFL.txt)
+
+## Third-party source notices — checkpoint 2026-12-04
+
+The files below identify their upstream adaptations. The linked immutable revisions are license reference revisions inspected on 2026-12-04; the original adaptation revisions were not recorded and remain unknown. These third-party licenses do not select a license for PRONEXIA as a whole.
+
+### shadcn/ui
+
+Applies to `apps/frontend/src/components/ui/{collapsible,slider,tabs,tooltip}.tsx` and the associated `cn` convention. Verified upstream license: [4057453399be6b9737a1645da46a78acc415c93a](https://raw.githubusercontent.com/shadcn-ui/ui/4057453399be6b9737a1645da46a78acc415c93a/LICENSE.md).
+
+```text
+MIT License
+
+Copyright (c) 2023 shadcn
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### Magic UI
+
+Applies to `apps/frontend/src/components/ui/number-ticker.tsx`. Verified upstream license: [2ef6969696aa8ddea19dbaf9a77536285e318694](https://raw.githubusercontent.com/magicuidesign/magicui/2ef6969696aa8ddea19dbaf9a77536285e318694/LICENSE.md).
+
+```text
+MIT License
+
+Copyright (c) Magic UI
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

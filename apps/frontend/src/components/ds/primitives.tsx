@@ -86,9 +86,9 @@ const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
 };
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
-  sm: "min-h-9 px-2.5 py-1 text-xs",
-  md: "min-h-10 px-3 py-1.5 text-sm",
-  lg: "min-h-12 px-5 py-2.5 text-sm font-semibold",
+  sm: "min-h-7 px-2 py-0.5 text-xs",
+  md: "min-h-8 px-2.5 py-1 text-[13px]",
+  lg: "min-h-10 px-4 py-2 text-sm font-semibold",
 };
 
 export const DsButton = forwardRef<
@@ -169,8 +169,8 @@ export function DsInput({
   ].filter(Boolean).join(" ") || undefined;
 
   return (
-    <div className="space-y-1">
-      <label htmlFor={id} className="block text-sm font-semibold text-[var(--px-text)]">
+    <div className="space-y-0.5">
+      <label htmlFor={id} className="block text-xs font-medium text-[var(--px-text)]">
         {label}
       </label>
       <input
@@ -179,7 +179,7 @@ export function DsInput({
         aria-describedby={describedBy}
         {...props}
         className={
-          "w-full rounded-md border bg-[var(--px-surface)] px-3 py-2 text-sm text-[var(--px-ink)] transition-colors placeholder:text-[var(--px-muted)] focus-visible:border-[var(--px-focus)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--px-focus)] disabled:cursor-not-allowed disabled:bg-[var(--px-surface-raised)] disabled:text-[var(--px-muted)] " +
+          "w-full rounded border bg-[var(--px-surface)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] transition-colors placeholder:text-[var(--px-muted)] focus-visible:border-[var(--px-focus)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--px-focus)] disabled:cursor-not-allowed disabled:bg-[var(--px-surface-raised)] disabled:text-[var(--px-muted)] md:h-8 md:py-1 " +
           (error ? "border-[var(--px-negative)]" : "border-[var(--px-border)]") +
           " " +
           className
@@ -269,10 +269,10 @@ export function DsKpiCard({
 }) {
   const colors = KPI_ACCENTS[accent];
   return (
-    <div className={"rounded-lg border border-[var(--px-border)] border-t-4 bg-[var(--px-surface)] p-3.5 shadow-sm " + colors.bar}>
-      <p className="text-xs font-medium text-[var(--px-muted)]">{label}</p>
-      <p className={"px-metric-num mt-1 break-words text-xl font-semibold tracking-tight " + colors.text}>{value}</p>
-      {subtext ? <p className="mt-0.5 text-xs text-[var(--px-muted)]">{subtext}</p> : null}
+    <div className={"rounded-lg border border-[var(--px-border)] border-t-2 bg-[var(--px-surface)] p-2.5 shadow-xs " + colors.bar}>
+      <p className="text-[11px] font-medium text-[var(--px-muted)]">{label}</p>
+      <p className={"px-metric-num mt-0.5 break-words text-lg font-semibold tracking-tight " + colors.text}>{value}</p>
+      {subtext ? <p className="mt-0.5 text-[11px] text-[var(--px-muted)]">{subtext}</p> : null}
     </div>
   );
 }
@@ -287,12 +287,12 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-[var(--px-border)] pb-4">
-      <div>
-        <h1 className="text-[var(--px-type-page)] font-bold tracking-tight text-[var(--px-ink)]">{title}</h1>
-        {description ? <p className="mt-1 text-sm text-[var(--px-muted)]">{description}</p> : null}
+    <header className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--px-border)] pb-1.5">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+        <h1 className="text-base font-bold tracking-tight text-[var(--px-ink)] sm:text-lg">{title}</h1>
+        {description ? <p className="hidden text-xs text-[var(--px-muted)] md:inline">{description}</p> : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      {actions ? <div className="flex flex-wrap items-center gap-1.5">{actions}</div> : null}
     </header>
   );
 }

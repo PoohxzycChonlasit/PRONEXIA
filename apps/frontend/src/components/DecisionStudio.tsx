@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { ComparisonPanel } from "./ComparisonPanel";
 import { FeasibilityPanel } from "./FeasibilityPanel";
 import { InversePricingPanel } from "./InversePricingPanel";
@@ -19,61 +20,68 @@ const MODE_TABS: readonly [StudioMode, string][] = [
 
 export function DecisionStudio() {
   const { pendingInput, pendingSave, setDraftDirty, activeMode: mode, setActiveMode: setMode } = useDraftTransfer();
+  const bodyRef = useRef<HTMLDivElement>(null);
   const saveInFlight = pendingSave?.status === "SAVING";
   const reusedInput = pendingInput;
 
+  useEffect(() => {
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+  }, [mode]);
+
   return (
-    <main data-testid="decision-studio-main" className="mx-auto w-full max-w-screen-2xl px-4 py-7 sm:px-6 lg:px-8">
-      <header className="mb-6 border-b border-[var(--px-border)] pb-5">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--px-forest)]">WORKSPACE / DECISION LAB</p>
-        <h1 className="text-3xl font-semibold tracking-tight text-[var(--px-ink)] sm:text-4xl">วิเคราะห์และจำลองทางเลือก</h1>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--px-muted)]">
-          วิเคราะห์และจำลองทางเลือกเป็นเงินบาทก่อนภาษี จำนวนขายที่สมมติใช้เพื่อทดลอง ไม่ใช่การพยากรณ์ยอดขาย
-        </p>
-        <nav className="mt-5 flex flex-wrap gap-2" aria-label="โหมดวิเคราะห์">
-          {MODE_TABS.map(([key, label]) => (
-            <DsButton
-              key={key}
-              type="button"
-              disabled={saveInFlight}
-              variant={mode === key ? "citron" : "secondary"}
-              aria-pressed={mode === key}
-              onClick={() => {
-                if (mode !== key) {
-                  setDraftDirty(true);
-                }
-                setMode(key);
-              }}
-              className="min-h-11 rounded-lg px-4 py-2"
-            >
-              {label}
-            </DsButton>
-          ))}
-        </nav>
-        <div className="mt-3">
-          <ProductCatalogPicker activeMode={mode} disabled={saveInFlight} />
+    <main
+      data-testid="decision-studio-main"
+      className="mx-auto flex w-full max-w-[1680px] flex-col px-2.5 py-1.5 sm:px-4 sm:py-2"
+    >
+      <header className="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-[var(--px-border)] pb-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <h1 className="text-sm font-semibold tracking-tight text-[var(--px-ink)] sm:text-base">วิเคราะห์และจำลองทางเลือก</h1>
+          <nav className="flex flex-nowrap gap-1 overflow-x-auto pb-0.5 sm:flex-wrap sm:pb-0" aria-label="โหมดวิเคราะห์">
+            {MODE_TABS.map(([key, label]) => (
+              <DsButton
+                key={key}
+                type="button"
+                size="sm"
+                disabled={saveInFlight}
+                variant={mode === key ? "citron" : "secondary"}
+                aria-pressed={mode === key}
+                onClick={() => {
+                  if (mode !== key) {
+                    setDraftDirty(true);
+                  }
+                  setMode(key);
+                }}
+                className="min-h-7 shrink-0 rounded px-2 py-0.5 text-xs"
+              >
+                {label}
+              </DsButton>
+            ))}
+          </nav>
         </div>
+        <ProductCatalogPicker activeMode={mode} disabled={saveInFlight} />
       </header>
 
-      {mode === "COMPARISON" && (
-        <ComparisonPanel active initialInput={reusedInput?.analysisType === "COMPARISON" ? reusedInput : undefined} />
-      )}
-      {mode === "FEASIBILITY" && (
-        <FeasibilityPanel active initialInput={reusedInput?.analysisType === "FEASIBILITY" ? reusedInput : undefined} />
-      )}
-      {mode === "INVERSE_PRICING" && (
-        <InversePricingPanel active initialInput={reusedInput?.analysisType === "INVERSE_PRICING" ? reusedInput : undefined} />
-      )}
-      {mode === "SENSITIVITY" && (
-        <SensitivityPanel
-          key={reusedInput?.analysisType === "SENSITIVITY" ? JSON.stringify(reusedInput) : "default"}
-          active
-          initialInput={reusedInput?.analysisType === "SENSITIVITY" ? reusedInput : undefined}
-        />
-      )}
-      {mode === "ANALYSIS" && (
-        <AnalysisPanel active initialInput={reusedInput?.analysisType === "ANALYSIS" ? reusedInput : undefined} />
-      )}
+      <div ref={bodyRef} data-testid="decision-studio-body" className="min-w-0">
+        {mode === "COMPARISON" && (
+          <ComparisonPanel active initialInput={reusedInput?.analysisType === "COMPARISON" ? reusedInput : undefined} />
+        )}
+        {mode === "FEASIBILITY" && (
+          <FeasibilityPanel active initialInput={reusedInput?.analysisType === "FEASIBILITY" ? reusedInput : undefined} />
+        )}
+        {mode === "INVERSE_PRICING" && (
+          <InversePricingPanel active initialInput={reusedInput?.analysisType === "INVERSE_PRICING" ? reusedInput : undefined} />
+        )}
+        {mode === "SENSITIVITY" && (
+          <SensitivityPanel
+            key={reusedInput?.analysisType === "SENSITIVITY" ? JSON.stringify(reusedInput) : "default"}
+            active
+            initialInput={reusedInput?.analysisType === "SENSITIVITY" ? reusedInput : undefined}
+          />
+        )}
+        {mode === "ANALYSIS" && (
+          <AnalysisPanel active initialInput={reusedInput?.analysisType === "ANALYSIS" ? reusedInput : undefined} />
+        )}
+      </div>
     </main>
   );
 }

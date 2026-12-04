@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { EvaluationEnvelope, EvaluationResult, SensitivityAxis, SensitivityInput } from "@pronexia/contracts";
+import type { EvaluationEnvelope, SensitivityAxis, SensitivityInput } from "@pronexia/contracts";
 import { useEvaluationLifecycle } from "../hooks/useEvaluationLifecycle";
 import {
   formatRatioPercent,
@@ -14,8 +14,7 @@ import {
 import { useDraftTransfer, type SensitivityDraftInput } from "./DraftTransfer";
 import { ReportSaveControl } from "./ReportSaveControl";
 import { DsBadge, DsButton, DsInput } from "../ui";
-
-type SensitivityResult = Extract<EvaluationResult, { analysisType: "SENSITIVITY" }>;
+import { SensitivityNumericChart } from "./ds/FinancialCharts";
 
 const AXIS_LABELS: Record<SensitivityAxis, string> = {
   UNIT_PRICE: "ราคาขายต่อชิ้น (THB)",
@@ -43,60 +42,6 @@ function formatAxisPoint(axis: SensitivityAxis, val: string | number) {
 function formatSweepInput(input: SensitivityDraftInput) {
   if (input.sweep.axis === "SALES_QUANTITY") return input.sweep.values.join(", ");
   return input.sweep.valuesSatang.map((s) => formatSatangInput(s)).join(", ");
-}
-
-function SensitivityChart({ result }: { result: SensitivityResult }) {
-  const gps = result.points.map((p) => Number(BigInt(p.result.grossProfitSatang ?? "0")) / 100);
-  const minVal = Math.min(0, ...gps);
-  const maxVal = Math.max(0, ...gps, minVal + 1);
-  const span = maxVal - minVal || 1;
-  const width = 560;
-  const height = 180;
-  const padX = 28;
-  const padY = 18;
-  const plotW = width - padX * 2;
-  const plotH = height - padY * 2;
-  const yFor = (v: number) => padY + plotH - ((v - minVal) / span) * plotH;
-  const zeroY = yFor(0);
-  const coords = result.points.map((p, idx) => {
-    const x = padX + (result.points.length === 1 ? plotW / 2 : (idx / (result.points.length - 1)) * plotW);
-    const y = yFor(gps[idx]);
-    return { x, y, isBaseline: p.isBaseline, status: p.targetStatus };
-  });
-  const pathD = coords.map((c, i) => `${i === 0 ? "M" : "L"} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(" ");
-  const targetNum = result.minimumGrossProfitSatang !== null ? Number(BigInt(result.minimumGrossProfitSatang)) / 100 : null;
-  const targetY = targetNum !== null && targetNum >= minVal && targetNum <= maxVal ? yFor(targetNum) : null;
-
-  return (
-    <figure className="min-w-0 rounded-xl border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-4" data-testid="sensitivity-chart">
-      <figcaption className="text-sm font-semibold text-[var(--px-ink)]">
-        กราฟความอ่อนไหวของกำไรขั้นต้น ({AXIS_LABELS[result.axis]})
-      </figcaption>
-      <p className="mt-1 text-xs text-[var(--px-muted)]">
-        พิกัดกราฟใช้เพื่อแสดงแนวโน้มเท่านั้น ค่าทางการเงินที่เป็นทางการทั้งหมดอ้างอิงจากตารางค่าแน่นอนด้านล่าง
-      </p>
-      <div className="mt-3 overflow-x-auto" tabIndex={0} role="img" aria-label={`กราฟความอ่อนไหว ${result.points.length} จุด ตามแกน ${AXIS_LABELS[result.axis]}`}>
-        <svg viewBox={`0 0 ${width} ${height}`} className="h-44 w-full min-w-[280px]">
-          <line x1={padX} y1={zeroY} x2={width - padX} y2={zeroY} stroke="var(--px-border-strong)" strokeDasharray="4 4" />
-          {targetY !== null && (
-            <line x1={padX} y1={targetY} x2={width - padX} y2={targetY} stroke="var(--px-citron)" strokeWidth="2" strokeDasharray="6 3" />
-          )}
-          <path d={pathD} fill="none" stroke="var(--px-forest)" strokeWidth="2.5" />
-          {coords.map((c, idx) => (
-            <circle
-              key={idx}
-              cx={c.x}
-              cy={c.y}
-              r={c.isBaseline ? 5.5 : 3.5}
-              fill={c.isBaseline ? "var(--px-citron)" : c.status === "NOT_MET" ? "var(--px-negative)" : "var(--px-forest)"}
-              stroke="var(--px-surface)"
-              strokeWidth="1.5"
-            />
-          ))}
-        </svg>
-      </div>
-    </figure>
-  );
 }
 
 interface RetainedSensitivityState {
@@ -264,19 +209,19 @@ export function SensitivityPanel({
   const result = envelope?.resultSnapshot.analysisType === "SENSITIVITY" ? envelope.resultSnapshot : null;
 
   return (
-    <section aria-label="วิเคราะห์ความอ่อนไหว" hidden={!active} className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] items-start">
-      <form onSubmit={onSubmit} className="min-w-0 rounded-2xl border border-[var(--px-border)] bg-[var(--px-surface)] p-5 shadow-sm">
+    <section aria-label="วิเคราะห์ความอ่อนไหว" hidden={!active} className="grid min-w-0 items-start gap-2.5 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_340px]">
+      <form onSubmit={onSubmit} className="min-w-0 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-2.5 shadow-xs lg:order-2 [@media(min-width:1024px)_and_(min-height:680px)]:sticky [@media(min-width:1024px)_and_(min-height:680px)]:top-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold text-[var(--px-ink)]">วิเคราะห์ความอ่อนไหว (F10)</h2>
-          <DsButton type="button" variant="secondary" disabled={false} onClick={applyDemo}>
+          <h2 className="text-sm font-semibold text-[var(--px-ink)]">วิเคราะห์ความอ่อนไหว (F10)</h2>
+          <DsButton type="button" variant="secondary" size="sm" disabled={false} onClick={applyDemo} className="min-h-8 rounded-md px-2.5 py-1 text-xs">
             ใส่ข้อมูลสังเคราะห์ F10
           </DsButton>
         </div>
-        <p className="mt-1 text-xs text-[var(--px-muted)]">
-          ปรับเปลี่ยนทีละ 1 ตัวแปรแบบกำหนดแน่นอน (One-at-a-Time) โดยคงสมมติฐานอื่นไว้คงที่ ไม่ใช่การพยากรณ์อุปสงค์
+        <p className="mt-1 text-[11px] text-[var(--px-muted)]">
+          ปรับทีละ 1 ตัวแปร (One-at-a-Time) โดยคงสมมติฐานอื่นคงที่ ไม่ใช่การพยากรณ์อุปสงค์
         </p>
 
-        <div className="mt-4 grid gap-3">
+        <div className="mt-2.5 grid gap-2">
           <DsInput
             id="sensitivity-product-label"
             label="ชื่อสินค้า / บริบท"
@@ -371,67 +316,96 @@ export function SensitivityPanel({
           </div>
         ) : (
           <div className="space-y-4" data-testid="sensitivity-result-content">
-            <div className="rounded-2xl border border-[var(--px-border)] bg-[var(--px-surface)] p-5">
+            <div className="rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-base font-semibold text-[var(--px-ink)]">ผลวิเคราะห์ความอ่อนไหว</h3>
+                <h3 className="text-sm font-semibold text-[var(--px-ink)]">ผลวิเคราะห์ความอ่อนไหว</h3>
                 <DsBadge tone="neutral">{AXIS_LABELS[result.axis]} · {result.points.length} จุด</DsBadge>
               </div>
-              <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                <div className="rounded-xl border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-3">
-                  <dt className="text-xs text-[var(--px-muted)]">กำไรขั้นต้นฐาน</dt>
-                  <dd className="mt-1 font-semibold tabular-nums text-[var(--px-ink)]" data-testid="sensitivity-baseline-gp">
+              <dl className="mt-2 grid grid-cols-3 gap-2">
+                <div className="rounded-md border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-2">
+                  <dt className="text-[11px] text-[var(--px-muted)]">กำไรขั้นต้นฐาน</dt>
+                  <dd className="mt-0.5 text-sm font-semibold tabular-nums text-[var(--px-ink)]" data-testid="sensitivity-baseline-gp">
                     {formatSatangToThb(result.baseline.grossProfitSatang ?? "0")}
                   </dd>
                 </div>
-                <div className="rounded-xl border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-3">
-                  <dt className="text-xs text-[var(--px-muted)]">อัตรากำไรขั้นต้นฐาน</dt>
-                  <dd className="mt-1 font-semibold tabular-nums text-[var(--px-ink)]">
+                <div className="rounded-md border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-2">
+                  <dt className="text-[11px] text-[var(--px-muted)]">อัตรากำไรฐาน</dt>
+                  <dd className="mt-0.5 text-sm font-semibold tabular-nums text-[var(--px-ink)]">
                     {result.baseline.grossMargin ? formatRatioPercent(result.baseline.grossMargin) : "ไม่นิยาม"}
                   </dd>
                 </div>
-                <div className="rounded-xl border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-3">
-                  <dt className="text-xs text-[var(--px-muted)]">เป้ากำไรขั้นต้น</dt>
-                  <dd className="mt-1 font-semibold tabular-nums text-[var(--px-ink)]">
+                <div className="rounded-md border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-2">
+                  <dt className="text-[11px] text-[var(--px-muted)]">เป้ากำไรขั้นต้น</dt>
+                  <dd className="mt-0.5 text-sm font-semibold tabular-nums text-[var(--px-ink)]">
                     {result.minimumGrossProfitSatang === null ? "ไม่ได้กำหนด" : formatSatangToThb(result.minimumGrossProfitSatang)}
                   </dd>
                 </div>
               </dl>
             </div>
 
-            <SensitivityChart result={result} />
+            <SensitivityNumericChart result={result} testId="sensitivity-chart" inspectorTestId="sensitivity-inspector" />
 
-            <div className="rounded-2xl border border-[var(--px-border)] bg-[var(--px-surface)] p-5">
-              <h4 className="text-sm font-semibold text-[var(--px-ink)]">ตารางค่าแน่นอนทุกจุดทดสอบ</h4>
-              <div className="mt-3 overflow-x-auto" tabIndex={0}>
-                <table className="w-full min-w-[640px] border-collapse text-left text-xs">
+            <div className="rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-3">
+              <h4 className="text-xs font-semibold text-[var(--px-ink)]">ตารางค่าแน่นอนทุกจุดทดสอบ ({result.points.length} จุด)</h4>
+
+              {/* Mobile responsive labelled sweep rows (zero horizontal scroll) */}
+              <div className="mt-2 space-y-1.5 md:hidden" aria-label="ผลความอ่อนไหวทุกจุดทดสอบสำหรับหน้าจอแคบ">
+                {result.points.map((pt, idx) => (
+                  <div key={idx} className={`rounded-md border p-2 text-xs ${pt.isBaseline ? "border-[var(--px-forest)]/50 bg-[var(--px-surface-raised)]" : "border-[var(--px-border)] bg-[var(--px-surface-raised)]/50"}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold tabular-nums text-[var(--px-ink)]">
+                        {formatAxisPoint(result.axis, pt.axisValue)}
+                        {pt.isBaseline && <span className="ml-1 text-[var(--px-forest)]">(ฐาน)</span>}
+                      </span>
+                      <DsBadge tone={pt.targetStatus === "MET" ? "forest" : pt.targetStatus === "NOT_MET" ? "negative" : "neutral"}>
+                        {TARGET_STATUS_LABELS[pt.targetStatus]}
+                      </DsBadge>
+                    </div>
+                    <dl className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] tabular-nums">
+                      <div><dt className="text-[var(--px-muted)]">กำไรขั้นต้น</dt><dd className="font-medium text-[var(--px-ink)]">{formatSatangToThb(pt.result.grossProfitSatang ?? "0")}</dd></div>
+                      <div><dt className="text-[var(--px-muted)]">อัตรากำไร</dt><dd className="font-medium text-[var(--px-ink)]">{pt.result.grossMargin ? formatRatioPercent(pt.result.grossMargin) : "ไม่นิยาม"}</dd></div>
+                      <div><dt className="text-[var(--px-muted)]">Δ กำไรเทียบฐาน</dt><dd className="text-[var(--px-text)]">{formatSatangToThb(pt.deltaGrossProfitSatang)}</dd></div>
+                      <div><dt className="text-[var(--px-muted)]">Δ อัตรากำไร (pp)</dt><dd className="text-[var(--px-text)]">{formatDeltaPp(pt.deltaMarginPercentagePoints)}</dd></div>
+                      <div className="col-span-2 flex items-baseline justify-between border-t border-[var(--px-border)]/60 pt-1">
+                        <dt className="text-[var(--px-muted)]">ส่วนต่างเทียบเป้า</dt>
+                        <dd className="font-medium text-[var(--px-ink)]">{pt.targetHeadroomSatang === null ? "—" : formatSatangToThb(pt.targetHeadroomSatang)}</dd>
+                      </div>
+                    </dl>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop compact table */}
+              <div className="mt-2 hidden overflow-x-auto md:block" tabIndex={0}>
+                <table className="w-full border-collapse text-left text-xs">
                   <thead>
                     <tr className="border-b border-[var(--px-border)] text-[var(--px-muted)]">
-                      <th className="py-2 pr-3">ค่าแกน</th>
-                      <th className="py-2 pr-3">กำไรขั้นต้น</th>
-                      <th className="py-2 pr-3">อัตรากำไร</th>
-                      <th className="py-2 pr-3">Δ กำไรเทียบฐาน</th>
-                      <th className="py-2 pr-3">Δ อัตรากำไร (pp)</th>
-                      <th className="py-2 pr-3">ส่วนต่างเทียบเป้า</th>
-                      <th className="py-2">สถานะเป้า</th>
+                      <th className="py-1.5 pr-2.5">ค่าแกน</th>
+                      <th className="py-1.5 pr-2.5">กำไรขั้นต้น</th>
+                      <th className="py-1.5 pr-2.5">อัตรากำไร</th>
+                      <th className="py-1.5 pr-2.5">Δ กำไรเทียบฐาน</th>
+                      <th className="py-1.5 pr-2.5">Δ อัตรากำไร (pp)</th>
+                      <th className="py-1.5 pr-2.5">ส่วนต่างเทียบเป้า</th>
+                      <th className="py-1.5">สถานะเป้า</th>
                     </tr>
                   </thead>
                   <tbody>
                     {result.points.map((pt, idx) => (
                       <tr key={idx} className={`border-b border-[var(--px-border)] ${pt.isBaseline ? "bg-[var(--px-surface-raised)] font-semibold" : ""}`}>
-                        <td className="py-2 pr-3 tabular-nums">
+                        <td className="py-1.5 pr-2.5 tabular-nums">
                           {formatAxisPoint(result.axis, pt.axisValue)}
                           {pt.isBaseline && <span className="ml-1 text-[var(--px-forest)]">(ฐาน)</span>}
                         </td>
-                        <td className="py-2 pr-3 tabular-nums">{formatSatangToThb(pt.result.grossProfitSatang ?? "0")}</td>
-                        <td className="py-2 pr-3 tabular-nums">
+                        <td className="py-1.5 pr-2.5 tabular-nums">{formatSatangToThb(pt.result.grossProfitSatang ?? "0")}</td>
+                        <td className="py-1.5 pr-2.5 tabular-nums">
                           {pt.result.grossMargin ? formatRatioPercent(pt.result.grossMargin) : "ไม่นิยาม"}
                         </td>
-                        <td className="py-2 pr-3 tabular-nums">{formatSatangToThb(pt.deltaGrossProfitSatang)}</td>
-                        <td className="py-2 pr-3 tabular-nums">{formatDeltaPp(pt.deltaMarginPercentagePoints)}</td>
-                        <td className="py-2 pr-3 tabular-nums">
+                        <td className="py-1.5 pr-2.5 tabular-nums">{formatSatangToThb(pt.deltaGrossProfitSatang)}</td>
+                        <td className="py-1.5 pr-2.5 tabular-nums">{formatDeltaPp(pt.deltaMarginPercentagePoints)}</td>
+                        <td className="py-1.5 pr-2.5 tabular-nums">
                           {pt.targetHeadroomSatang === null ? "—" : formatSatangToThb(pt.targetHeadroomSatang)}
                         </td>
-                        <td className="py-2">
+                        <td className="py-1.5">
                           <DsBadge tone={pt.targetStatus === "MET" ? "forest" : pt.targetStatus === "NOT_MET" ? "negative" : "neutral"}>
                             {TARGET_STATUS_LABELS[pt.targetStatus]}
                           </DsBadge>

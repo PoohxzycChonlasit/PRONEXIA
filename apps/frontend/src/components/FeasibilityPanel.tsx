@@ -219,61 +219,73 @@ export function FeasibilityPanel({ initialInput, active = true }: { initialInput
 
   const feas = envelope?.resultSnapshot.analysisType === "FEASIBILITY" ? envelope.resultSnapshot : null;
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-[var(--px-muted)]">คำนวณช่วงจำนวนที่สอดคล้องกับเป้าหมาย ไม่ได้รับรองว่าจะขายได้จริง</p><DsButton type="button" variant="secondary" onClick={loadFeasibilityDemo} className="min-h-11 rounded-lg px-4 py-2">ใส่ข้อมูลสาธิต</DsButton></div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <form onSubmit={handleSolve} className="min-w-0 space-y-4 rounded-xl border border-[var(--px-border)] bg-[var(--px-surface)] p-4 sm:p-5">
-          <h2 className="text-base font-semibold">เงื่อนไขและเป้าหมาย</h2>
-          <Field id="feasPrice" label="ราคาขายต่อชิ้น (บาท)" value={unitPrice} onChange={(value) => { setUnitPrice(value); invalidatePending(); }} />
-          <div><div className="flex items-center justify-between gap-3"><label htmlFor="feasCost" className="text-sm text-[var(--px-text)]">ต้นทุนต่อชิ้น (บาท)</label><label className="flex items-center gap-2 text-xs text-[var(--px-muted)]"><input type="checkbox" checked={costUnknown} onChange={(event) => { setCostUnknown(event.target.checked); invalidatePending(); }} />ไม่ทราบ</label></div><input id="feasCost" type="text" inputMode="decimal" disabled={costUnknown} value={costUnknown ? "" : unitCost} onChange={(event) => { setUnitCost(event.target.value); invalidatePending(); }} className="mt-1 w-full rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-3 py-2.5 text-sm text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)] disabled:cursor-not-allowed disabled:opacity-55" /></div>
-          <label className="flex items-center gap-2 text-sm text-[var(--px-text)]">
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-[var(--px-muted)]">คำนวณช่วงจำนวนที่สอดคล้องกับเป้าหมาย ไม่ได้รับรองว่าจะขายได้จริง</p><DsButton type="button" variant="secondary" size="sm" onClick={loadFeasibilityDemo} className="min-h-7 rounded px-2.5 py-0.5 text-xs">ใส่ข้อมูลสาธิต</DsButton></div>
+      <div className="grid items-start gap-2.5 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_340px]">
+        <form onSubmit={handleSolve} className="min-w-0 space-y-2 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-2.5 lg:order-2 [@media(min-width:1024px)_and_(min-height:680px)]:sticky [@media(min-width:1024px)_and_(min-height:680px)]:top-2">
+          <h2 className="text-sm font-semibold">เงื่อนไขและเป้าหมาย</h2>
+          <div className="grid grid-cols-2 gap-2">
+            <Field id="feasPrice" label="ราคาขาย (บาท)" value={unitPrice} onChange={(value) => { setUnitPrice(value); invalidatePending(); }} />
+            <div><div className="flex items-center justify-between gap-1"><label htmlFor="feasCost" className="text-xs text-[var(--px-text)]">ต้นทุน (บาท)</label><label className="flex items-center gap-1 text-[11px] text-[var(--px-muted)]"><input type="checkbox" checked={costUnknown} onChange={(event) => { setCostUnknown(event.target.checked); invalidatePending(); }} />ไม่ทราบ</label></div><input id="feasCost" type="text" inputMode="decimal" disabled={costUnknown} value={costUnknown ? "" : unitCost} onChange={(event) => { setUnitCost(event.target.value); invalidatePending(); }} className="mt-0.5 w-full rounded-md border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)] disabled:cursor-not-allowed disabled:opacity-55" /></div>
+          </div>
+          <label className="flex items-center gap-1.5 text-xs text-[var(--px-text)]">
             <input type="checkbox" checked={stockNotApplicable} onChange={(event) => { setStockNotApplicable(event.target.checked); invalidatePending(); }} />
             ไม่ใช้สต็อกเป็นเงื่อนไข
           </label>
           {!stockNotApplicable && <Field id="feasStock" label="สต็อกที่ใช้ได้ (ชิ้น)" value={stock} onChange={(value) => { setStock(value); invalidatePending(); }} hint="เว้นว่างเมื่อไม่ทราบจำนวนสต็อก" />}
-          <Field id="feasRevenue" label="เป้ารายได้ขั้นต่ำ (บาท, ไม่บังคับ)" value={minRevenue} onChange={(value) => { setMinRevenue(value); invalidatePending(); }} />
-          <Field id="feasProfit" label="เป้ากำไรขั้นต้นขั้นต่ำ (บาท, ไม่บังคับ)" value={minProfit} onChange={(value) => { setMinProfit(value); invalidatePending(); }} hint="ใส่ค่าติดลบได้ เช่น −5,000 บาท คือยอมขาดทุนได้ไม่เกิน 5,000 บาท" />
-          <Field id="feasLabel" label="บริบทเป้าหมาย (ไม่บังคับ)" value={productLabel} maxLength={120} onChange={(value) => { setProductLabel(value); invalidatePending(); }} />
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field id="feasHorizon" label="ช่วงเวลาวิเคราะห์ (วัน)" value={horizonDays} onChange={(value) => { setHorizonDays(value); invalidatePending(); }} />
-            <DsSelect id="feasEvidence" name="feasEvidence" label="ที่มาของจำนวนขาย" value={quantityEvidence} onChange={(event) => { setQuantityEvidence(event.target.value as typeof quantityEvidence); invalidatePending(); }} className="mt-1 min-h-11 rounded-lg bg-[var(--px-surface-raised)] py-2.5">
-              <option value="ASSUMPTION">สมมติฐานเพื่อจำลอง</option>
-              <option value="REPORTED_OBSERVATION">ข้อมูลย้อนหลังที่ผู้ใช้รายงาน</option>
-            </DsSelect>
+          <div className="grid grid-cols-2 gap-2">
+            <Field id="feasRevenue" label="เป้ารายได้ขั้นต่ำ (บาท)" value={minRevenue} onChange={(value) => { setMinRevenue(value); invalidatePending(); }} />
+            <Field id="feasProfit" label="เป้ากำไรขั้นต้นขั้นต่ำ (บาท)" value={minProfit} onChange={(value) => { setMinProfit(value); invalidatePending(); }} hint="ใส่ค่าติดลบได้" />
           </div>
-          {errorMessage && <p role="alert" className="rounded-md bg-[var(--px-danger-surface)] p-3 text-sm text-[var(--px-negative-text)]">{errorMessage}</p>}
-          <DsButton type="submit" variant="citron" disabled={loading} aria-busy={loading} className="min-h-12 w-full rounded-lg px-4 py-3 text-sm font-bold">{loading ? "กำลังคำนวณ…" : "คำนวณช่วงจำนวน"}</DsButton>
+          <details className="rounded-md border border-[var(--px-border)] bg-[var(--px-surface-raised)]/50 px-2.5 py-1.5">
+            <summary className="cursor-pointer text-xs font-medium text-[var(--px-muted)] hover:text-[var(--px-ink)]">บริบทเพิ่มเติม (ชื่อเป้าหมาย · ช่วงเวลา · ที่มา)</summary>
+            <div className="mt-2 space-y-2">
+              <Field id="feasLabel" label="บริบทเป้าหมาย (ไม่บังคับ)" value={productLabel} maxLength={120} onChange={(value) => { setProductLabel(value); invalidatePending(); }} />
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Field id="feasHorizon" label="ช่วงเวลาวิเคราะห์ (วัน)" value={horizonDays} onChange={(value) => { setHorizonDays(value); invalidatePending(); }} />
+                <DsSelect id="feasEvidence" name="feasEvidence" label="ที่มาของจำนวนขาย" value={quantityEvidence} onChange={(event) => { setQuantityEvidence(event.target.value as typeof quantityEvidence); invalidatePending(); }} className="mt-0.5 min-h-9 rounded-md bg-[var(--px-surface-raised)] py-1.5 text-xs">
+                  <option value="ASSUMPTION">สมมติฐานเพื่อจำลอง</option>
+                  <option value="REPORTED_OBSERVATION">ข้อมูลย้อนหลังที่ผู้ใช้รายงาน</option>
+                </DsSelect>
+              </div>
+            </div>
+          </details>
+          {errorMessage && <p role="alert" className="rounded-md bg-[var(--px-danger-surface)] p-2.5 text-xs text-[var(--px-negative-text)]">{errorMessage}</p>}
+          <DsButton type="submit" variant="citron" disabled={loading} aria-busy={loading} className="min-h-10 w-full rounded-lg px-4 py-2 text-sm font-bold">{loading ? "กำลังคำนวณ…" : "คำนวณช่วงจำนวน"}</DsButton>
         </form>
-        <section className="min-w-0 space-y-4 rounded-xl border border-[var(--px-border)] bg-[var(--px-surface)] p-4 sm:p-5" aria-labelledby="feasibility-results-title" aria-live="polite">
-          <div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--px-forest)]">RESULT / FEASIBILITY</p><h2 id="feasibility-results-title" className="mt-1 text-lg font-semibold text-[var(--px-ink)]">ผลการประเมินเป้าหมาย</h2></div>
+        <div className="min-w-0 space-y-2.5 lg:order-1">
+        <section className="min-w-0 space-y-2.5 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-3" aria-labelledby="feasibility-results-title" aria-live="polite">
+          <h2 id="feasibility-results-title" className="text-sm font-semibold text-[var(--px-ink)]">ผลการประเมินเป้าหมาย</h2>
           {!feas ? (
-            <p className="mt-3 text-sm leading-6 text-[var(--px-muted)]">ระบุเป้าหมายอย่างน้อยหนึ่งรายการ แล้วกดคำนวณ ระบบจะแสดงช่วงเชิงคณิตศาสตร์จากข้อมูลที่ระบุ</p>
+            <p className="text-xs leading-5 text-[var(--px-muted)]">ระบุเป้าหมายอย่างน้อยหนึ่งรายการ แล้วกดคำนวณ ระบบจะแสดงช่วงเชิงคณิตศาสตร์จากข้อมูลที่ระบุ</p>
           ) : (
-            <div className="mt-4 min-w-0 space-y-3">
-              <div className="min-w-0 rounded-xl border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-4">
-                <p className="text-xs text-[var(--px-muted)]">สถานะ</p>
-                <p data-testid="feas-status" className={`mt-1 break-words text-2xl font-bold tracking-tight ${feas.status === "FEASIBLE" ? "text-[var(--px-profit-text)]" : feas.status === "INFEASIBLE" ? "text-[var(--px-negative-text)]" : feas.status === "PARTIAL" ? "text-[var(--px-unknown-text)]" : "text-[var(--px-muted)]"}`}>{formatFeasibilityStatus(feas)}</p>
-                <p data-testid="feas-bounds" className="mt-2 min-w-0 break-all text-sm font-medium text-[var(--px-text)]">{formatFeasibilityBounds(feas)}</p>
-                {feas.bounds.kind === "EMPTY" && <p className="mt-2 text-sm text-[var(--px-muted)]">{formatFeasibilityNote(feas.bounds.reason)}</p>}
+            <div className="min-w-0 space-y-2.5">
+              <div className="min-w-0 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p data-testid="feas-status" className={`break-words text-lg font-bold tracking-tight sm:text-xl ${feas.status === "FEASIBLE" ? "text-[var(--px-profit-text)]" : feas.status === "INFEASIBLE" ? "text-[var(--px-negative-text)]" : feas.status === "PARTIAL" ? "text-[var(--px-unknown-text)]" : "text-[var(--px-muted)]"}`}>{formatFeasibilityStatus(feas)}</p>
+                  <p data-testid="feas-bounds" className="min-w-0 break-all text-xs font-medium text-[var(--px-text)] sm:text-sm">{formatFeasibilityBounds(feas)}</p>
+                </div>
+                {feas.bounds.kind === "EMPTY" && <p className="mt-1 text-xs text-[var(--px-muted)]">{formatFeasibilityNote(feas.bounds.reason)}</p>}
                 {feas.status !== "NOT_EVALUATED" && <FeasibilityRange bounds={feas.bounds} />}
-                  {feas.status !== "NOT_EVALUATED" && (
-                  <dl className="mt-4 grid min-w-0 gap-3 border-t border-[var(--px-border)] pt-3 sm:grid-cols-2">
-                      <div className="min-w-0"><dt className="text-xs text-[var(--px-muted)]">กำไรขั้นต้นสูงสุด</dt><dd className={`mt-1 break-words text-lg font-semibold tabular-nums ${feas.maxGrossProfitSatang == null ? "text-[var(--px-unknown-text)]" : "text-[var(--px-profit-text)]"}`}>{feas.maxGrossProfitSatang == null ? "ไม่ทราบ" : formatSatangToThb(feas.maxGrossProfitSatang)}</dd></div>
-                      <div className="min-w-0"><dt className="text-xs text-[var(--px-muted)]">กำไรที่ขาดจากเป้า</dt><dd className={`mt-1 break-words text-lg font-semibold tabular-nums ${feas.shortfallGrossProfitSatang == null ? "text-[var(--px-unknown-text)]" : BigInt(feas.shortfallGrossProfitSatang) > 0n ? "text-[var(--px-negative-text)]" : "text-[var(--px-profit-text)]"}`}>{feas.shortfallGrossProfitSatang == null ? "ไม่ทราบ" : formatSatangToThb(feas.shortfallGrossProfitSatang)}</dd></div>
+                {feas.status !== "NOT_EVALUATED" && (
+                  <dl className="mt-2.5 grid min-w-0 grid-cols-2 gap-2 border-t border-[var(--px-border)] pt-2.5">
+                    <div className="min-w-0"><dt className="text-[11px] text-[var(--px-muted)]">กำไรขั้นต้นสูงสุด</dt><dd className={`mt-0.5 break-words text-base font-semibold tabular-nums ${feas.maxGrossProfitSatang == null ? "text-[var(--px-unknown-text)]" : "text-[var(--px-profit-text)]"}`}>{feas.maxGrossProfitSatang == null ? "ไม่ทราบ" : formatSatangToThb(feas.maxGrossProfitSatang)}</dd></div>
+                    <div className="min-w-0"><dt className="text-[11px] text-[var(--px-muted)]">กำไรที่ขาดจากเป้า</dt><dd className={`mt-0.5 break-words text-base font-semibold tabular-nums ${feas.shortfallGrossProfitSatang == null ? "text-[var(--px-unknown-text)]" : BigInt(feas.shortfallGrossProfitSatang) > 0n ? "text-[var(--px-negative-text)]" : "text-[var(--px-profit-text)]"}`}>{feas.shortfallGrossProfitSatang == null ? "ไม่ทราบ" : formatSatangToThb(feas.shortfallGrossProfitSatang)}</dd></div>
                   </dl>
                 )}
               </div>
-              <div className="rounded-md border border-[var(--px-border)] p-3">
-                <p className="text-xs font-semibold text-[var(--px-text)]">ข้อจำกัด</p>
-                <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-5 text-[var(--px-text)]">
+              <details className="rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)]/50 px-3 py-2 text-xs">
+                <summary className="cursor-pointer font-medium text-[var(--px-text)]">ข้อจำกัด ({feas.limitations.length + 1} รายการ)</summary>
+                <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-[var(--px-muted)]">
                   <li>ช่วงที่คำนวณได้อาศัยเงื่อนไขทางคณิตศาสตร์ ผลขายจริงอาจต่างจากสมมติฐาน</li>
                   {feas.limitations.map((limitation) => <li key={limitation}>{formatFeasibilityNote(limitation)}</li>)}
                 </ul>
-              </div>
+              </details>
             </div>
           )}
         </section>
         <ReportSaveControl envelope={envelope} canSave={feas !== null && feas.status !== "NOT_EVALUATED"} idPrefix="feasibility" />
+        </div>
       </div>
     </div>
   );

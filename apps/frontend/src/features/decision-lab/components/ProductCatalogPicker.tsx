@@ -134,7 +134,11 @@ export function ProductCatalogPicker({ activeMode, disabled = false }: ProductCa
         </div>
       )}
 
-      <DsDialog open={Boolean(confirmProduct)} ariaLabel="ยืนยันแทนที่แบบร่างด้วยสินค้าจากคลัง">
+      <DsDialog
+        open={Boolean(confirmProduct)}
+        ariaLabel="ยืนยันแทนที่แบบร่างด้วยสินค้าจากคลัง"
+        onClose={() => setConfirmProduct(null)}
+      >
         {confirmProduct && (
           <div className="rounded-2xl border border-[var(--px-border)] bg-[var(--px-surface)] p-5 shadow-xl">
             <h3 className="text-base font-semibold text-[var(--px-ink)]">แทนที่แบบร่างปัจจุบันหรือไม่</h3>

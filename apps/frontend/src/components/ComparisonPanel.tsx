@@ -17,7 +17,7 @@ const EMPTY: Draft = { basePrice: "", baseCost: "", baseQty: "", baseStock: "", 
 const MAX_MONEY = 1_000_000_000_000n;
 
 function TextField({ id, label, value, onChange, hint, maxLength }: { id: string; label: string; value: string; onChange: (value: string) => void; hint?: string; maxLength?: number }) {
-  return <DsInput id={id} name={id} label={label} type="text" inputMode="decimal" autoComplete="off" spellCheck={false} value={value} onChange={(event) => onChange(event.target.value)} maxLength={maxLength} hint={hint} className="mt-1 min-h-11 rounded-lg bg-[var(--px-surface-raised)] py-2.5" />;
+  return <DsInput id={id} name={id} label={label} type="text" inputMode="decimal" autoComplete="off" spellCheck={false} value={value} onChange={(event) => onChange(event.target.value)} maxLength={maxLength} hint={hint} className="mt-0.5 rounded bg-[var(--px-surface-raised)] py-1 text-[13px] md:h-7" />;
 }
 
 function parseStock(value: string, compatible: boolean): { units: number; compatible: boolean } | null | undefined {
@@ -45,24 +45,26 @@ function GrossProfitComparisonChart({ baseline, scenario, scale }: { baseline: s
     .join("; ");
 
   return (
-    <figure className="rounded-xl border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-4">
-      <figcaption className="text-sm font-semibold text-[var(--px-ink)]">กำไรขั้นต้น · ฐานเทียบทางเลือก</figcaption>
-      <p className="mt-1 text-xs leading-5 text-[var(--px-muted)]">แกนกลางคือศูนย์บาท แถบด้านซ้ายแสดงค่าติดลบ</p>
-      <div role="img" aria-label={`กำไรขั้นต้น: ${accessibleSummary}. แนวกึ่งกลางแสดงศูนย์บาท`} className="mt-4 space-y-4">
+    <figure className="rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-2.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <figcaption className="text-xs font-semibold text-[var(--px-ink)]">กำไรขั้นต้น · ฐานเทียบทางเลือก</figcaption>
+        <span className="text-[11px] text-[var(--px-muted)]">แกนกลาง = 0 บาท</span>
+      </div>
+      <div role="img" aria-label={`กำไรขั้นต้น: ${accessibleSummary}. แนวกึ่งกลางแสดงศูนย์บาท`} className="mt-2 space-y-2">
         {rows.map(({ label, value }) => {
           const isNegative = value !== null && BigInt(value) < 0n;
           const exactValue = value === null ? "ไม่ทราบ" : formatSatangToThb(value);
           const width = grossProfitBarWidth(value, scale);
 
           return (
-            <div key={label} aria-hidden="true" className="space-y-1.5">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs">
+            <div key={label} aria-hidden="true" className="space-y-1">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs">
                 <span className="font-medium text-[var(--px-text)]">{label}</span>
                 <span data-testid={!isNegative && value !== null ? "comparison-profit-value" : undefined} className={`break-words text-right font-semibold tabular-nums ${value === null ? "text-[var(--px-unknown-text)]" : isNegative ? "text-[var(--px-negative-text)]" : "text-[var(--px-profit-text)]"}`}>
                   {exactValue}
                 </span>
               </div>
-              <div className="relative h-3 overflow-hidden rounded-full bg-[var(--px-canvas)]">
+              <div className="relative h-2.5 overflow-hidden rounded-full bg-[var(--px-canvas)]">
                 <span data-testid="comparison-zero-line" className="absolute left-1/2 top-0 z-10 h-full w-px bg-[var(--px-ink)]" />
                 {value !== null && width > 0 && (
                   <span
@@ -77,7 +79,6 @@ function GrossProfitComparisonChart({ baseline, scenario, scale }: { baseline: s
           );
         })}
       </div>
-      <p className="mt-3 text-xs leading-5 text-[var(--px-muted)]">ความยาวแถบใช้เพื่อเปรียบเทียบสัดส่วนเท่านั้น ตัวเลขแสดงค่าจากผลระบบโดยตรง</p>
     </figure>
   );
 }
@@ -201,30 +202,89 @@ export function ComparisonPanel({ initialInput, active = true }: { initialInput?
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-[var(--px-muted)]">ล็อกข้อมูลฐานไว้ แล้วปรับหนึ่งทางเลือกเพื่อเทียบผล</p><DsButton type="button" variant="secondary" onClick={loadSsdComparisonDemo} className="min-h-11 rounded-lg px-4 py-2">ใส่ข้อมูลสาธิต</DsButton></div>
-      <form onSubmit={handleCompare} className="grid gap-4 lg:grid-cols-2">
-        <fieldset className="space-y-3 rounded-xl border border-[var(--px-border)] bg-[var(--px-surface)] p-5"><legend className="px-1 text-base font-semibold">ข้อมูลฐาน</legend>
-          <TextField id="basePrice" label="ราคาขายต่อชิ้น (บาท)" value={draft.basePrice} onChange={(value) => edit("basePrice", value)} />
-          <TextField id="baseCost" label="ต้นทุนต่อชิ้น (บาท, เว้นว่างเมื่อไม่ทราบ)" value={draft.baseCost} onChange={(value) => edit("baseCost", value)} />
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><TextField id="baseQty" label="จำนวนขาย (ชิ้น)" value={draft.baseQty} onChange={(value) => edit("baseQty", value)} /><div><TextField id="baseStock" label="สต็อก (ชิ้น, ไม่บังคับ)" value={draft.baseStock} onChange={(value) => edit("baseStock", value)} />{draft.baseStock.trim() !== "" && <label className="mt-2 flex items-center gap-1.5 text-xs text-[var(--px-muted)]"><input type="checkbox" checked={baseStockCompatible} onChange={(event) => { setBaseStockCompatible(event.target.checked); invalidatePending(); }} />สต็อกสอดคล้องกับจำนวนขายฐาน</label>}</div></div>
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-[var(--px-muted)]">ล็อกข้อมูลฐานไว้ แล้วปรับหนึ่งทางเลือกเพื่อเทียบผล</p><DsButton type="button" variant="secondary" size="sm" onClick={loadSsdComparisonDemo} className="min-h-7 rounded px-2.5 py-0.5 text-xs">ใส่ข้อมูลสาธิต</DsButton></div>
+      <div className="grid min-w-0 items-start gap-2.5 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_340px]">
+      <form onSubmit={handleCompare} className="min-w-0 space-y-2 lg:order-2 [@media(min-width:1024px)_and_(min-height:680px)]:sticky [@media(min-width:1024px)_and_(min-height:680px)]:top-2">
+        <fieldset className="space-y-1.5 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-2.5"><legend className="px-1 text-xs font-semibold text-[var(--px-ink)]">ข้อมูลฐาน</legend>
+          <div className="grid grid-cols-2 gap-2">
+            <TextField id="basePrice" label="ราคาขาย (บาท)" value={draft.basePrice} onChange={(value) => edit("basePrice", value)} />
+            <TextField id="baseCost" label="ต้นทุน (เว้นว่างได้)" value={draft.baseCost} onChange={(value) => edit("baseCost", value)} />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <TextField id="baseQty" label="จำนวนขาย (ชิ้น)" value={draft.baseQty} onChange={(value) => edit("baseQty", value)} />
+            <div>
+              <TextField id="baseStock" label="สต็อก (ชิ้น)" value={draft.baseStock} onChange={(value) => edit("baseStock", value)} />
+              {draft.baseStock.trim() !== "" && <label className="mt-1 flex items-center gap-1.5 text-[11px] text-[var(--px-muted)]"><input type="checkbox" checked={baseStockCompatible} onChange={(event) => { setBaseStockCompatible(event.target.checked); invalidatePending(); }} />สต็อกสอดคล้องฐาน</label>}
+            </div>
+          </div>
         </fieldset>
-        <fieldset className="space-y-3 rounded-xl border border-[var(--px-border)] bg-[var(--px-surface)] p-5"><legend className="px-1 text-base font-semibold">ทางเลือก</legend>
-          <div className="flex flex-wrap gap-4 text-sm"><label className="flex items-center gap-2"><input type="radio" checked={pricingType === "DIRECT"} onChange={() => { setPricingType("DIRECT"); invalidatePending(); }} />กำหนดราคาเอง</label><label className="flex items-center gap-2"><input type="radio" checked={pricingType === "DISCOUNT_BPS"} onChange={() => { setPricingType("DISCOUNT_BPS"); invalidatePending(); }} />กำหนดส่วนลด</label></div>
-          {pricingType === "DIRECT" ? <TextField id="scenPrice" label="ราคาขายทางเลือก (บาท)" value={draft.scenPrice} onChange={(value) => edit("scenPrice", value)} /> : <TextField id="discountPct" label="ส่วนลด (%)" value={discountPct} onChange={(value) => { setDiscountPct(value); invalidatePending(); }} hint="รองรับทศนิยมไม่เกิน 2 ตำแหน่ง" />}
-          <TextField id="scenCost" label="ต้นทุนต่อชิ้น (บาท, เว้นว่างเมื่อไม่ทราบ)" value={draft.scenCost} onChange={(value) => edit("scenCost", value)} />
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><TextField id="scenQty" label="จำนวนขาย (ชิ้น)" value={draft.scenQty} onChange={(value) => edit("scenQty", value)} /><div><TextField id="scenStock" label="สต็อก (ชิ้น, ไม่บังคับ)" value={draft.scenStock} onChange={(value) => edit("scenStock", value)} />{draft.scenStock.trim() !== "" && <label className="mt-2 flex items-center gap-1.5 text-xs text-[var(--px-muted)]"><input type="checkbox" checked={scenarioStockCompatible} onChange={(event) => { setScenarioStockCompatible(event.target.checked); invalidatePending(); }} />สต็อกสอดคล้องกับจำนวนขายทางเลือก</label>}</div></div>
+        <fieldset className="space-y-2 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-3"><legend className="px-1 text-xs font-semibold text-[var(--px-ink)]">ทางเลือก</legend>
+          <div className="flex flex-wrap gap-3 text-xs"><label className="flex items-center gap-1.5"><input type="radio" checked={pricingType === "DIRECT"} onChange={() => { setPricingType("DIRECT"); invalidatePending(); }} />กำหนดราคาเอง</label><label className="flex items-center gap-1.5"><input type="radio" checked={pricingType === "DISCOUNT_BPS"} onChange={() => { setPricingType("DISCOUNT_BPS"); invalidatePending(); }} />กำหนดส่วนลด</label></div>
+          <div className="grid grid-cols-2 gap-2">
+            {pricingType === "DIRECT" ? <TextField id="scenPrice" label="ราคาทางเลือก (บาท)" value={draft.scenPrice} onChange={(value) => edit("scenPrice", value)} /> : <TextField id="discountPct" label="ส่วนลด (%)" value={discountPct} onChange={(value) => { setDiscountPct(value); invalidatePending(); }} hint="ทศนิยมไม่เกิน 2 ตำแหน่ง" />}
+            <TextField id="scenCost" label="ต้นทุน (เว้นว่างได้)" value={draft.scenCost} onChange={(value) => edit("scenCost", value)} />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <TextField id="scenQty" label="จำนวนขาย (ชิ้น)" value={draft.scenQty} onChange={(value) => edit("scenQty", value)} />
+            <div>
+              <TextField id="scenStock" label="สต็อก (ชิ้น)" value={draft.scenStock} onChange={(value) => edit("scenStock", value)} />
+              {draft.scenStock.trim() !== "" && <label className="mt-1 flex items-center gap-1.5 text-[11px] text-[var(--px-muted)]"><input type="checkbox" checked={scenarioStockCompatible} onChange={(event) => { setScenarioStockCompatible(event.target.checked); invalidatePending(); }} />สต็อกสอดคล้องทางเลือก</label>}
+            </div>
+          </div>
         </fieldset>
-        <div className="grid gap-3 rounded-xl border border-[var(--px-border)] bg-[var(--px-surface)] p-5 sm:grid-cols-2 lg:col-span-2"><TextField id="comparisonHorizon" label="ช่วงเวลาวิเคราะห์ (วัน)" value={horizonDays} onChange={(value) => { setHorizonDays(value); invalidatePending(); }} /><TextField id="comparisonLabel" label="ชื่อสินค้า/บริบท (ไม่บังคับ)" value={productLabel} maxLength={120} onChange={(value) => { setProductLabel(value); invalidatePending(); }} /><label className="text-sm"><span className="text-[var(--px-text)]">ที่มาของจำนวนขาย</span><select value={quantityEvidence} onChange={(event) => { setQuantityEvidence(event.target.value as typeof quantityEvidence); invalidatePending(); }} className="mt-1 w-full rounded-md border border-[var(--px-border)] bg-[var(--px-surface)] px-3 py-2"><option value="ASSUMPTION">สมมติฐานเพื่อจำลอง</option><option value="REPORTED_OBSERVATION">ข้อมูลย้อนหลังที่ผู้ใช้รายงาน</option></select></label><div className="flex items-end"><p className="text-xs text-[var(--px-muted)]">แหล่งข้อมูล: {source === "DEMO" ? "ข้อมูลสาธิตสังเคราะห์" : "กรอกเอง"}</p></div></div>
-        <div className="lg:col-span-2">{errorMessage && <p role="alert" className="mb-3 rounded-md border border-[var(--px-negative)] bg-[var(--px-danger-surface)] p-3 text-sm text-[var(--px-negative-text)]">{errorMessage}</p>}<DsButton type="submit" variant="citron" disabled={loading} aria-busy={loading} className="min-h-12 w-full rounded-lg px-4 py-3 text-sm font-bold">{loading ? "กำลังเปรียบเทียบ…" : "เปรียบเทียบผล"}</DsButton></div>
+        <details className="rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] px-3 py-2">
+          <summary className="cursor-pointer text-xs font-medium text-[var(--px-muted)] hover:text-[var(--px-ink)]">บริบทเพิ่มเติม (ช่วงเวลา · ชื่อสินค้า · ที่มาจำนวนขาย)</summary>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <TextField id="comparisonHorizon" label="ช่วงเวลาวิเคราะห์ (วัน)" value={horizonDays} onChange={(value) => { setHorizonDays(value); invalidatePending(); }} />
+            <TextField id="comparisonLabel" label="ชื่อสินค้า/บริบท (ไม่บังคับ)" value={productLabel} maxLength={120} onChange={(value) => { setProductLabel(value); invalidatePending(); }} />
+            <label className="text-xs sm:col-span-2"><span className="text-[var(--px-text)]">ที่มาของจำนวนขาย</span><select value={quantityEvidence} onChange={(event) => { setQuantityEvidence(event.target.value as typeof quantityEvidence); invalidatePending(); }} className="mt-0.5 w-full rounded-md border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-xs"><option value="ASSUMPTION">สมมติฐานเพื่อจำลอง</option><option value="REPORTED_OBSERVATION">ข้อมูลย้อนหลังที่ผู้ใช้รายงาน</option></select></label>
+            <p className="text-[11px] text-[var(--px-muted)] sm:col-span-2">แหล่งข้อมูล: {source === "DEMO" ? "ข้อมูลสาธิตสังเคราะห์" : "กรอกเอง"}</p>
+          </div>
+        </details>
+        <div>{errorMessage && <p role="alert" className="mb-2 rounded-md border border-[var(--px-negative)] bg-[var(--px-danger-surface)] p-2.5 text-xs text-[var(--px-negative-text)]">{errorMessage}</p>}<DsButton type="submit" variant="citron" disabled={loading} aria-busy={loading} className="min-h-10 w-full rounded-lg px-4 py-2 text-sm font-bold">{loading ? "กำลังเปรียบเทียบ…" : "เปรียบเทียบผล"}</DsButton></div>
       </form>
-      {comp && <section aria-labelledby="comparison-result-title" className="min-w-0 space-y-4 rounded-xl border border-[var(--px-border)] bg-[var(--px-surface)] p-4 sm:p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--px-forest)]">RESULT / COMPARISON</p><h2 id="comparison-result-title" className="mt-1 text-lg font-semibold text-[var(--px-ink)]">ผลการเปรียบเทียบ</h2></div><p role="status" className="sr-only">คำนวณผลการเปรียบเทียบแล้ว</p></div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <article className="min-w-0 rounded-xl border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-4"><p className="text-xs font-semibold text-[var(--px-muted)]">กำไรขั้นต้น · ทางเลือก − ฐาน</p><p className={`mt-2 break-words text-2xl font-bold tabular-nums tracking-tight ${comp.delta.grossProfitSatang === null ? "text-[var(--px-unknown-text)]" : BigInt(comp.delta.grossProfitSatang) < 0n ? "text-[var(--px-negative-text)]" : "text-[var(--px-profit-text)]"}`}>{comp.delta.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(comp.delta.grossProfitSatang)}</p><p className="mt-2 text-xs text-[var(--px-muted)]">ค่าผลต่างตามผลคำนวณของระบบ</p></article>
-          <GrossProfitComparisonChart baseline={comp.baseline.grossProfitSatang} scenario={comp.scenario.grossProfitSatang} scale={grossProfitScale} />
+      <div className="min-w-0 space-y-3 lg:order-1">
+      {!comp ? (
+        <section className="rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-4">
+          <h2 className="text-base font-semibold text-[var(--px-ink)]">ผลการเปรียบเทียบ</h2>
+          <p className="mt-1.5 text-xs leading-5 text-[var(--px-muted)] sm:text-[13px]">กรอกข้อมูลฐานและทางเลือก แล้วกด “เปรียบเทียบผล” ระบบจะแสดงกราฟเปรียบเทียบกำไรและตารางผลต่างที่คำนวณจากฝั่งเซิร์ฟเวอร์</p>
+        </section>
+      ) : (
+        <section aria-labelledby="comparison-result-title" className="min-w-0 space-y-2.5 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 id="comparison-result-title" className="text-sm font-semibold text-[var(--px-ink)]">ผลการเปรียบเทียบ</h2><p role="status" className="sr-only">คำนวณผลการเปรียบเทียบแล้ว</p></div>
+        {/* Compact 4-KPI Delta Strip */}
+        <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+          <article className="min-w-0 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-2.5"><p className="text-[11px] font-medium text-[var(--px-muted)]">Δ กำไรขั้นต้น</p><p className={`mt-0.5 break-words text-lg font-bold tabular-nums tracking-tight ${comp.delta.grossProfitSatang === null ? "text-[var(--px-unknown-text)]" : BigInt(comp.delta.grossProfitSatang) < 0n ? "text-[var(--px-negative-text)]" : "text-[var(--px-profit-text)]"}`}>{comp.delta.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(comp.delta.grossProfitSatang)}</p></article>
+          <article className="min-w-0 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-2.5"><p className="text-[11px] font-medium text-[var(--px-muted)]">Δ รายได้</p><p className="mt-0.5 break-words text-lg font-bold tabular-nums tracking-tight text-[var(--px-revenue-text)]">{formatSatangToThb(comp.delta.revenueSatang)}</p></article>
+          <article className="min-w-0 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-2.5"><p className="text-[11px] font-medium text-[var(--px-muted)]">Δ ต้นทุนขาย</p><p className="mt-0.5 break-words text-lg font-bold tabular-nums tracking-tight text-[var(--px-cost-text)]">{comp.delta.cogsSatang === null ? "ไม่ทราบ" : formatSatangToThb(comp.delta.cogsSatang)}</p></article>
+          <article className="min-w-0 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-2.5"><p className="text-[11px] font-medium text-[var(--px-muted)]">Δ อัตรากำไร</p><p className="mt-0.5 break-words text-lg font-bold tabular-nums tracking-tight text-[var(--px-ink)]">{comp.delta.grossMarginPercentagePoints ? formatPercentagePoints(comp.delta.grossMarginPercentagePoints) : "คำนวณไม่ได้"}</p></article>
         </div>
-        <div role="region" aria-label="ตารางผลเปรียบเทียบแบบเลื่อนแนวนอน" tabIndex={0} className="overflow-x-auto rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]"><table className="w-full min-w-[560px] text-left text-sm"><caption className="sr-only">ผลการเงินและสต็อกของฐานและทางเลือก</caption><thead><tr className="border-b border-[var(--px-border)] text-[var(--px-muted)]"><th className="py-2">ตัวชี้วัด</th><th className="py-2">ฐาน</th><th className="py-2">ทางเลือก</th><th className="py-2">ผลต่าง</th></tr></thead><tbody className="divide-y divide-[var(--px-border)]"><tr><th scope="row" className="py-3">รายได้</th><td>{formatSatangToThb(comp.baseline.revenueSatang)}</td><td>{formatSatangToThb(comp.scenario.revenueSatang)}</td><td>{formatSatangToThb(comp.delta.revenueSatang)}{comp.delta.revenueRelative && <span className="block text-xs text-[var(--px-muted)]">{formatRatioPercent(comp.delta.revenueRelative)}</span>}</td></tr><tr><th scope="row" className="py-3">ต้นทุนขาย</th><td>{comp.baseline.cogsSatang === null ? "ไม่ทราบ" : formatSatangToThb(comp.baseline.cogsSatang)}</td><td>{comp.scenario.cogsSatang === null ? "ไม่ทราบ" : formatSatangToThb(comp.scenario.cogsSatang)}</td><td>{comp.delta.cogsSatang === null ? "ไม่ทราบ" : formatSatangToThb(comp.delta.cogsSatang)}{comp.delta.cogsRelative && <span className="block text-xs text-[var(--px-muted)]">{formatRatioPercent(comp.delta.cogsRelative)}</span>}</td></tr><tr><th scope="row" className="py-3">กำไรขั้นต้น</th><td>{comp.baseline.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(comp.baseline.grossProfitSatang)}</td><td>{comp.scenario.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(comp.scenario.grossProfitSatang)}</td><td>{comp.delta.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(comp.delta.grossProfitSatang)}{comp.delta.grossProfitRelative && <span className="block text-xs text-[var(--px-muted)]">{formatRatioPercent(comp.delta.grossProfitRelative)}</span>}</td></tr><tr><th scope="row" className="py-3">อัตรากำไรขั้นต้น</th><td>{comp.baseline.grossMargin ? formatRatioPercent(comp.baseline.grossMargin) : "คำนวณไม่ได้"}</td><td>{comp.scenario.grossMargin ? formatRatioPercent(comp.scenario.grossMargin) : "คำนวณไม่ได้"}</td><td>{comp.delta.grossMarginPercentagePoints ? <><span>{formatPercentagePoints(comp.delta.grossMarginPercentagePoints)}</span><span className="block text-xs text-[var(--px-muted)]">อัตราส่วนแน่นอน: {formatExactPercentagePoints(comp.delta.grossMarginPercentagePoints)}</span></> : "คำนวณไม่ได้"}</td></tr><tr><th scope="row" className="py-3">สต็อกคงเหลือ</th><td>{comp.baseline.remainingStock ?? "ไม่ทราบ"}</td><td>{comp.scenario.remainingStock ?? "ไม่ทราบ"}</td><td>{comp.delta.remainingStock ?? "ไม่ทราบ"}</td></tr></tbody></table></div><p className="text-xs text-[var(--px-muted)]">หน่วยจุดเปอร์เซ็นต์แสดงค่าอ่านง่าย พร้อมอัตราส่วนแน่นอนที่ระบบส่งกลับ</p>{BigInt(comp.delta.revenueSatang) > 0n && comp.delta.grossProfitSatang !== null && BigInt(comp.delta.grossProfitSatang) < 0n && <p className="rounded-md bg-[var(--px-canvas)] p-3 text-sm leading-6 text-[var(--px-text)]">รายได้เพิ่มขึ้นแต่กำไรขั้นต้นลดลง เพราะต้นทุนขายเพิ่มขึ้นมากกว่ารายได้ที่เพิ่ม</p>}</section>}
+        <GrossProfitComparisonChart baseline={comp.baseline.grossProfitSatang} scenario={comp.scenario.grossProfitSatang} scale={grossProfitScale} />
+        {/* Mobile labelled metric rows (zero horizontal scroll) */}
+        <div className="space-y-2 md:hidden" aria-label="สรุปผลเปรียบเทียบสำหรับหน้าจอแคบ">
+          {[
+            { label: "รายได้", base: formatSatangToThb(comp.baseline.revenueSatang), scen: formatSatangToThb(comp.scenario.revenueSatang), delta: formatSatangToThb(comp.delta.revenueSatang), sub: comp.delta.revenueRelative ? formatRatioPercent(comp.delta.revenueRelative) : null },
+            { label: "ต้นทุนขาย", base: comp.baseline.cogsSatang === null ? "ไม่ทราบ" : formatSatangToThb(comp.baseline.cogsSatang), scen: comp.scenario.cogsSatang === null ? "ไม่ทราบ" : formatSatangToThb(comp.scenario.cogsSatang), delta: comp.delta.cogsSatang === null ? "ไม่ทราบ" : formatSatangToThb(comp.delta.cogsSatang), sub: comp.delta.cogsRelative ? formatRatioPercent(comp.delta.cogsRelative) : null },
+            { label: "กำไรขั้นต้น", base: comp.baseline.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(comp.baseline.grossProfitSatang), scen: comp.scenario.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(comp.scenario.grossProfitSatang), delta: comp.delta.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(comp.delta.grossProfitSatang), sub: comp.delta.grossProfitRelative ? formatRatioPercent(comp.delta.grossProfitRelative) : null },
+            { label: "อัตรากำไรขั้นต้น", base: comp.baseline.grossMargin ? formatRatioPercent(comp.baseline.grossMargin) : "คำนวณไม่ได้", scen: comp.scenario.grossMargin ? formatRatioPercent(comp.scenario.grossMargin) : "คำนวณไม่ได้", delta: comp.delta.grossMarginPercentagePoints ? formatPercentagePoints(comp.delta.grossMarginPercentagePoints) : "คำนวณไม่ได้", sub: comp.delta.grossMarginPercentagePoints ? `อัตราส่วนแน่นอน: ${formatExactPercentagePoints(comp.delta.grossMarginPercentagePoints)}` : null },
+            { label: "สต็อกคงเหลือ", base: String(comp.baseline.remainingStock ?? "ไม่ทราบ"), scen: String(comp.scenario.remainingStock ?? "ไม่ทราบ"), delta: String(comp.delta.remainingStock ?? "ไม่ทราบ"), sub: null },
+          ].map((row) => (
+            <div key={row.label} className="rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-2.5 text-xs">
+              <div className="font-semibold text-[var(--px-ink)]">{row.label}</div>
+              <dl className="mt-1.5 grid grid-cols-3 gap-2 tabular-nums">
+                <div><dt className="text-[11px] text-[var(--px-muted)]">ฐาน</dt><dd className="font-medium text-[var(--px-text)]">{row.base}</dd></div>
+                <div><dt className="text-[11px] text-[var(--px-muted)]">ทางเลือก</dt><dd className="font-medium text-[var(--px-text)]">{row.scen}</dd></div>
+                <div><dt className="text-[11px] text-[var(--px-muted)]">ผลต่าง</dt><dd className="font-semibold text-[var(--px-ink)]">{row.delta}{row.sub && <span className="block text-[10px] font-normal text-[var(--px-muted)]">{row.sub}</span>}</dd></div>
+              </dl>
+            </div>
+          ))}
+        </div>
+        {/* Desktop compact table */}
+        <div role="region" aria-label="ตารางผลเปรียบเทียบแบบเลื่อนแนวนอน" tabIndex={0} className="hidden overflow-x-auto rounded-md md:block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]"><table className="w-full text-left text-[13px]"><caption className="sr-only">ผลการเงินและสต็อกของฐานและทางเลือก</caption><thead><tr className="border-b border-[var(--px-border)] text-xs text-[var(--px-muted)]"><th className="py-1.5">ตัวชี้วัด</th><th className="py-1.5">ฐาน</th><th className="py-1.5">ทางเลือก</th><th className="py-1.5">ผลต่าง</th></tr></thead><tbody className="divide-y divide-[var(--px-border)] tabular-nums"><tr><th scope="row" className="py-2 font-medium">รายได้</th><td>{formatSatangToThb(comp.baseline.revenueSatang)}</td><td>{formatSatangToThb(comp.scenario.revenueSatang)}</td><td>{formatSatangToThb(comp.delta.revenueSatang)}{comp.delta.revenueRelative && <span className="block text-[11px] text-[var(--px-muted)]">{formatRatioPercent(comp.delta.revenueRelative)}</span>}</td></tr><tr><th scope="row" className="py-2 font-medium">ต้นทุนขาย</th><td>{comp.baseline.cogsSatang === null ? "ไม่ทราบ" : formatSatangToThb(comp.baseline.cogsSatang)}</td><td>{comp.scenario.cogsSatang === null ? "ไม่ทราบ" : formatSatangToThb(comp.scenario.cogsSatang)}</td><td>{comp.delta.cogsSatang === null ? "ไม่ทราบ" : formatSatangToThb(comp.delta.cogsSatang)}{comp.delta.cogsRelative && <span className="block text-[11px] text-[var(--px-muted)]">{formatRatioPercent(comp.delta.cogsRelative)}</span>}</td></tr><tr><th scope="row" className="py-2 font-medium">กำไรขั้นต้น</th><td>{comp.baseline.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(comp.baseline.grossProfitSatang)}</td><td>{comp.scenario.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(comp.scenario.grossProfitSatang)}</td><td>{comp.delta.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(comp.delta.grossProfitSatang)}{comp.delta.grossProfitRelative && <span className="block text-[11px] text-[var(--px-muted)]">{formatRatioPercent(comp.delta.grossProfitRelative)}</span>}</td></tr><tr><th scope="row" className="py-2 font-medium">อัตรากำไรขั้นต้น</th><td>{comp.baseline.grossMargin ? formatRatioPercent(comp.baseline.grossMargin) : "คำนวณไม่ได้"}</td><td>{comp.scenario.grossMargin ? formatRatioPercent(comp.scenario.grossMargin) : "คำนวณไม่ได้"}</td><td>{comp.delta.grossMarginPercentagePoints ? <><span>{formatPercentagePoints(comp.delta.grossMarginPercentagePoints)}</span><span className="block text-[11px] text-[var(--px-muted)]">อัตราส่วนแน่นอน: {formatExactPercentagePoints(comp.delta.grossMarginPercentagePoints)}</span></> : "คำนวณไม่ได้"}</td></tr><tr><th scope="row" className="py-2 font-medium">สต็อกคงเหลือ</th><td>{comp.baseline.remainingStock ?? "ไม่ทราบ"}</td><td>{comp.scenario.remainingStock ?? "ไม่ทราบ"}</td><td>{comp.delta.remainingStock ?? "ไม่ทราบ"}</td></tr></tbody></table></div><p className="text-[11px] text-[var(--px-muted)]">หน่วยจุดเปอร์เซ็นต์แสดงค่าอ่านง่าย พร้อมอัตราส่วนแน่นอนที่ระบบส่งกลับ</p>{BigInt(comp.delta.revenueSatang) > 0n && comp.delta.grossProfitSatang !== null && BigInt(comp.delta.grossProfitSatang) < 0n && <p className="rounded-md bg-[var(--px-canvas)] p-2.5 text-xs leading-5 text-[var(--px-text)]">รายได้เพิ่มขึ้นแต่กำไรขั้นต้นลดลง เพราะต้นทุนขายเพิ่มขึ้นมากกว่ารายได้ที่เพิ่ม</p>}</section>
+      )}
       <ReportSaveControl envelope={envelope} canSave={comp !== null} idPrefix="comparison" />
+      </div>
+      </div>
     </div>
   );
 }

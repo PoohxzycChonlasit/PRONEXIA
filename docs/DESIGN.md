@@ -404,28 +404,28 @@ The existing D001–D010 material, product-design handoff, roadmap and owner-sup
 
 All runtime media slots use canonical `MediaSlot` (`apps/frontend/src/ui/MediaSlot.tsx`) with `videoSrc -> imageSrc -> placeholder` fallback priority, `focalPoint`, `prefers-reduced-motion`, and `IntersectionObserver` pause/cleanup. Final creative media generation is **NOT** part of M4 and is deferred to M5.
 
-### 11.1 Home & Editorial Slots
-| Asset ID | Slot Label | Aspect / Target Size | Format & Budget | Art Direction (Dark Monochrome + Citron) |
-|---|---|---|---|---|
-| `HOME-HERO-BG` | `HERO MOTION VIDEO` | `16:9` full-bleed (`1920×1080`) | MP4/WebM `8–12s ≤2.5 MB` + WebP poster `≤180 KB` | Subtle atmospheric retail studio motion on `#0B0B0C` obsidian canvas; low-contrast specular highlights; zero baked text. |
-| `HOME-HERO-FG` | `FOREGROUND PRODUCT RENDER` | `16:10` (`1600×1000`) | Transparent WebP/PNG `≤350 KB` | Crisp editorial retail product showcase (`object-contain`, `z-10`) harmonizing with `#111113` surface and `#D5FF40` accents. |
-| `HOME-EDITORIAL-01` | `RETAIL EDITORIAL IMAGE` | `16:10` (`1280×800`) | WebP `≤250 KB` | Modern multi-category retail store operations, merchandising & inventory decision-making scene (`object-cover`). |
-| `HOME-EDITORIAL-02` | `RETAIL EDITORIAL IMAGE` | `16:10` (`1280×800`) | WebP `≤250 KB` | Analytical retail pricing & margin review context (`object-cover`), dark moody lighting. |
+### 11.1 Actual Home Media Slots (4 Slots)
+| Asset ID | Component & Label | Desktop / Mobile Box | Fit & Focal Point | Target Asset Path | Format & Budget | English Generation Brief (Dark Monochrome + Citron) |
+|---|---|---|---|---|---|---|
+| `HOME-HERO-BG` | `home-page.tsx` · `HERO MOTION VIDEO` | `1440×820` (`16:9` full-bleed) / `390×680` (poster fallback) | `object-cover` · `center` | `/media/home/hero-bg.mp4`, `/media/home/hero-bg-poster.webp` | MP4/WebM `8–12s ≤2.5 MB` + WebP poster `≤180 KB` | Slow atmospheric dark-studio architectural retail motion on obsidian `#0B0B0C` backdrop with subtle warm-graphite reflections and soft depth of field; zero baked text, zero logos, high legibility behind foreground white typography. |
+| `HOME-HERO-FG` | `home-hero.tsx` · `FOREGROUND PRODUCT RENDER` | `640×400` (`16:10`) / `358×224` (`16:10`) | `object-contain` · `center` | `/media/home/hero-fg.webp` | Transparent WebP/PNG `1600×1000 ≤350 KB` | Crisp studio-lit retail decision-intelligence hardware/apparel merchandising composition isolated on transparent alpha, tuned for `#111113` surface with subtle `#D5FF40` rim highlight; no baked text. |
+| `HOME-EDITORIAL-01` | `home-capabilities.tsx` · `RETAIL EDITORIAL IMAGE` | `600×375` (`16:10`) / `358×224` (`16:10`) | `object-cover` · `center 35%` | `/media/home/editorial-01.webp` | WebP `1280×800 ≤250 KB` | Modern multi-category retail store floor and merchandising studio in moody architectural lighting, showing organized shelving, inventory tags, and store operations; dark charcoal palette, zero text overlays. |
+| `HOME-REPORTS-MOCK` | `home-reports-story.tsx` · `PRODUCT MOCKUP` | `600×375` (`16:10`) / `358×224` (`16:10`) | `object-cover` · `top center` | `/media/home/reports-mock.webp` | WebP `1280×800 ≤250 KB` | Clean high-resolution editorial visual of a dark-mode retail profitability & scenario comparison workspace on a minimalist dark desk, dark monochrome `#111113` UI aesthetic with `#1E8E4A` profit accents; no fake forecast claims. |
 
 ### 11.2 Approved 12-SKU Apparel Demo Inventory (`scripts/seed-products.mjs`)
-All 12 SKUs currently render via `DsProductThumbnail` (deterministic category-coded monogram + `failedSrc === src` image recovery). Target M5 thumbnail assets: `1:1` (`512×512` WebP `≤80 KB` each, centered `object-cover`, neutral dark studio backdrop `#19191D`).
+Reconciled verbatim against `SEED_PRODUCTS` in `scripts/seed-products.mjs`. All 12 SKUs currently render via `DsProductThumbnail` (deterministic category-coded monogram + `failedSrc === src` image recovery). Target M5 thumbnails: `1:1` (`512×512` WebP `≤80 KB` each, `object-cover`, `focalPoint: center`, neutral dark studio backdrop `#19191D`, soft directional key light, zero baked text).
 
-| SKU | Product Name | Category | Seed Price / Cost (THB) | M5 Asset ID |
-|---|---|---|---|---|
-| `TEE-001` | Classic Cotton Tee | T-Shirts | 2,000.00 / 1,300.00 | `SKU-TEE-001` |
-| `TEE-002` | Heavyweight Boxy Tee | T-Shirts | 1,290.00 / 680.00 | `SKU-TEE-002` |
-| `DEN-001` | Selvedge Denim Jacket | Outerwear | 3,490.00 / 1,950.00 | `SKU-DEN-001` |
-| `DEN-002` | Relaxed Indigo Jeans | Bottoms | 2,490.00 / 1,320.00 | `SKU-DEN-002` |
-| `HOD-001` | Everyday Hoodie | Hoodies | 1,690.00 / 950.00 | `SKU-HOD-001` |
-| `HOD-002` | Zip-Up Fleece Hoodie | Hoodies | 1,890.00 / 1,050.00 | `SKU-HOD-002` |
-| `SHR-001` | Oxford Button-Down Shirt | Shirts | 1,590.00 / 820.00 | `SKU-SHR-001` |
-| `SHR-002` | Linen Camp Collar Shirt | Shirts | 1,490.00 / 790.00 | `SKU-SHR-002` |
-| `TRS-001` | Tailored Chino Trousers | Bottoms | 1,990.00 / 1,080.00 | `SKU-TRS-001` |
-| `TRS-002` | Pleated Wide Trousers | Bottoms | 2,190.00 / 1,180.00 | `SKU-TRS-002` |
-| `ACC-001` | Structured Canvas Tote | Accessories | 890.00 / 410.00 | `SKU-ACC-001` |
-| `ACC-002` | Minimalist Leather Belt | Accessories | 1,190.00 / 560.00 | `SKU-ACC-002` |
+| SKU | Product Name | Category | Seed Price / Cost (THB) | Target Asset Path | English Generation Brief |
+|---|---|---|---|---|---|
+| `TEE-001` | Classic Cotton Tee | T-Shirts | 2,000.00 / 1,300.00 | `/media/products/sku-tee-001.webp` | Premium crew-neck heavyweight cotton t-shirt in matte charcoal, ghost-mannequin studio shot on `#19191D` backdrop. |
+| `TEE-002` | Oversized Graphic Tee | T-Shirts | 890.00 / 420.00 | `/media/products/sku-tee-002.webp` | Relaxed drop-shoulder oversized t-shirt in washed off-black with minimal abstract geometric print, studio shot on `#19191D`. |
+| `DEN-001` | Straight Denim | Denim | 2,490.00 / 1,450.00 | `/media/products/sku-den-001.webp` | Straight-leg raw dark indigo denim jeans laid flat with crisp selvedge cuff detail, studio shot on `#19191D`. |
+| `DEN-002` | Selvedge Denim Jacket | Denim | 3,290.00 / 2,050.00 | `/media/products/sku-den-002.webp` | Structured dark indigo selvedge denim trucker jacket with matte metallic buttons, ghost-mannequin studio shot on `#19191D`. |
+| `HOD-001` | Everyday Hoodie | Hoodies | 1,690.00 / 950.00 | `/media/products/sku-hod-001.webp` | Minimalist pullover cotton fleece hoodie in deep slate-black, structured hood, studio product shot on `#19191D`. |
+| `HOD-002` | Heavyweight Zip Hoodie | Hoodies | 2,290.00 / 1,350.00 | `/media/products/sku-hod-002.webp` | Heavyweight full-zip fleece hoodie in obsidian charcoal with brushed gunmetal zipper, studio product shot on `#19191D`. |
+| `SHR-001` | Oxford Shirt | Shirts | 1,590.00 / 850.00 | `/media/products/sku-shr-001.webp` | Tailored long-sleeve Oxford button-down shirt in crisp ash-white, ghost-mannequin studio shot on `#19191D`. |
+| `SHR-002` | Linen Relaxed Shirt | Shirts | 1,890.00 / 1,050.00 | `/media/products/sku-shr-002.webp` | Breathable relaxed-fit woven linen shirt in warm stone grey, natural fabric texture visible, studio shot on `#19191D`. |
+| `TRS-001` | Tailored Trousers | Trousers | 2,190.00 / 1,250.00 | `/media/products/sku-trs-001.webp` | Clean pleated tailored wool-blend trousers in charcoal black, crisp front crease, studio shot on `#19191D`. |
+| `TRS-002` | Cargo Trousers | Trousers | 1,790.00 / 1,020.00 | `/media/products/sku-trs-002.webp` | Structured utility cargo trousers in dark olive-graphite with low-profile side pockets, studio shot on `#19191D`. |
+| `ACC-001` | Canvas Tote | Accessories | 490.00 / 220.00 | `/media/products/sku-acc-001.webp` | Heavyweight structured natural-black canvas tote bag standing upright, clean stitched handles, studio shot on `#19191D`. |
+| `ACC-002` | Everyday Cap | Accessories | 590.00 / 260.00 | `/media/products/sku-acc-002.webp` | Unstructured 6-panel brushed cotton twill cap in matte obsidian black, three-quarter angle studio shot on `#19191D`. |

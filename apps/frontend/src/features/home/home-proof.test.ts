@@ -83,7 +83,7 @@ describe("Home financial proof", () => {
       { label: "ราคาขายต่อชิ้น", baseline: "฿2,000", promotion: "฿1,800", delta: "−฿200 (−10%)" },
       { label: "ต้นทุนต่อชิ้น", baseline: "฿1,300", promotion: "฿1,300", delta: "฿0 (0%)" },
       { label: "จำนวนขาย (สมมติ)", baseline: "100 ชิ้น", promotion: "120 ชิ้น", delta: "+20 ชิ้น (+20%)" },
-      { label: "รายรับ", baseline: "฿200,000", promotion: "฿216,000", delta: "+฿16,000 (+8%)" },
+      { label: "รายรับ", baseline: "฿200,000", promotion: "฿216,000", delta: "+฿16,000 (+8%)", exactRelativeChange: "2/25" },
       { label: "ต้นทุนขาย", baseline: "฿130,000", promotion: "฿156,000", delta: "+฿26,000 (+20%)" },
       { label: "กำไรขั้นต้น", baseline: "฿70,000", promotion: "฿60,000", delta: "−฿10,000 (−1/7)" },
       { label: "อัตรากำไรขั้นต้น", baseline: "35% (7/20)", promotion: "27.78% (5/18)", delta: "−7.22 จุดเปอร์เซ็นต์ · −65/9 pp" },

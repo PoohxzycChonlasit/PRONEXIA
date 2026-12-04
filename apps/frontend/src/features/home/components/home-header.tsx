@@ -1,20 +1,169 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useHomeHeroLocale } from "./home-hero-locale";
+import { useHomeMotion } from "./home-motion-context";
+import styles from "./home-hero.module.css";
 
 export function HomeHeader() {
+  const { locale, setLocale, t } = useHomeHeroLocale();
+  const { paused, effectiveReduced, togglePaused } = useHomeMotion();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const toggleBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setDrawerOpen(false);
+        toggleBtnRef.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [drawerOpen]);
+
   return (
-    <div className="relative z-20 mx-auto w-full max-w-[90rem] px-4 pt-4 sm:px-6 lg:px-10">
-      <header className="px-glass-nav flex min-h-14 flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-2 sm:min-h-16 sm:px-5 sm:py-0">
-        <Link href="/" aria-label="PRONEXIA หน้าแรก" aria-current="page" className="inline-flex min-h-11 items-center gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]">
-          <span aria-hidden="true" className="grid size-8 place-items-center rounded-sm bg-[var(--px-citron)] font-bold text-[var(--px-graphite)]">P</span>
-          <span className="font-bold tracking-[0.12em] text-[var(--px-citron)]">PRONEXIA</span>
-        </Link>
-        <nav className="flex items-center gap-1 sm:gap-2" aria-label="เมนูหลัก">
-          <Link href="/" aria-current="page" className="min-h-11 rounded-xl bg-white/10 px-3.5 py-2.5 text-sm font-semibold text-[var(--px-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]">หน้าแรก</Link>
-          <Link href="/decision-lab" aria-label="วิเคราะห์" className="min-h-11 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-[var(--px-text)] transition-colors hover:bg-white/10 hover:text-[var(--px-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]">วิเคราะห์</Link>
-          <Link href="/reports" aria-label="รายงาน" className="min-h-11 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-[var(--px-text)] transition-colors hover:bg-white/10 hover:text-[var(--px-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]">รายงาน</Link>
-        </nav>
-        <span className="hidden rounded-full border border-white/20 bg-white/5 px-3 py-1.5 text-xs text-[var(--px-text)] sm:inline-flex">พื้นที่ทำงานในเครื่อง</span>
-      </header>
-    </div>
+    <header
+      className={`${styles.heroScope} ${styles.headerWrap}`}
+      data-reduced-motion={effectiveReduced ? "true" : "false"}
+      lang={locale}
+    >
+      <div className={styles.headerInner}>
+        <div className={styles.navBar}>
+          <Link href="/" className={styles.brand}>
+            <span className={styles.brandMark} aria-hidden="true">
+              P
+            </span>
+            <span>PRONEXIA</span>
+          </Link>
+
+          <nav aria-label={t.nav.primaryAria}>
+            <ul className={styles.navLinks}>
+              <li>
+                <a href="#intelligence" className={styles.navLink}>
+                  {t.nav.overview}
+                </a>
+              </li>
+              <li>
+                <Link href="/decision-lab" className={styles.navLink}>
+                  {t.nav.lab}
+                </Link>
+              </li>
+              <li>
+                <Link href="/products" className={styles.navLink}>
+                  {t.nav.products}
+                </Link>
+              </li>
+              <li>
+                <Link href="/reports" className={styles.navLink}>
+                  {t.nav.reports}
+                </Link>
+              </li>
+            </ul>
+          </nav>
+
+          <div className={styles.navControls}>
+            <div className={styles.langSwitch} role="group" aria-label={t.nav.langSwitchAria}>
+              <button
+                type="button"
+                className={styles.langBtn}
+                data-hero-lang="th"
+                aria-pressed={locale === "th"}
+                onClick={() => setLocale("th")}
+              >
+                TH
+              </button>
+              <button
+                type="button"
+                className={styles.langBtn}
+                data-hero-lang="en"
+                aria-pressed={locale === "en"}
+                onClick={() => setLocale("en")}
+              >
+                EN
+              </button>
+            </div>
+
+            <button
+              type="button"
+              className={`${styles.motionBtn} ${styles.desktopOnly}`}
+              data-hero-motion-toggle="desktop"
+              aria-pressed={paused}
+              onClick={togglePaused}
+            >
+              {paused ? t.nav.resumeMotion : t.nav.pauseMotion}
+            </button>
+
+            <button
+              ref={toggleBtnRef}
+              type="button"
+              className={styles.menuToggle}
+              aria-expanded={drawerOpen}
+              aria-controls="home-hero-mobile-drawer"
+              aria-label={t.nav.menuToggleAria}
+              onClick={() => setDrawerOpen((prev) => !prev)}
+            >
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                <path
+                  d="M3 5.5H15M3 9H15M3 12.5H15"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        {drawerOpen && (
+          <div
+            id="home-hero-mobile-drawer"
+            className={styles.mobileDrawer}
+            role="region"
+            aria-label={t.nav.mobileDrawerAria}
+          >
+            <a
+              href="#intelligence"
+              className={styles.mobileDrawerLink}
+              onClick={() => setDrawerOpen(false)}
+            >
+              {t.nav.overview}
+            </a>
+            <Link
+              href="/decision-lab"
+              className={styles.mobileDrawerLink}
+              onClick={() => setDrawerOpen(false)}
+            >
+              {t.nav.lab}
+            </Link>
+            <Link
+              href="/products"
+              className={styles.mobileDrawerLink}
+              onClick={() => setDrawerOpen(false)}
+            >
+              {t.nav.products}
+            </Link>
+            <Link
+              href="/reports"
+              className={styles.mobileDrawerLink}
+              onClick={() => setDrawerOpen(false)}
+            >
+              {t.nav.reports}
+            </Link>
+            <button
+              type="button"
+              className={styles.motionBtn}
+              data-hero-motion-toggle="mobile"
+              aria-pressed={paused}
+              onClick={togglePaused}
+            >
+              {paused ? t.nav.resumeMotion : t.nav.pauseMotion}
+            </button>
+          </div>
+        )}
+      </div>
+    </header>
   );
 }

@@ -1,9 +1,10 @@
 import { spawn } from "node:child_process";
-import { access } from "node:fs/promises";
+import { access, readdir } from "node:fs/promises";
 import { once } from "node:events";
 import net from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { resolveMandatoryE2eSpecs } from "./e2e-spec-manifest.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const useTestDatabase = process.argv.slice(2).length === 1 && process.argv[2] === "--with-test-db";
@@ -130,14 +131,19 @@ try {
   ], { cwd: root, env: frontendEnv, stdio: "inherit", windowsHide: true });
   await waitFor("http://127.0.0.1:3000", frontend, "Frontend");
 
+  const e2eDir = fileURLToPath(new URL("../tests/e2e", import.meta.url));
+  const discoveredSpecs = (await readdir(e2eDir))
+    .filter((entry) => entry.endsWith(".spec.ts"))
+    .sort()
+    .map((entry) => `tests/e2e/${entry}`);
+  const selectedSpecs = resolveMandatoryE2eSpecs(discoveredSpecs, { useTestDatabase });
+
   const playwright = spawn(process.execPath, [
     "node_modules/@playwright/test/cli.js",
     "test",
     "--config",
     "scripts/playwright.config.mjs",
-    ...(useTestDatabase
-      ? ["tests/e2e/reports-persistence.spec.ts", "tests/e2e/products-catalog.spec.ts"]
-      : ["tests/e2e/evaluation-lifecycle.spec.ts", "tests/e2e/reports-unavailable.spec.ts", "tests/e2e/design-system-workbench.spec.ts"]),
+    ...selectedSpecs,
   ], { cwd: root, env: frontendEnv, stdio: "inherit", windowsHide: true });
   process.exitCode = await new Promise((resolve, reject) => {
     playwright.once("error", reject);

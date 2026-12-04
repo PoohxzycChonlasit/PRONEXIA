@@ -24,6 +24,7 @@ export type HomeProofRow = {
   baseline: string;
   promotion: string;
   delta: string;
+  exactRelativeChange?: string;
 };
 
 export type HomeProofMap = {
@@ -184,6 +185,7 @@ export function getHomeProofView(snapshot: HomeDemoSnapshot): HomeProofView {
       baseline: map.baseline.revenue,
       promotion: map.promotion.revenue,
       delta: formatDeltaWithRelative(delta.revenueSatang, delta.revenueRelative),
+      ...(delta.revenueRelative === null ? {} : { exactRelativeChange: formatExactRatio(delta.revenueRelative) }),
     },
     {
       label: "ต้นทุนขาย",

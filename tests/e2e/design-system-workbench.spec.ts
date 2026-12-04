@@ -149,4 +149,107 @@ test.describe("Design System Workbench (/design-system)", () => {
     await page.getByRole("button", { name: "วิเคราะห์การเงิน" }).click();
     await expect(page.getByRole("textbox").first()).toHaveValue("D06 Analysis Draft");
   });
+
+  test("WORKSPACE-001 desktop shell bounds viewport, collapses sidebar cleanly, and avoids horizontal overflow", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/products");
+
+    const shell = page.getByTestId("workspace-shell");
+    await expect(shell).toHaveAttribute("data-sidebar-expanded", "true");
+
+    // Document height stays bound to viewport on desktop while #workspace-content owns scrolling
+    const docScrollHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+    expect(docScrollHeight).toBeLessThanOrEqual(900);
+
+    // Collapse & expand sidebar rail
+    await page.getByRole("button", { name: "ย่อเมนูหลัก" }).click();
+    await expect(shell).toHaveAttribute("data-sidebar-expanded", "false");
+    await page.getByRole("button", { name: "ขยายเมนูหลัก" }).click();
+    await expect(shell).toHaveAttribute("data-sidebar-expanded", "true");
+
+    // Zero horizontal overflow at 1280x720 and 390x844
+    for (const vp of [{ width: 1280, height: 720 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(vp);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow, `overflow at ${vp.width}x${vp.height}`).toBeLessThanOrEqual(0);
+    }
+  });
+
+  test("WORKSPACE-003 SensitivityChart plots uneven numeric sweep intervals proportionally", async ({ page }) => {
+    await page.goto("/decision-lab");
+    await page.getByRole("button", { name: "วิเคราะห์ความอ่อนไหว" }).click();
+
+    const sweepInput = page.locator("#sensitivity-sweep");
+    await sweepInput.fill("1000, 1200, 2000, 2500");
+    await page.getByRole("button", { name: "คำนวณความอ่อนไหว" }).click();
+
+    const chart = page.getByTestId("sensitivity-chart");
+    await expect(chart).toHaveAttribute("data-axis-scale", "numeric");
+    const circles = chart.locator("circle");
+    await expect(circles).toHaveCount(4);
+
+    const cx0 = Number(await circles.nth(0).getAttribute("cx"));
+    const cx1 = Number(await circles.nth(1).getAttribute("cx"));
+    const cx3 = Number(await circles.nth(3).getAttribute("cx"));
+    const ratio = (cx1 - cx0) / (cx3 - cx0);
+    // 200 / 1500 = 0.1333 (numeric scale, NOT 0.3333 ordinal spacing)
+    expect(ratio).toBeGreaterThan(0.1);
+    expect(ratio).toBeLessThan(0.18);
+  });
+
+  test("WORKSPACE-003-R1 save settlement updates mounted UI after route unmount/remount", async ({ page }) => {
+    let releaseSave!: () => void;
+    const saveGate = new Promise<void>((resolve) => {
+      releaseSave = resolve;
+    });
+
+    await page.route("**/api/v1/experiments", async (route) => {
+      if (route.request().method() !== "POST") {
+        await route.continue();
+        return;
+      }
+      const body = route.request().postDataJSON();
+      await saveGate;
+      await route.fulfill({
+        status: 201,
+        contentType: "application/json",
+        body: JSON.stringify({
+          id: "99999999-0000-4000-8000-000000000001",
+          schemaVersion: 1,
+          modelVersion: body.evaluation.modelVersion,
+          analysisType: body.evaluation.inputSnapshot.analysisType,
+          saveRequestId: body.saveRequestId,
+          title: body.title,
+          createdAt: "2026-12-01T00:00:00.000Z",
+          inputSnapshot: body.evaluation.inputSnapshot,
+          resultSnapshot: body.evaluation.resultSnapshot,
+        }),
+      });
+    });
+
+    await page.goto("/decision-lab");
+    await page.getByRole("button", { name: /ทดลองข้อมูลสังเคราะห์: เสื้อยืดผ้าฝ้าย/i }).click();
+    await page.getByRole("button", { name: "คำนวณผล" }).click();
+    await expect(page.getByRole("button", { name: "บันทึกรายงาน" })).toBeEnabled();
+
+    // Initiate save, then unmount DecisionStudio by navigating to Home while save is in-flight
+    await page.getByRole("button", { name: "บันทึกรายงาน" }).click();
+    await expect(page.getByText("กำลังบันทึกผลชุดที่เลือกไว้…")).toBeVisible();
+
+    await page.getByRole("link", { name: "กลับไปยังหน้าแรก PRONEXIA" }).first().click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByTestId("decision-studio-main")).toHaveCount(0);
+
+    // Return to Decision Lab while still saving, then settle the response
+    await page.getByRole("link", { name: /วิเคราะห์|Decision Lab/i }).first().click();
+    await expect(page).toHaveURL(/\/decision-lab$/);
+    await expect(page.getByText("กำลังบันทึกผลชุดที่เลือกไว้…")).toBeVisible();
+
+    releaseSave();
+    await expect(page.getByText("บันทึกผลการวิเคราะห์แล้ว")).toBeVisible();
+    await expect(page.getByRole("link", { name: "เปิดรายงาน" })).toHaveAttribute(
+      "href",
+      "/reports/99999999-0000-4000-8000-000000000001",
+    );
+  });
 });

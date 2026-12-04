@@ -7,15 +7,10 @@ import { useEvaluationLifecycle } from "../../../hooks/useEvaluationLifecycle";
 import { useDraftTransfer } from "../../../components/DraftTransfer";
 import { ReportSaveControl } from "../../../components/ReportSaveControl";
 import { DsButton, DsNotice } from "../../../ui";
+import { FinancialCompositionBar, InventoryBalanceBar } from "../../../components/ds/FinancialCharts";
 
 type FormSource = "MANUAL" | "DEMO";
 type AnalysisInput = Extract<EvaluationInput, { analysisType: "ANALYSIS" }>;
-
-function chartWidthPercent(value: string, scale: string) {
-  if (BigInt(scale) === 0n) return 0;
-  const basisPoints = (BigInt(value) * 10_000n) / BigInt(scale);
-  return Math.min(100, Number(basisPoints) / 100);
-}
 
 interface RetainedAnalysisState {
   productLabel: string;
@@ -223,35 +218,37 @@ export function AnalysisPanel({
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label="ข้อมูลตัวอย่าง">
+      <div className="mb-1.5 flex flex-wrap gap-1.5" role="group" aria-label="ข้อมูลตัวอย่าง">
         <DsButton
           type="button"
           variant="secondary"
+          size="sm"
           disabled={saveInFlight}
           onClick={() => loadDemo("ssd")}
-          className="min-h-11 rounded-lg px-4 py-2"
+          className="min-h-7 rounded px-2.5 py-0.5 text-xs"
         >
           ทดลองข้อมูลสังเคราะห์: เสื้อยืดผ้าฝ้าย
         </DsButton>
         <DsButton
           type="button"
           variant="secondary"
+          size="sm"
           disabled={saveInFlight}
           onClick={() => loadDemo("discounted")}
-          className="min-h-11 rounded-lg px-4 py-2"
+          className="min-h-7 rounded px-2.5 py-0.5 text-xs"
         >
           ทดลองข้อมูลสังเคราะห์: แจ็กเก็ตยีนส์ช่วงโปรโมชัน
         </DsButton>
       </div>
 
-      <div className="grid items-start gap-6 md:grid-cols-2">
-        <form onSubmit={handleEvaluate} className="rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-5 shadow-sm">
-          <fieldset disabled={saveInFlight} className="m-0 min-w-0 space-y-4 border-0 p-0">
+      <div className="grid items-start gap-2.5 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_340px]">
+        <form onSubmit={handleEvaluate} className="min-w-0 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-2.5 shadow-xs lg:order-2 [@media(min-width:1024px)_and_(min-height:680px)]:sticky [@media(min-width:1024px)_and_(min-height:680px)]:top-2">
+          <fieldset disabled={saveInFlight} className="m-0 min-w-0 space-y-2 border-0 p-0">
             <legend className="sr-only">ข้อมูลการวิเคราะห์</legend>
-            <h2 className="text-lg font-medium text-[var(--px-ink)]">ข้อมูลตั้งต้น</h2>
+            <h2 className="text-xs font-semibold text-[var(--px-ink)]">ข้อมูลตั้งต้น</h2>
 
             <div>
-              <label htmlFor="productLabel" className="block text-sm font-medium text-[var(--px-text)]">
+              <label htmlFor="productLabel" className="block text-xs font-medium text-[var(--px-text)]">
                 ชื่อสินค้า (ไม่บังคับ)
               </label>
               <input
@@ -265,104 +262,89 @@ export function AnalysisPanel({
                   invalidateDraft();
                 }}
                 placeholder="เช่น เสื้อยืดผ้าฝ้าย"
-                className="mt-1 w-full rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-3 py-2.5 text-sm text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
+                className="mt-0.5 w-full rounded-md border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
               />
             </div>
 
-            <div>
-              <label htmlFor="unitPriceThb" className="block text-sm font-medium text-[var(--px-text)]">
-                ราคาขายต่อชิ้น (บาท)
-              </label>
-              <input
-                id="unitPriceThb"
-                type="text"
-                inputMode="decimal"
-                value={unitPriceThb}
-                onChange={(e) => {
-                  setUnitPriceThb(e.target.value);
-                  setSource("MANUAL");
-                  invalidateDraft();
-                }}
-                placeholder="2000"
-                className="mt-1 w-full rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-3 py-2.5 text-sm text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
-              />
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between">
-                <label htmlFor="unitCostThb" className="block text-sm font-medium text-[var(--px-text)]">
-                  ต้นทุนต่อชิ้น (บาท)
-                </label>
-                <label className="flex items-center gap-1.5 text-xs text-[var(--px-muted)]">
-                  <input
-                    type="checkbox"
-                    checked={costUnknown}
-                    onChange={(e) => {
-                      setCostUnknown(e.target.checked);
-                      setSource("MANUAL");
-                      invalidateDraft();
-                    }}
-                  />
-                  ไม่ทราบต้นทุน
-                </label>
-              </div>
-              <input
-                id="unitCostThb"
-                type="text"
-                inputMode="decimal"
-                disabled={costUnknown}
-                value={costUnknown ? "" : unitCostThb}
-                onChange={(e) => {
-                  setUnitCostThb(e.target.value);
-                  setSource("MANUAL");
-                  invalidateDraft();
-                }}
-                placeholder={costUnknown ? "ไม่ทราบต้นทุน" : "1300"}
-                className="mt-1 w-full rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-3 py-2.5 text-sm text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)] disabled:cursor-not-allowed disabled:opacity-55"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="salesQuantity" className="block text-sm font-medium text-[var(--px-text)]">
-                จำนวนขาย (ชิ้น)
-              </label>
-              <input
-                id="salesQuantity"
-                type="text"
-                inputMode="numeric"
-                value={salesQuantity}
-                onChange={(e) => {
-                  setSalesQuantity(e.target.value);
-                  setSource("MANUAL");
-                  invalidateDraft();
-                }}
-                placeholder="100"
-                className="mt-1 w-full rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-3 py-2.5 text-sm text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-2">
               <div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label htmlFor="availableStock" className="block text-sm font-medium text-[var(--px-text)]">
-                    สต็อกที่มี (ไม่บังคับ)
+                <label htmlFor="unitPriceThb" className="block text-xs font-medium text-[var(--px-text)]">
+                  ราคาขายต่อชิ้น (บาท)
+                </label>
+                <input
+                  id="unitPriceThb"
+                  type="text"
+                  inputMode="decimal"
+                  value={unitPriceThb}
+                  onChange={(e) => {
+                    setUnitPriceThb(e.target.value);
+                    setSource("MANUAL");
+                    invalidateDraft();
+                  }}
+                  placeholder="2000"
+                  className="mt-0.5 w-full rounded-md border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between gap-1">
+                  <label htmlFor="unitCostThb" className="block text-xs font-medium text-[var(--px-text)]">
+                    ต้นทุน (บาท)
                   </label>
-                  {availableStock.trim() !== "" && (
-                    <label className="flex items-center gap-1.5 text-xs text-[var(--px-muted)]">
-                      <input
-                        id="analysisStockCompatible"
-                        type="checkbox"
-                        checked={stockCompatible}
-                        onChange={(e) => {
-                          setStockCompatible(e.target.checked);
-                          setSource("MANUAL");
-                          invalidateDraft();
-                        }}
-                      />
-                      สต็อกสอดคล้องกับจำนวนขาย
-                    </label>
-                  )}
+                  <label className="flex items-center gap-1 text-[11px] text-[var(--px-muted)]">
+                    <input
+                      type="checkbox"
+                      checked={costUnknown}
+                      onChange={(e) => {
+                        setCostUnknown(e.target.checked);
+                        setSource("MANUAL");
+                        invalidateDraft();
+                      }}
+                    />
+                    ไม่ทราบต้นทุน
+                  </label>
                 </div>
+                <input
+                  id="unitCostThb"
+                  type="text"
+                  inputMode="decimal"
+                  disabled={costUnknown}
+                  value={costUnknown ? "" : unitCostThb}
+                  onChange={(e) => {
+                    setUnitCostThb(e.target.value);
+                    setSource("MANUAL");
+                    invalidateDraft();
+                  }}
+                  placeholder={costUnknown ? "ไม่ทราบต้นทุน" : "1300"}
+                  className="mt-0.5 w-full rounded-md border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)] disabled:cursor-not-allowed disabled:opacity-55"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label htmlFor="salesQuantity" className="block text-xs font-medium text-[var(--px-text)]">
+                  จำนวนขาย (ชิ้น)
+                </label>
+                <input
+                  id="salesQuantity"
+                  type="text"
+                  inputMode="numeric"
+                  value={salesQuantity}
+                  onChange={(e) => {
+                    setSalesQuantity(e.target.value);
+                    setSource("MANUAL");
+                    invalidateDraft();
+                  }}
+                  placeholder="100"
+                  className="mt-0.5 w-full rounded-md border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="availableStock" className="block text-xs font-medium text-[var(--px-text)]">
+                  สต็อกที่มี (ไม่บังคับ)
+                </label>
                 <input
                   id="availableStock"
                   type="text"
@@ -375,11 +357,30 @@ export function AnalysisPanel({
                     invalidateDraft();
                   }}
                   placeholder="150"
-                  className="mt-1 w-full rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-3 py-2.5 text-sm text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
+                  className="mt-0.5 w-full rounded-md border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
                 />
               </div>
+            </div>
+
+            {availableStock.trim() !== "" && (
+              <label className="flex items-center gap-1.5 text-[11px] text-[var(--px-muted)]">
+                <input
+                  id="analysisStockCompatible"
+                  type="checkbox"
+                  checked={stockCompatible}
+                  onChange={(e) => {
+                    setStockCompatible(e.target.checked);
+                    setSource("MANUAL");
+                    invalidateDraft();
+                  }}
+                />
+                สต็อกสอดคล้องกับจำนวนขาย
+              </label>
+            )}
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div>
-                <label htmlFor="horizonDays" className="block text-sm font-medium text-[var(--px-text)]">
+                <label htmlFor="horizonDays" className="block text-xs font-medium text-[var(--px-text)]">
                   ช่วงเวลาวิเคราะห์ (วัน)
                 </label>
                 <input
@@ -437,44 +438,42 @@ export function AnalysisPanel({
         <section
           aria-labelledby="analysis-results-title"
           aria-live="polite"
-          className="min-w-0 space-y-4 rounded-xl border border-[var(--px-border)] bg-[var(--px-surface)] p-4 sm:p-5"
+          className="scroll-mt-32 min-w-0 space-y-2.5 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-3 md:scroll-mt-4"
         >
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--px-forest)]">RESULT / ANALYSIS</p>
-              <h2 id="analysis-results-title" className="mt-1 text-lg font-semibold text-[var(--px-ink)]">
-                ผลที่คำนวณได้
-              </h2>
-            </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="analysis-results-title" className="text-sm font-semibold text-[var(--px-ink)]">
+              ผลที่คำนวณได้
+            </h2>
             {analysisInputSnapshot?.context.source === "DEMO" && (
-              <span className="rounded-full border border-[var(--px-border)] px-3 py-1 text-xs text-[var(--px-forest)]">
+              <span className="rounded-full border border-[var(--px-border)] px-2 py-0.5 text-[11px] text-[var(--px-forest)]">
                 ข้อมูลสังเคราะห์
               </span>
             )}
           </div>
 
           {loading ? (
-            <p role="status" className="rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-4 text-sm text-[var(--px-text)]">
+            <p role="status" className="rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-3 text-xs text-[var(--px-text)]">
               กำลังคำนวณผลจากข้อมูลล่าสุด…
             </p>
           ) : !analysisResult ? (
-            <div className="rounded-lg border border-dashed border-[var(--px-border)] bg-[var(--px-surface-raised)] p-4">
-              <p className="font-medium text-[var(--px-text)]">
+            <div className="rounded-lg border border-dashed border-[var(--px-border)] bg-[var(--px-surface-raised)] p-3">
+              <p className="text-xs font-medium text-[var(--px-text)]">
                 {needsRecalculation ? "แก้ไขสมมติฐานแล้ว ผลเดิมถูกล้าง" : "ยังไม่มีผลคำนวณ"}
               </p>
-              <p className="mt-1 text-sm leading-6 text-[var(--px-muted)]">
+              <p className="mt-0.5 text-xs text-[var(--px-muted)]">
                 {needsRecalculation
                   ? "ตรวจสอบข้อมูลปัจจุบันแล้วคำนวณใหม่ก่อนบันทึก"
                   : "กรอกข้อมูลด้วยตนเองหรือเลือกตัวอย่างสังเคราะห์ แล้วคำนวณเพื่อดูผล"}
               </p>
             </div>
           ) : (
-            <div className="space-y-4 text-sm">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <article className="min-w-0 rounded-xl border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-4">
-                  <p className="text-xs font-semibold text-[var(--px-muted)]">กำไรขั้นต้น</p>
+            <div className="space-y-2.5 text-xs">
+              {/* Compact 4-KPI financial summary strip */}
+              <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+                <article className="min-w-0 rounded-lg border border-[var(--px-border)] border-t-2 border-t-[var(--px-profit)] bg-[var(--px-surface-raised)] p-2.5">
+                  <p className="text-[11px] font-medium text-[var(--px-muted)]">กำไรขั้นต้น</p>
                   <p
-                    className={`mt-2 break-words text-3xl font-bold tabular-nums tracking-tight ${
+                    className={`mt-0.5 break-words text-lg font-bold tabular-nums tracking-tight sm:text-xl ${
                       analysisResult.grossProfitSatang !== null && BigInt(analysisResult.grossProfitSatang) < 0n
                         ? "text-[var(--px-negative-text)]"
                         : "text-[var(--px-profit-text)]"
@@ -483,105 +482,73 @@ export function AnalysisPanel({
                   >
                     {analysisResult.grossProfitSatang !== null ? formatSatangToThb(analysisResult.grossProfitSatang) : "ไม่ทราบ"}
                   </p>
-                  <p className="mt-2 text-xs leading-5 text-[var(--px-muted)]">ก่อนค่าใช้จ่ายดำเนินงานและภาษี</p>
                 </article>
-                <article className="min-w-0 rounded-xl border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-4">
-                  <p className="text-xs font-semibold text-[var(--px-muted)]">อัตรากำไรขั้นต้น</p>
+                <article className="min-w-0 rounded-lg border border-[var(--px-border)] border-t-2 border-t-[var(--px-citron)] bg-[var(--px-surface-raised)] p-2.5">
+                  <p className="text-[11px] font-medium text-[var(--px-muted)]">อัตรากำไรขั้นต้น</p>
                   <p
-                    className="mt-2 break-words text-3xl font-bold tabular-nums tracking-tight text-[var(--px-ink)]"
+                    className="mt-0.5 break-words text-lg font-bold tabular-nums tracking-tight text-[var(--px-ink)] sm:text-xl"
                     data-testid="result-gross-margin"
                   >
                     {analysisResult.grossMargin !== null ? formatRatioPercent(analysisResult.grossMargin) : "คำนวณไม่ได้"}
                   </p>
-                  <p className="mt-2 text-xs leading-5 text-[var(--px-muted)]">แสดงอัตราส่วนที่ระบบคำนวณได้อย่างแม่นยำ</p>
+                </article>
+                <article className="min-w-0 rounded-lg border border-[var(--px-border)] border-t-2 border-t-[var(--px-revenue)] bg-[var(--px-surface-raised)] p-2.5">
+                  <p className="text-[11px] font-medium text-[var(--px-muted)]">รายรับ</p>
+                  <p className="mt-0.5 break-words text-lg font-bold tabular-nums tracking-tight text-[var(--px-revenue-text)] sm:text-xl" data-testid="result-revenue">
+                    {formatSatangToThb(analysisResult.revenueSatang)}
+                  </p>
+                </article>
+                <article className="min-w-0 rounded-lg border border-[var(--px-border)] border-t-2 border-t-[var(--px-cost)] bg-[var(--px-surface-raised)] p-2.5">
+                  <p className="text-[11px] font-medium text-[var(--px-muted)]">ต้นทุนขาย</p>
+                  <p className="mt-0.5 break-words text-lg font-bold tabular-nums tracking-tight text-[var(--px-cost-text)] sm:text-xl" data-testid="result-cogs">
+                    {analysisResult.cogsSatang !== null ? formatSatangToThb(analysisResult.cogsSatang) : "ไม่ทราบ"}
+                  </p>
                 </article>
               </div>
 
-              <dl className="grid gap-x-5 gap-y-3 rounded-xl border border-[var(--px-border)] p-4 sm:grid-cols-2">
-                <div>
-                  <dt className="text-xs text-[var(--px-muted)]">รายรับ</dt>
-                  <dd className="mt-1 break-words font-semibold tabular-nums text-[var(--px-revenue-text)]" data-testid="result-revenue">
-                    {formatSatangToThb(analysisResult.revenueSatang)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-[var(--px-muted)]">ต้นทุนขาย</dt>
-                  <dd className="mt-1 break-words font-semibold tabular-nums text-[var(--px-cost-text)]" data-testid="result-cogs">
-                    {analysisResult.cogsSatang !== null ? formatSatangToThb(analysisResult.cogsSatang) : "ไม่ทราบ"}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-[var(--px-muted)]">สต็อกที่มี</dt>
-                  <dd className="mt-1 break-words font-semibold tabular-nums text-[var(--px-inventory-text)]">
-                    {analysisInputSnapshot?.availableStock
-                      ? `${analysisInputSnapshot.availableStock.units.toLocaleString("th-TH")} ชิ้น${analysisInputSnapshot.availableStock.compatible ? "" : " · ไม่สอดคล้อง"}`
-                      : "ไม่ระบุ"}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-[var(--px-muted)]">สต็อกคงเหลือ</dt>
-                  <dd className="mt-1 break-words font-semibold tabular-nums text-[var(--px-inventory-text)]">
-                    {analysisResult.remainingStock !== null ? `${analysisResult.remainingStock.toLocaleString("th-TH")} ชิ้น` : "ไม่ระบุ"}
-                  </dd>
-                </div>
-              </dl>
+              {/* Parallel financial composition + inventory balance */}
+              <div className="grid items-start gap-2.5 lg:grid-cols-2">
+                <FinancialCompositionBar result={analysisResult} testId="analysis-composition-bar" />
+                {analysisInputSnapshot?.availableStock?.compatible && analysisInputSnapshot.availableStock.units > 0 && analysisResult.remainingStock !== null ? (
+                  <InventoryBalanceBar
+                    salesQuantity={analysisInputSnapshot.salesQuantity}
+                    availableUnits={analysisInputSnapshot.availableStock.units}
+                    remainingStock={analysisResult.remainingStock}
+                    testId="analysis-inventory-balance"
+                  />
+                ) : (
+                  <dl className="grid grid-cols-2 gap-2 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-2.5">
+                    <div>
+                      <dt className="text-[11px] text-[var(--px-muted)]">สต็อกที่มี</dt>
+                      <dd className="mt-0.5 font-semibold tabular-nums text-[var(--px-inventory-text)]">
+                        {analysisInputSnapshot?.availableStock
+                          ? `${analysisInputSnapshot.availableStock.units.toLocaleString("th-TH")} ชิ้น${analysisInputSnapshot.availableStock.compatible ? "" : " · ไม่สอดคล้อง"}`
+                          : "ไม่ระบุ"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] text-[var(--px-muted)]">สต็อกคงเหลือ</dt>
+                      <dd className="mt-0.5 font-semibold tabular-nums text-[var(--px-inventory-text)]">
+                        {analysisResult.remainingStock !== null ? `${analysisResult.remainingStock.toLocaleString("th-TH")} ชิ้น` : "ไม่ระบุ"}
+                      </dd>
+                    </div>
+                  </dl>
+                )}
+              </div>
 
-              <figure className="rounded-xl border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-4">
-                <figcaption className="mb-3 text-sm font-semibold text-[var(--px-ink)]">รายรับเทียบต้นทุนขาย</figcaption>
-                <div
-                  role="img"
-                  aria-label={`รายรับ ${formatSatangToThb(analysisResult.revenueSatang)}; ต้นทุนขาย ${analysisResult.cogsSatang !== null ? formatSatangToThb(analysisResult.cogsSatang) : "ไม่ทราบ"}`}
-                  className="space-y-3"
-                >
-                  <div aria-hidden="true">
-                    <div className="mb-1 flex justify-between gap-3 text-xs">
-                      <span>รายรับ</span>
-                      <span className="tabular-nums">{formatSatangToThb(analysisResult.revenueSatang)}</span>
-                    </div>
-                    <div className="h-2.5 overflow-hidden rounded-full bg-[var(--px-canvas)]">
-                      <div
-                        className="h-full rounded-full bg-[var(--px-revenue)]"
-                        style={{ width: `${chartWidthPercent(analysisResult.revenueSatang, analysisScale)}%` }}
-                      />
-                    </div>
-                  </div>
-                  {analysisResult.cogsSatang !== null ? (
-                    <div aria-hidden="true">
-                      <div className="mb-1 flex justify-between gap-3 text-xs">
-                        <span>ต้นทุนขาย</span>
-                        <span className="tabular-nums">{formatSatangToThb(analysisResult.cogsSatang)}</span>
-                      </div>
-                      <div className="h-2.5 overflow-hidden rounded-full bg-[var(--px-canvas)]">
-                        <div
-                          className="h-full rounded-full bg-[var(--px-cost)]"
-                          style={{ width: `${chartWidthPercent(analysisResult.cogsSatang, analysisScale)}%` }}
-                        />
-                      </div>
-                    </div>
-                  ) : (
-                    <p
-                      aria-hidden="true"
-                      className="rounded-md border border-dashed border-[var(--px-border)] px-3 py-2 text-xs text-[var(--px-unknown-text)]"
-                    >
-                      ต้นทุนขายยังไม่ทราบ · ไม่แสดงแถบค่าเป็นศูนย์
-                    </p>
-                  )}
-                </div>
-                <p className="mt-3 text-xs leading-5 text-[var(--px-muted)]">
-                  แถบใช้เพื่อเทียบสัดส่วนการแสดงผลเท่านั้น ตัวเลขอ้างอิงจากผลลัพธ์เดียวกัน
-                </p>
-              </figure>
-
-              <div className="rounded-xl border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-4 text-xs leading-5 text-[var(--px-muted)]">
-                <p className="font-semibold text-[var(--px-text)]">สมมติฐานและข้อจำกัด</p>
-                <p className="mt-1">
+              {/* Progressive disclosure for assumptions & limitations */}
+              <details className="rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-3 py-2 text-xs text-[var(--px-muted)]">
+                <summary className="cursor-pointer font-medium text-[var(--px-text)]">
+                  สมมติฐานและข้อจำกัด ({analysisInputSnapshot?.context.horizonDays} วัน · {analysisResult.completeness})
+                </summary>
+                <p className="mt-1.5">
                   {analysisInputSnapshot?.context.source === "DEMO" ? "ข้อมูลสาธิตสังเคราะห์" : "ข้อมูลที่ผู้ใช้กรอก"} ·{" "}
                   {analysisInputSnapshot?.context.quantityEvidence === "ASSUMPTION"
                     ? "จำนวนขายเป็นสมมติฐาน"
                     : "จำนวนขายเป็นข้อมูลย้อนหลังที่รายงาน"}{" "}
                   · {analysisInputSnapshot?.context.horizonDays} วัน
                 </p>
-                <ul className="mt-2 list-disc space-y-1 pl-4">
+                <ul className="mt-1.5 list-disc space-y-0.5 pl-4">
                   <li>
                     {analysisInputSnapshot?.context.quantityEvidence === "ASSUMPTION"
                       ? "จำนวนขายเป็นสมมติฐาน ไม่ใช่การพยากรณ์"
@@ -595,7 +562,7 @@ export function AnalysisPanel({
                     </li>
                   ))}
                 </ul>
-              </div>
+              </details>
             </div>
           )}
           <ReportSaveControl
