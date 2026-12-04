@@ -55,22 +55,12 @@ function profitTone(value: string | null) {
 
 import {
   formatInverseInterval,
+  formatInverseLimitation,
   formatInverseStatus,
 } from "../lib/financial-presentation";
 
 const savedIntervalDescription = formatInverseInterval;
 const savedInverseStatus = formatInverseStatus;
-
-function savedInverseLimitation(code: string) {
-  if (code === "NO_TARGET_SELECTED") return "ยังไม่ได้เลือกเป้ากำไร จึงไม่มีช่วงราคาหรือผลการเงินให้บันทึก";
-  if (code === "POSITIVE_GROSS_PROFIT_TARGET_WITH_ZERO_QUANTITY") return "จำนวนขายเป็นศูนย์ ทำให้กำไรขั้นต้นเป็นศูนย์ไม่ว่าราคาต่อชิ้นจะเป็นเท่าใด";
-  if (code === "UNIT_COST_UNKNOWN_FOR_INVERSE_PRICING") return "ยังไม่ทราบต้นทุนต่อชิ้น จึงคำนวณราคาที่ทำให้ถึงเป้ากำไรไม่ได้";
-  if (code === "MINIMUM_REQUIRED_PRICE_EXCEEDS_BUSINESS_MAXIMUM") return "ราคาที่ต้องใช้สูงกว่าราคาสูงสุดของธุรกิจที่ระบุ";
-  if (code === "MINIMUM_REQUIRED_PRICE_OUTSIDE_SUPPORTED_DOMAIN") return "ราคาที่ต้องใช้สูงกว่าขีดจำกัดราคาที่ระบบรองรับ";
-  if (code === "BUSINESS_PRICE_BOUNDS_OUTSIDE_SUPPORTED_DOMAIN") return "ขอบเขตราคาของธุรกิจอยู่นอกช่วงราคาที่ระบบรองรับ";
-  if (code === "TARGET_EXCEEDS_MAXIMUM_POSSIBLE_GROSS_PROFIT") return "เป้ากำไรสูงกว่ากำไรสูงสุดภายในเพดานราคาที่ระบุ";
-  return code;
-}
 
 export function ReportDetail({ reportId, embedded = false }: { reportId?: string; embedded?: boolean } = {}) {
   const params = useParams<{ id: string }>();
@@ -311,7 +301,7 @@ export function ReportDetail({ reportId, embedded = false }: { reportId?: string
                   <Metric label="อัตรากำไรขั้นต้น" value={result.result.grossMargin === null ? "คำนวณไม่ได้ เพราะรายรับเป็นศูนย์" : formatRatioPercent(result.result.grossMargin)} />
                   <Metric label="ความครบถ้วนของผล" value={result.result.completeness === "COMPLETE" ? "ครบถ้วน" : "บางส่วน"} />
                 </>}
-                {result.limitations.map((limitation) => <Metric key={limitation} label="ข้อจำกัด" value={savedInverseLimitation(limitation)} />)}
+                {result.limitations.map((limitation) => <Metric key={limitation} label="ข้อจำกัด" value={formatInverseLimitation(limitation)} />)}
               </dl>
               <p className="mt-4 rounded-lg border-l-2 border-[var(--px-citron)] bg-[var(--px-surface-raised)] p-4 text-sm leading-6">จำนวนขายในภาพบันทึกเป็นสมมติฐานคงที่ ผลนี้ไม่จำลองการตอบสนองของลูกค้าต่อราคา และไม่ใช่การพยากรณ์หรือข้อสรุปเชิงสาเหตุ</p>
             </>}

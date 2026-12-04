@@ -262,7 +262,7 @@ export function AnalysisPanel({
                   invalidateDraft();
                 }}
                 placeholder="เช่น เสื้อยืดผ้าฝ้าย"
-                className="mt-0.5 w-full rounded-md border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
+                className="mt-0.5 min-h-11 w-full rounded-md border border-[var(--px-border)] md:min-h-0 bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
               />
             </div>
 
@@ -282,7 +282,7 @@ export function AnalysisPanel({
                     invalidateDraft();
                   }}
                   placeholder="2000"
-                  className="mt-0.5 w-full rounded-md border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
+                  className="mt-0.5 min-h-11 w-full rounded-md border border-[var(--px-border)] md:min-h-0 bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
                 />
               </div>
 
@@ -316,7 +316,7 @@ export function AnalysisPanel({
                     invalidateDraft();
                   }}
                   placeholder={costUnknown ? "ไม่ทราบต้นทุน" : "1300"}
-                  className="mt-0.5 w-full rounded-md border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)] disabled:cursor-not-allowed disabled:opacity-55"
+                  className="mt-0.5 min-h-11 w-full rounded-md border border-[var(--px-border)] md:min-h-0 bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)] disabled:cursor-not-allowed disabled:opacity-55"
                 />
               </div>
             </div>
@@ -337,7 +337,7 @@ export function AnalysisPanel({
                     invalidateDraft();
                   }}
                   placeholder="100"
-                  className="mt-0.5 w-full rounded-md border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
+                  className="mt-0.5 min-h-11 w-full rounded-md border border-[var(--px-border)] md:min-h-0 bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
                 />
               </div>
 
@@ -357,7 +357,7 @@ export function AnalysisPanel({
                     invalidateDraft();
                   }}
                   placeholder="150"
-                  className="mt-0.5 w-full rounded-md border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
+                  className="mt-0.5 min-h-11 w-full rounded-md border border-[var(--px-border)] md:min-h-0 bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
                 />
               </div>
             </div>

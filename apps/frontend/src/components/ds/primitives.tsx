@@ -148,12 +148,14 @@ type DsInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "id"> & {
   label: ReactNode;
   hint?: string;
   error?: string;
+  density?: "default" | "comfortable";
 };
 
 export function DsInput({
   label,
   hint,
   error,
+  density = "default",
   id,
   className = "",
   "aria-describedby": externalDescribedBy,
@@ -180,6 +182,7 @@ export function DsInput({
         {...props}
         className={
           "w-full rounded border bg-[var(--px-surface)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] transition-colors placeholder:text-[var(--px-muted)] focus-visible:border-[var(--px-focus)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--px-focus)] disabled:cursor-not-allowed disabled:bg-[var(--px-surface-raised)] disabled:text-[var(--px-muted)] md:h-8 md:py-1 " +
+          (density === "comfortable" ? "mt-1 min-h-11 rounded-lg bg-[var(--px-surface-raised)] py-2.5 " : "") +
           (error ? "border-[var(--px-negative)]" : "border-[var(--px-border)]") +
           " " +
           className

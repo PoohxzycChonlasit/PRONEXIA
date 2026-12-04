@@ -20,6 +20,23 @@ export const INVERSE_EMPTY_INTERVAL_REASON_LABELS: Record<string, string> = {
   TARGET_EXCEEDS_MAXIMUM_POSSIBLE_GROSS_PROFIT: "เป้ากำไรสูงกว่ากำไรสูงสุดภายในเพดานราคาที่ระบุ",
 };
 
+export const INVERSE_LIMITATION_LABELS: Record<string, string> = {
+  NO_TARGET_SELECTED: "ยังไม่ได้เลือกเป้ากำไร จึงไม่มีช่วงราคาหรือผลการเงินให้บันทึก",
+  POSITIVE_GROSS_PROFIT_TARGET_WITH_ZERO_QUANTITY: "จำนวนขายเป็นศูนย์ ทำให้กำไรขั้นต้นเป็นศูนย์ไม่ว่าราคาต่อชิ้นจะเป็นเท่าใด",
+  UNIT_COST_UNKNOWN_FOR_INVERSE_PRICING: "ยังไม่ทราบต้นทุนต่อชิ้น จึงคำนวณราคาที่ทำให้ถึงเป้ากำไรไม่ได้",
+  MINIMUM_REQUIRED_PRICE_EXCEEDS_BUSINESS_MAXIMUM: "ราคาที่ต้องใช้สูงกว่าราคาสูงสุดของธุรกิจที่ระบุ",
+  MINIMUM_REQUIRED_PRICE_OUTSIDE_SUPPORTED_DOMAIN: "ราคาที่ต้องใช้สูงกว่าขีดจำกัดราคาที่ระบบรองรับ",
+  BUSINESS_PRICE_BOUNDS_OUTSIDE_SUPPORTED_DOMAIN: "ขอบเขตราคาของธุรกิจอยู่นอกช่วงราคาที่ระบบรองรับ",
+  TARGET_EXCEEDS_MAXIMUM_POSSIBLE_GROSS_PROFIT: "เป้ากำไรสูงกว่ากำไรสูงสุดภายในเพดานราคาที่ระบุ",
+};
+
+export function formatInverseLimitation(code: string): string {
+  if (Object.prototype.hasOwnProperty.call(INVERSE_LIMITATION_LABELS, code)) {
+    return INVERSE_LIMITATION_LABELS[code];
+  }
+  return code;
+}
+
 export function formatInverseEndpoint(endpoint: { satang: string; reasons: string[] }): string {
   return `${formatSatangToThb(endpoint.satang)} · ${endpoint.reasons
     .map((reason) => INVERSE_ENDPOINT_REASON_LABELS[reason] ?? reason)

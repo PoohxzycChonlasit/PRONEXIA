@@ -157,7 +157,7 @@ describe("PRX-04 FinancialCharts independent exact-value oracles", () => {
     expect(zeroHtml).toContain('data-testid="comparison-delta-grossProfit" data-tone="neutral"');
   });
 
-  it("QuantityBoundsVisualizer renders exact large BigInt bounds, finite, unbounded, infeasible, and unknown without NaN/Infinity", () => {
+  it("QuantityBoundsVisualizer renders exact large unbounded bounds and empty bounds without NaN/Infinity", () => {
     const hugeBound = (10n ** 61n).toString();
     const hugeHtml = renderToStaticMarkup(
       createElement(QuantityBoundsVisualizer, {
@@ -191,6 +191,64 @@ describe("PRX-04 FinancialCharts independent exact-value oracles", () => {
     expect(infeasibleHtml).toContain("EMPTY");
     expect(infeasibleHtml).not.toContain("NaN");
   });
+
+  it("QuantityBoundsVisualizer preserves exact large finite endpoints", () => {
+    const minimum = 10n ** 61n;
+    const maximum = minimum * 2n;
+    const html = renderToStaticMarkup(
+      createElement(QuantityBoundsVisualizer, {
+        result: {
+          analysisType: "FEASIBILITY",
+          status: "FEASIBLE",
+          completeness: "COMPLETE",
+          bounds: { kind: "FINITE", minimum: minimum.toString(), maximum: maximum.toString() },
+          knownConstraints: [],
+          limitations: [],
+        },
+      }),
+    );
+
+    expect(html).toContain(minimum.toLocaleString("th-TH"));
+    expect(html).toContain(maximum.toLocaleString("th-TH"));
+    expect(html).toContain("FINITE");
+    expect(html).not.toContain("NaN");
+    expect(html).not.toContain("Infinity");
+  });
+
+  for (const { label, minimum, maximum } of [
+    { label: "equal zero endpoints", minimum: "0", maximum: "0" },
+    { label: "adjacent zero and one endpoints", minimum: "0", maximum: "1" },
+    { label: "equal nonzero endpoints", minimum: "7", maximum: "7" },
+    { label: "adjacent nonzero endpoints", minimum: "7", maximum: "8" },
+  ]) {
+    it(`QuantityBoundsVisualizer keeps ${label} labels readable outside the SVG`, () => {
+      const html = renderToStaticMarkup(
+        createElement(QuantityBoundsVisualizer, {
+          result: {
+            analysisType: "FEASIBILITY",
+            status: "FEASIBLE",
+            completeness: "COMPLETE",
+            bounds: { kind: "FINITE", minimum, maximum },
+            knownConstraints: [],
+            limitations: [],
+          },
+        }),
+      );
+      const minimumLabel = BigInt(minimum).toLocaleString("th-TH");
+      const maximumLabel = BigInt(maximum).toLocaleString("th-TH");
+      const svg = html.match(/<svg[\s\S]*?<\/svg>/)?.[0];
+
+      expect(svg).toBeDefined();
+      expect(svg).not.toMatch(/<text[^>]*>0<\/text>/);
+      expect(svg).not.toContain(`>${minimumLabel}</text>`);
+      expect(svg).not.toContain(`>${maximumLabel}</text>`);
+      expect(html).toContain(`aria-label="สถานะเป้าหมาย มีช่วงจำนวนที่สอดคล้อง; ช่วงจำนวนที่เป็นไปได้: ${minimumLabel}–${maximumLabel} ชิ้น"`);
+      expect(html).toContain(`ขั้นต่ำ: ${minimumLabel} ชิ้น`);
+      expect(html).toContain(`ขั้นสูง: ${maximumLabel} ชิ้น`);
+      expect(html).toContain("break-all");
+      expect(html).toContain("sm:grid-cols-2");
+    });
+  }
 
   it("PriceIntervalVisualizer renders exact satang minimum-price boundary and infeasible state", () => {
     const html = renderToStaticMarkup(

@@ -65,6 +65,24 @@ test("Home chart texture respects reduced motion and remains decorative", async 
   await expect(page.locator("#home-hero-stage [data-hero-placeholder]")).toHaveAttribute("aria-hidden", "true");
 });
 
+test("analysis fields remain touch-sized and retain the draft across viewport changes", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto(DECISION_LAB_URL);
+  const price = page.locator("#unitPriceThb");
+  await price.fill("2111.25");
+  for (const width of [320, 390, 768, 1024, 1440, 1920, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(price).toHaveValue("2111.25");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (width < 768) {
+      for (const id of ["productLabel", "unitPriceThb", "unitCostThb", "salesQuantity", "availableStock"]) {
+        const box = await page.locator(`#${id}`).boundingBox();
+        expect(box?.height).toBeGreaterThanOrEqual(44);
+      }
+    }
+  }
+});
+
 test("Decision Lab keeps its evaluated draft when visiting Home and returning", async ({ page }) => {
   await page.goto(DECISION_LAB_URL);
   await page.getByRole("button", { name: "ทดลองข้อมูลสังเคราะห์: เสื้อยืดผ้าฝ้าย" }).click();
@@ -216,6 +234,21 @@ test.describe("Evaluation Lifecycle Regression (AC01-AC07)", () => {
     const maximumGrossProfit = page.locator("dl").filter({ hasText: "กำไรขั้นต้นสูงสุด" }).locator("dd").first();
     await expect(maximumGrossProfit).toHaveText("75,000.00 THB");
     const availableStock = page.getByRole("textbox", { name: "สต็อกที่ใช้ได้ (ชิ้น)" });
+    const originalViewport = page.viewportSize();
+    await page.setViewportSize({ width: 320, height: 900 });
+    for (const maximum of ["141", "140"]) {
+      await availableStock.fill(maximum);
+      await page.getByRole("button", { name: "คำนวณช่วงจำนวน" }).click();
+      const chart = page.getByTestId("feasibility-range-finite");
+      const lower = chart.getByText("ขั้นต่ำ: 140 ชิ้น", { exact: true });
+      const upper = chart.getByText(`ขั้นสูง: ${maximum} ชิ้น`, { exact: true });
+      await expect(lower).toBeVisible();
+      await expect(upper).toBeVisible();
+      const a = await lower.boundingBox();
+      const b = await upper.boundingBox();
+      expect(a && b && (a.y + a.height <= b.y || b.y + b.height <= a.y || a.x + a.width <= b.x || b.x + b.width <= a.x)).toBeTruthy();
+    }
+    if (originalViewport) await page.setViewportSize(originalViewport);
     await availableStock.fill("100");
     await page.getByRole("button", { name: "คำนวณช่วงจำนวน" }).click();
     await expect(page.getByTestId("feas-status")).toHaveText("ไม่มีช่วงจำนวนที่สอดคล้อง");

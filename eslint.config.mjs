@@ -9,6 +9,7 @@ export default defineConfig([
     "**/.next/**",
     "apps/frontend/.next-h03/**",
     "apps/frontend/.next-layered-home/**",
+    "apps/frontend/.next-layered-home-previous/**",
     "**/dist/**",
     "**/generated/**",
     "**/coverage/**",

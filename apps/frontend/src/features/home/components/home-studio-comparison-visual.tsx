@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { EChartSurface, type PronexiaEChartsOption } from "../../../components/charts/EChartSurface";
 import { HOME_STUDIO_REFERENCE } from "../model/home-studio-data";
+import { HOME_FINANCIAL_COLORS } from "../../../components/material/financial-colors";
 
 interface HomeStudioComparisonVisualProps {
   isTh: boolean;
@@ -66,7 +67,7 @@ export function buildHomeStudioComparisonOption(
         type: "bar",
         barWidth: compact ? 30 : 46,
         data: [
-          { value: promotionProfit, itemStyle: { color: "#2E5C47", borderRadius: [0, 8, 8, 0] } },
+          { value: promotionProfit, itemStyle: { color: HOME_FINANCIAL_COLORS.brand, borderRadius: [0, 8, 8, 0] } },
           { value: baselineProfit, itemStyle: { color: "#aab2ac", borderRadius: [0, 8, 8, 0] } },
         ],
         label: {

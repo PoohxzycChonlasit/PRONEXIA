@@ -5,6 +5,7 @@ import Link from "next/link";
 import { LazyEChartSurface } from "../../../components/charts/LazyEChartSurface";
 import type { PronexiaEChartsOption } from "../../../components/charts/EChartSurface";
 import { MaterialSurface } from "../../../components/material";
+import { HOME_FINANCIAL_COLORS as SEMANTIC } from "../../../components/material/financial-colors";
 import { Slider } from "../../../components/ui/slider";
 import styles from "./home-decision-studio.module.css";
 import { useHomeHeroLocale } from "./home-hero-locale";
@@ -22,16 +23,6 @@ type StudioChapterKey =
   | "FEASIBILITY"
   | "INVERSE_PRICING"
   | "SENSITIVITY";
-
-const SEMANTIC = {
-  revenue: "#1FB8F9",
-  cost: "#F9851F",
-  profit: "#22C55E",
-  inventory: "#7127F1",
-  negative: "#F42547",
-  neutral: "#52525B",
-  brand: "#2E5C47",
-} as const;
 
 interface StudioChapter {
   key: StudioChapterKey;

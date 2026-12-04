@@ -8,6 +8,7 @@ import { useHomeMotion } from "./home-motion-context";
 import { HOME_STUDIO_REFERENCE } from "../model/home-studio-data";
 import { HomeFinancialValue } from "./home-financial-value";
 import { HomeStudioComparisonVisual } from "./home-studio-comparison-visual";
+import { HOME_FINANCIAL_COLORS } from "../../../components/material/financial-colors";
 import styles from "./home-hero.module.css";
 
 export function HomeHero() {
@@ -171,15 +172,15 @@ export function HomeHero() {
             <dl className={styles.heroPreviewMetrics}>
               <div>
                 <dt>{locale === "th" ? "กำไรฐาน" : "Baseline gross profit"}</dt>
-                <dd><HomeFinancialValue color="#22C55E">{HOME_STUDIO_REFERENCE.proof.map.baseline.grossProfit}</HomeFinancialValue></dd>
+                <dd><HomeFinancialValue color={HOME_FINANCIAL_COLORS.profit}>{HOME_STUDIO_REFERENCE.proof.map.baseline.grossProfit}</HomeFinancialValue></dd>
               </div>
               <div>
                 <dt>{locale === "th" ? "กำไรโปรโมชัน" : "Promotion gross profit"}</dt>
-                <dd><HomeFinancialValue color="#22C55E">{HOME_STUDIO_REFERENCE.proof.map.promotion.grossProfit}</HomeFinancialValue></dd>
+                <dd><HomeFinancialValue color={HOME_FINANCIAL_COLORS.profit}>{HOME_STUDIO_REFERENCE.proof.map.promotion.grossProfit}</HomeFinancialValue></dd>
               </div>
               <div>
                 <dt>{locale === "th" ? "ผลต่าง" : "Change"}</dt>
-                <dd><HomeFinancialValue color="#F42547">{HOME_STUDIO_REFERENCE.proof.map.delta.grossProfit}</HomeFinancialValue></dd>
+                <dd><HomeFinancialValue color={HOME_FINANCIAL_COLORS.negative}>{HOME_STUDIO_REFERENCE.proof.map.delta.grossProfit}</HomeFinancialValue></dd>
               </div>
             </dl>
             <HomeStudioComparisonVisual

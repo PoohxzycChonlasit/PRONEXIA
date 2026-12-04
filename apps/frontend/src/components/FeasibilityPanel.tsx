@@ -7,9 +7,10 @@ import { useEvaluationLifecycle } from "../hooks/useEvaluationLifecycle";
 import { ReportSaveControl } from "./ReportSaveControl";
 import { useDraftTransfer } from "./DraftTransfer";
 import { DsButton, DsInput, DsSelect } from "../ui";
+import { QuantityBoundsVisualizer } from "./ds/FinancialCharts";
 
 const MAX_MONEY = 1_000_000_000_000n;
-type FeasibilityBounds = Extract<EvaluationResult, { analysisType: "FEASIBILITY" }>["bounds"];
+type FeasibilityResult = Extract<EvaluationResult, { analysisType: "FEASIBILITY" }>;
 
 function quantityPositionPercent(value: string, maximum: string): number {
   const maximumValue = BigInt(maximum);
@@ -22,44 +23,22 @@ function formatQuantity(value: string): string {
   return BigInt(value).toLocaleString("th-TH");
 }
 
-function FeasibilityRange({ bounds }: { bounds: FeasibilityBounds }) {
+function FeasibilityRange({ result }: { result: FeasibilityResult }) {
+  const { bounds } = result;
   if (bounds.kind === "EMPTY") return null;
 
   if (bounds.kind === "UNBOUNDED") {
     return (
-      <figure data-testid="feasibility-range-unbounded" className="min-w-0 rounded-xl border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-4">
-        <figcaption className="text-sm font-semibold text-[var(--px-ink)]">แผนภาพขอบเขตจำนวน</figcaption>
-        <div role="img" aria-label={`เริ่มที่ ${formatQuantity(bounds.minimum)} ชิ้น และไม่มีขอบเขตบนจากเงื่อนไขที่ระบุ`} className="mt-4">
-          <div className="flex min-w-0 items-center gap-3 text-xs">
-            <span className="min-w-0 break-all rounded-md border border-[var(--px-border)] bg-[var(--px-surface)] px-2.5 py-2 font-semibold tabular-nums text-[var(--px-ink)]">เริ่ม {formatQuantity(bounds.minimum)} ชิ้น</span>
-            <span aria-hidden="true" className="h-px min-w-4 flex-1 border-t-2 border-dashed border-[var(--px-forest)]" />
-            <span className="shrink-0 text-lg font-semibold text-[var(--px-forest)]" aria-hidden="true">∞</span>
-          </div>
-        </div>
+      <div data-testid="feasibility-range-unbounded" className="space-y-2.5">
+        <QuantityBoundsVisualizer result={result} testId="feasibility-range-unbounded-chart" />
         <p className="mt-2 text-xs leading-5 text-[var(--px-muted)]">ไม่มีขอบเขตบนจากเงื่อนไขที่ระบุ · เป็นช่วงเชิงคณิตศาสตร์ ไม่ใช่การคาดการณ์ยอดขาย</p>
-      </figure>
+      </div>
     );
   }
 
   if (bounds.kind === "FINITE") {
-    const startPercent = quantityPositionPercent(bounds.minimum, bounds.maximum);
-    const spanPercent = Math.max(0, quantityPositionPercent((BigInt(bounds.maximum) - BigInt(bounds.minimum)).toString(), bounds.maximum));
-
     return (
-      <figure className="min-w-0 rounded-xl border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-4">
-        <figcaption className="text-sm font-semibold text-[var(--px-ink)]">แผนภาพขอบเขตจำนวน</figcaption>
-        <div role="img" aria-label={`ช่วงจำนวน ${formatQuantity(bounds.minimum)} ถึง ${formatQuantity(bounds.maximum)} ชิ้น; สเกลจากศูนย์ถึง ${formatQuantity(bounds.maximum)} ชิ้น`} className="mt-4">
-          <div className="relative h-5 overflow-hidden rounded-full bg-[var(--px-canvas)]">
-            <span className="absolute top-1/2 h-2 -translate-y-1/2 rounded-full bg-[var(--px-forest)]" style={{ left: `${startPercent}%`, width: `${spanPercent}%` }} />
-            {spanPercent === 0 && <span className="absolute top-1/2 h-4 w-0.5 -translate-x-1/2 -translate-y-1/2 bg-[var(--px-forest)]" style={{ left: `${startPercent}%` }} />}
-          </div>
-        </div>
-        <div className="mt-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs tabular-nums text-[var(--px-muted)]">
-          <span className="min-w-0 break-all">เริ่ม {formatQuantity(bounds.minimum)} ชิ้น</span>
-          <span className="min-w-0 break-all">สิ้นสุด {formatQuantity(bounds.maximum)} ชิ้น</span>
-        </div>
-        <p className="mt-2 text-xs leading-5 text-[var(--px-muted)]">ตำแหน่งแสดงช่วงตามสเกล 0 ถึงค่าสูงสุด ตัวเลขอ้างอิงจากผลระบบโดยตรง</p>
-      </figure>
+      <QuantityBoundsVisualizer result={result} testId="feasibility-range-finite" />
     );
   }
 
@@ -126,7 +105,7 @@ function FeasibilityRange({ bounds }: { bounds: FeasibilityBounds }) {
 }
 
 function Field({ id, label, value, onChange, placeholder, hint, maxLength }: { id: string; label: string; value: string; onChange: (value: string) => void; placeholder?: string; hint?: string; maxLength?: number }) {
-  return <DsInput id={id} name={id} label={label} type="text" inputMode="decimal" autoComplete="off" spellCheck={false} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} maxLength={maxLength} hint={hint} className="mt-1 min-h-11 rounded-lg bg-[var(--px-surface-raised)] py-2.5" />;
+  return <DsInput id={id} name={id} label={label} type="text" inputMode="decimal" autoComplete="off" spellCheck={false} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} maxLength={maxLength} hint={hint} density="comfortable" />;
 }
 
 interface RetainedFeasibilityState {
@@ -266,7 +245,7 @@ export function FeasibilityPanel({ initialInput, active = true }: { initialInput
                   <p data-testid="feas-bounds" className="min-w-0 break-all text-xs font-medium text-[var(--px-text)] sm:text-sm">{formatFeasibilityBounds(feas)}</p>
                 </div>
                 {feas.bounds.kind === "EMPTY" && <p className="mt-1 text-xs text-[var(--px-muted)]">{formatFeasibilityNote(feas.bounds.reason)}</p>}
-                {feas.status !== "NOT_EVALUATED" && <FeasibilityRange bounds={feas.bounds} />}
+                {feas.status !== "NOT_EVALUATED" && <FeasibilityRange result={feas} />}
                 {feas.status !== "NOT_EVALUATED" && (
                   <dl className="mt-2.5 grid min-w-0 grid-cols-2 gap-2 border-t border-[var(--px-border)] pt-2.5">
                     <div className="min-w-0"><dt className="text-[11px] text-[var(--px-muted)]">กำไรขั้นต้นสูงสุด</dt><dd className={`mt-0.5 break-words text-base font-semibold tabular-nums ${feas.maxGrossProfitSatang == null ? "text-[var(--px-unknown-text)]" : "text-[var(--px-profit-text)]"}`}>{feas.maxGrossProfitSatang == null ? "ไม่ทราบ" : formatSatangToThb(feas.maxGrossProfitSatang)}</dd></div>

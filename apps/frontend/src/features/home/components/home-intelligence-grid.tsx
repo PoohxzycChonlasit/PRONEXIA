@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } 
 import { LazyEChartSurface } from "../../../components/charts/LazyEChartSurface";
 import type { PronexiaEChartsOption } from "../../../components/charts/EChartSurface";
 import { MaterialSurface } from "../../../components/material";
+import { HOME_FINANCIAL_COLORS as SEMANTIC } from "../../../components/material/financial-colors";
 import {
   HOME_LIVING_SCENARIOS,
   LIVING_FIXED_PARAMS,
@@ -12,15 +13,6 @@ import {
 } from "../model/home-living-scenarios";
 import { useHomeHeroLocale } from "./home-hero-locale";
 import { useHomeMotion } from "./home-motion-context";
-
-const SEMANTIC = {
-  revenue: "#1FB8F9",
-  cost: "#F9851F",
-  profit: "#22C55E",
-  inventory: "#7127F1",
-  negative: "#F42547",
-  neutral: "#52525B",
-} as const;
 
 const GLYPH_SHADOW = "0 1px 2px rgb(17 19 18 / 20%)";
 const AUTO_DWELL_MS = 4000;

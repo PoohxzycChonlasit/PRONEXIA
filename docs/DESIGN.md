@@ -1,5 +1,12 @@
 # PRONEXIA — Consolidated Product & System Design
 
+## Current design lock — Adaptive Experience slice (2026-12-04)
+
+Preserve the existing Workspace Experience V1 composition and authorized dark workspace palette, the local Anuphan Variable font, materials A/D/E, Home H01–H06, its approved temporary CSS hero placeholder and Home brand green `#2E5C47`. The approved Home/material semantic solids are revenue `#1FB8F9`, cost `#F9851F`, profit `#22C55E`, inventory `#7127F1`, negative `#F42547`. Their scope is Home/material presentation; the existing dark workspace contrast variants remain distinct. Do not infer missing tokens or globally replace theme-specific values. Exact values and signs remain legible without relying on color.
+
+The local MVP includes F01–F10, including F02 Product Catalog, F09 Inverse Pricing and F10 Sensitivity. Older references below to a catalog-free P0, unselected Anuphan, pending Home route, or unimplemented F09/F10 describe earlier states and do not revoke later authorized implementation. Historical test/acceptance evidence applies only to its identified candidate; product value and later changes require their own evidence. The current owner grant permits the bounded shared-foundation work, not a redesign, new product functionality, database operations or hosted release.
+
+
 P0 Design Baseline 1.1 retained | Experience V2 Direction B approved; V02–V07 local candidate | 2026-11-30
 
 This document retains accepted local-P0 requirements and records current source facts separately from normative intent. The owner approved Experience V2 Direction B and authorized V02–V07 frontend implementation. The unstaged local candidate and current evidence are recorded in [OPERATIONS](OPERATIONS.md#11-experience-v2-v02v07-local-candidate-2026-11-30); the V01 proposal sections below are historical where marked. This document is not a complete OpenAPI specification, owner acceptance, or peer-reviewed research. Earlier D001–D005 source wording and historical DS02 AC10–AC16 remain unavailable. Preserve those gaps rather than inventing requirements. This file grants no independent implementation authority.

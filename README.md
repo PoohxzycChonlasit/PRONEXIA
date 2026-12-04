@@ -55,7 +55,7 @@ The current Experience V2 Home is at `http://127.0.0.1:3000/`; Decision Lab anal
 
 ### Current Limitations
 - **Persistence:** Evaluation works without PostgreSQL. Reports require the isolated database. A delayed retry after a confirmed deletion can recreate a current-model report because idempotency lasts for the lifetime of the stored row.
-- **F09 database boundary:** The additive analysis-type migration is applied only to isolated `pronexia_test`. `pronexia_dev` has not been migrated for F09; do not use the standard `.env`/dev database for F09 persistence or claim the F09 save workflow is ready there.
+- **F09 database boundary:** Historical operations records report F09 was later migrated and verified in the isolated local dev and test environments. This is dated evidence, not a current database check; verify the target and migration state before any separately authorized persistence operation.
 - **Scope:** Single-user local MVP; no POS/ERP integration, no authentication, and no demand forecasting.
 
 ### HTTPS-origin compatibility
@@ -111,7 +111,7 @@ To try the synthetic workflow, load the cotton-shirt example. Analysis should re
 
 Set the isolated test credentials in `.env.test` and run `npm run db:migrate:test` before `npm run verify`. Browser verification uses an existing Chrome installation.
 
-For an F09 walkthrough, use only the verified `pronexia_test` target. The additive F09 constraint is not installed in `pronexia_dev`; the standard `.env` backend command must not be used for F09 persistence. Use the built production app and confirm loopback ports 3000 and 3001 are free. The backend command below calls the existing `verifyIsolatedTestTarget` guard in the same process before assigning the database URL or importing the application; it refuses a missing or unexpected test target, a role that can connect to dev, or mismatched privileges. It performs no migration. Keep `APP_ORIGIN` and `INTERNAL_API_SECRET` consistent with `.env` for both processes and do not supply conflicting shell overrides.
+For an F09 walkthrough, use only the verified `pronexia_test` target. The earlier statement that F09 was not installed in `pronexia_dev` is historical and was superseded by the later migration record; current database state has not been checked in this slice. Use the built production app and confirm loopback ports 3000 and 3001 are free. The backend command below calls the existing `verifyIsolatedTestTarget` guard in the same process before assigning the database URL or importing the application; it refuses a missing or unexpected test target, a role that can connect to dev, or mismatched privileges. It performs no migration. Keep `APP_ORIGIN` and `INTERNAL_API_SECRET` consistent with `.env` for both processes and do not supply conflicting shell overrides.
 
 ```powershell
 # Terminal 1 — verify the live test target before connecting the application.

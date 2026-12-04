@@ -497,12 +497,6 @@ export function QuantityBoundsVisualizer({
               />
               <circle cx={xScale(minBig)} cy="30" r="5" fill="var(--px-citron)" stroke="var(--px-surface)" strokeWidth="1.5" />
               <circle cx={xScale(maxBig)} cy="30" r="5" fill="var(--px-profit)" stroke="var(--px-surface)" strokeWidth="1.5" />
-              <text x={xScale(minBig)} y="15" textAnchor="middle" fill="var(--px-citron)" fontSize="10" fontFamily="monospace">
-                {formatExactQty(minBig)}
-              </text>
-              <text x={xScale(maxBig)} y="15" textAnchor="middle" fill="var(--px-profit-text)" fontSize="10" fontFamily="monospace">
-                {formatExactQty(maxBig)}
-              </text>
             </>
           )}
           {kind === "UNBOUNDED" && (
@@ -530,6 +524,12 @@ export function QuantityBoundsVisualizer({
             <line x1="32" y1="30" x2="488" y2="30" stroke="var(--px-unknown-text)" strokeWidth="6" strokeDasharray="4 4" />
           )}
         </svg>
+        {kind === "FINITE" && (
+          <div className="mt-1 grid min-w-0 grid-cols-1 gap-x-4 gap-y-1 font-mono text-xs tabular-nums text-[var(--px-muted)] sm:grid-cols-2">
+            <span className="min-w-0 break-all">ขั้นต่ำ: {formatExactQty(minBig)} ชิ้น</span>
+            <span className="min-w-0 break-all sm:text-right">ขั้นสูง: {formatExactQty(maxBig)} ชิ้น</span>
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs tabular-nums text-[var(--px-muted)]">
           <span>รูปแบบช่วง: {kind}</span>
           <span className="font-semibold text-[var(--px-ink)]">{boundsLabel}</span>

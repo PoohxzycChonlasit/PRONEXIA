@@ -9,6 +9,7 @@ import { ReportSaveControl } from "./ReportSaveControl";
 import { DsBadge, DsButton, DsInput } from "../ui";
 import {
   formatInverseInterval,
+  formatInverseLimitation,
   formatInverseStatus,
   MAX_MONEY_SATANG,
   type InversePricingResult,
@@ -83,17 +84,6 @@ function statusTone(result: InversePricingResult): "profit" | "danger" | "unknow
   return "neutral";
 }
 
-function limitationText(code: string) {
-  if (code === "NO_TARGET_SELECTED") return "ยังไม่ได้เลือกเป้ากำไร จึงไม่มีช่วงราคาหรือผลการเงินให้บันทึก";
-  if (code === "POSITIVE_GROSS_PROFIT_TARGET_WITH_ZERO_QUANTITY") return "จำนวนขายเป็นศูนย์ ทำให้กำไรขั้นต้นเป็นศูนย์ไม่ว่าราคาต่อชิ้นจะเป็นเท่าใด";
-  if (code === "UNIT_COST_UNKNOWN_FOR_INVERSE_PRICING") return "ยังไม่ทราบต้นทุนต่อชิ้น จึงคำนวณราคาที่ทำให้ถึงเป้ากำไรไม่ได้";
-  if (code === "MINIMUM_REQUIRED_PRICE_EXCEEDS_BUSINESS_MAXIMUM") return "ราคาที่ต้องใช้สูงกว่าราคาสูงสุดของธุรกิจที่ระบุ";
-  if (code === "MINIMUM_REQUIRED_PRICE_OUTSIDE_SUPPORTED_DOMAIN") return "ราคาที่ต้องใช้สูงกว่าขีดจำกัดราคาที่ระบบรองรับ";
-  if (code === "BUSINESS_PRICE_BOUNDS_OUTSIDE_SUPPORTED_DOMAIN") return "ขอบเขตราคาของธุรกิจอยู่นอกช่วงราคาที่ระบบรองรับ";
-  if (code === "TARGET_EXCEEDS_MAXIMUM_POSSIBLE_GROSS_PROFIT") return "เป้ากำไรสูงกว่ากำไรสูงสุดภายในเพดานราคาที่ระบุ";
-  return code;
-}
-
 function MoneyField({
   id,
   label,
@@ -125,7 +115,7 @@ function MoneyField({
       disabled={disabled}
       placeholder={placeholder}
       hint={hint}
-      className="mt-1 min-h-11 rounded-lg bg-[var(--px-surface-raised)] py-2.5"
+      density="comfortable"
     />
   );
 }
@@ -455,7 +445,7 @@ export function InversePricingPanel({
               <summary className="cursor-pointer font-medium text-[var(--px-text)]">ข้อจำกัดและสมมติฐาน ({inverseResult.limitations.length + 1} รายการ)</summary>
               <ul className="mt-1.5 list-disc space-y-0.5 pl-4">
                 <li>จำนวนขายเป็นสมมติฐานคงที่ เป็นราคาตามเงื่อนไข ไม่ใช่ราคาที่เหมาะสมที่สุดหรือการพยากรณ์ยอดขาย</li>
-                {inverseResult.limitations.map((limitation) => <li key={limitation}>{limitationText(limitation)}</li>)}
+                {inverseResult.limitations.map((limitation) => <li key={limitation}>{formatInverseLimitation(limitation)}</li>)}
               </ul>
             </details>
           </div>
