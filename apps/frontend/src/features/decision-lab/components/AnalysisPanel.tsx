@@ -49,7 +49,7 @@ export function AnalysisPanel({
   const [availableStock, setAvailableStock] = useState(() =>
     retained?.availableStock ?? (analysisInput ? (analysisInput.availableStock === null ? "" : String(analysisInput.availableStock.units)) : ""),
   );
-  const [stockCompatible, setStockCompatible] = useState(() => retained?.stockCompatible ?? (analysisInput?.availableStock?.compatible ?? true));
+  const [stockCompatible, setStockCompatible] = useState(() => retained?.stockCompatible ?? (analysisInput?.availableStock?.compatible ?? false));
   const [horizonDays, setHorizonDays] = useState(() => retained?.horizonDays ?? String(analysisInput?.context.horizonDays ?? pendingInput?.context.horizonDays ?? 30));
   const [quantityEvidence, setQuantityEvidence] = useState<"ASSUMPTION" | "REPORTED_OBSERVATION">(
     () => retained?.quantityEvidence ?? analysisInput?.context.quantityEvidence ?? pendingInput?.context.quantityEvidence ?? "ASSUMPTION",
@@ -189,6 +189,11 @@ export function AnalysisPanel({
     }
     const horizon = Number(horizonDays.trim());
 
+    if (quantityEvidence === "ASSUMPTION" && stockObj !== null && stockCompatible && qty > stockObj.units) {
+      setValidationError("จำนวนขายสมมติต้องไม่เกินสต็อกที่ทำเครื่องหมายว่าสอดคล้อง");
+      return;
+    }
+
     await evaluate({
       analysisType: "ANALYSIS",
       context: {
@@ -324,7 +329,7 @@ export function AnalysisPanel({
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label htmlFor="salesQuantity" className="block text-xs font-medium text-[var(--px-text)]">
-                  จำนวนขาย (ชิ้น)
+                  จำนวนขายรวมในช่วงเวลาที่เลือก (ชิ้น)
                 </label>
                 <input
                   id="salesQuantity"
@@ -343,7 +348,7 @@ export function AnalysisPanel({
 
               <div>
                 <label htmlFor="availableStock" className="block text-xs font-medium text-[var(--px-text)]">
-                  สต็อกที่มี (ไม่บังคับ)
+                  สต็อกที่มี (ชิ้น, ไม่บังคับ)
                 </label>
                 <input
                   id="availableStock"
@@ -352,7 +357,7 @@ export function AnalysisPanel({
                   value={availableStock}
                   onChange={(e) => {
                     setAvailableStock(e.target.value);
-                    if (e.target.value.trim() === "") setStockCompatible(true);
+                    if (e.target.value.trim() === "") setStockCompatible(false);
                     setSource("MANUAL");
                     invalidateDraft();
                   }}
@@ -362,6 +367,7 @@ export function AnalysisPanel({
               </div>
             </div>
 
+            <p className="text-[11px] leading-4 text-[var(--px-muted)]" data-testid="analysis-semantics-note">จำนวนขายคือยอดรวมในช่วงเวลาที่เลือก ไม่ใช่ยอดต่อวัน และระบบไม่คูณจำนวนขายตามวัน ข้อมูลย้อนหลังเป็นยอดที่ผู้ใช้รายงาน: ระบบรับยอดนั้นแม้เกินสต็อกที่สอดคล้อง แต่เมื่อเกินจะไม่ทราบสต็อกคงเหลือ; เมื่อไม่เกิน ระบบคำนวณคงเหลือจากสต็อกลบยอดขาย ส่วนยอดสมมติต้องไม่เกินสต็อกที่ทำเครื่องหมายว่าสอดคล้อง สต็อกที่ไม่ทราบหรือไม่สอดคล้องจะไม่ใช้คำนวณคงเหลือ ผลลัพธ์ที่คำนวณครบไม่ได้ยืนยันว่าขายได้จริง</p>
             {availableStock.trim() !== "" && (
               <label className="flex items-center gap-1.5 text-[11px] text-[var(--px-muted)]">
                 <input
@@ -374,14 +380,14 @@ export function AnalysisPanel({
                     invalidateDraft();
                   }}
                 />
-                สต็อกสอดคล้องกับจำนวนขาย
+                สต็อกนี้สอดคล้องกับช่วงเวลาและจำนวนขาย
               </label>
             )}
 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div>
                 <label htmlFor="horizonDays" className="block text-xs font-medium text-[var(--px-text)]">
-                  ช่วงเวลาวิเคราะห์ (วัน)
+                  ช่วงเวลาวิเคราะห์ (1–366 วัน)
                 </label>
                 <input
                   id="horizonDays"

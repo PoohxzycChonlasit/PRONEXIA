@@ -304,7 +304,7 @@ export function InversePricingPanel({
           <DsInput
             id="inverse-pricing-quantity"
             name="inverse-pricing-quantity"
-            label="จำนวนขายคงที่ (ชิ้น)"
+            label="จำนวนขายรวมในช่วงเวลาที่เลือก (ชิ้น)"
             type="text"
             inputMode="numeric"
             autoComplete="off"
@@ -314,6 +314,7 @@ export function InversePricingPanel({
             placeholder="เช่น 100…"
             className="mt-0.5 min-h-9 rounded-md bg-[var(--px-surface-raised)] py-1.5 text-[13px]"
           />
+          <p className="text-[11px] leading-4 text-[var(--px-muted)]" data-testid="inverse-semantics-note">จำนวนขายเป็นสมมติฐานรวมในช่วงเวลาที่เลือก ไม่ใช่ยอดต่อวัน และระบบไม่คูณจำนวนขายตามวัน ผลคือราคาตามเป้าภายใต้จำนวนนี้ ไม่ตรวจสอบสต็อก ไม่ใช่การคาดการณ์อุปสงค์หรือการยืนยันว่าจะขายได้จริง</p>
         </div>
         <MoneyField
           id="inverse-pricing-target"
@@ -357,7 +358,7 @@ export function InversePricingPanel({
             <DsInput
               id="inverse-pricing-horizon"
               name="inverse-pricing-horizon"
-              label="ช่วงเวลา (วัน)"
+              label="ช่วงเวลา (1–366 วัน)"
               type="text"
               inputMode="numeric"
               autoComplete="off"

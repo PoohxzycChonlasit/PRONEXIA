@@ -111,8 +111,8 @@ export function ComparisonPanel({ initialInput, active = true }: { initialInput?
     scenQty: String(initialInput.scenario.salesQuantity),
     scenStock: initialInput.scenario.availableStock === null ? "" : String(initialInput.scenario.availableStock.units),
   } : EMPTY));
-  const [baseStockCompatible, setBaseStockCompatible] = useState(() => retained?.baseStockCompatible ?? (initialInput?.baseline.availableStock?.compatible ?? true));
-  const [scenarioStockCompatible, setScenarioStockCompatible] = useState(() => retained?.scenarioStockCompatible ?? (initialInput?.scenario.availableStock?.compatible ?? true));
+  const [baseStockCompatible, setBaseStockCompatible] = useState(() => retained?.baseStockCompatible ?? (initialInput?.baseline.availableStock?.compatible ?? false));
+  const [scenarioStockCompatible, setScenarioStockCompatible] = useState(() => retained?.scenarioStockCompatible ?? (initialInput?.scenario.availableStock?.compatible ?? false));
   const [pricingType, setPricingType] = useState<"DIRECT" | "DISCOUNT_BPS">(() => retained?.pricingType ?? (initialInput?.scenario.pricing.type ?? "DIRECT"));
   const [discountPct, setDiscountPct] = useState(() => retained?.discountPct ?? (initialInput?.scenario.pricing.type === "DISCOUNT_BPS" ? (initialInput.scenario.pricing.basisPoints / 100).toFixed(2).replace(/\.?0+$/, "") : ""));
   const [horizonDays, setHorizonDays] = useState(() => retained?.horizonDays ?? String(initialInput?.context.horizonDays ?? 30));
@@ -176,11 +176,13 @@ export function ComparisonPanel({ initialInput, active = true }: { initialInput?
       if (basisPoints > 10_000n) { setValidationError("ส่วนลดต้องอยู่ระหว่าง 0 ถึง 100%"); return; }
       pricing = { type: "DISCOUNT_BPS", basisPoints: Number(basisPoints) };
     }
-    if (!/^\d+$/.test(horizonDays) || Number(horizonDays) < 1 || Number(horizonDays) > 366) { setValidationError("ช่วงเวลาต้องเป็นจำนวนเต็มระหว่าง 1 ถึง 366 วัน"); return; }
+    if (!/^\d+$/.test(horizonDays.trim()) || Number(horizonDays.trim()) < 1 || Number(horizonDays.trim()) > 366) { setValidationError("ช่วงเวลาต้องเป็นจำนวนเต็มระหว่าง 1 ถึง 366 วัน"); return; }
+    const parsedHorizon = Number(horizonDays.trim());
+    if (quantityEvidence === "ASSUMPTION" && ((baseStock?.compatible === true && baseQty > baseStock.units) || (scenStock?.compatible === true && scenQty > scenStock.units))) { setValidationError("จำนวนขายสมมติของแต่ละฝั่งต้องไม่เกินสต็อกที่ทำเครื่องหมายว่าสอดคล้อง"); return; }
 
     await evaluate({
       analysisType: "COMPARISON",
-      context: { currency: "THB", taxBasis: "EX_VAT", horizonDays: Number(horizonDays), productLabel: productLabel.trim() || null, source, quantityEvidence },
+      context: { currency: "THB", taxBasis: "EX_VAT", horizonDays: parsedHorizon, productLabel: productLabel.trim() || null, source, quantityEvidence },
       baseline: { unitPriceSatang: basePrice, unitCostSatang: baseCost, salesQuantity: baseQty, availableStock: baseStock },
       scenario: { pricing, unitCostSatang: scenCost, salesQuantity: scenQty, availableStock: scenStock },
     });
@@ -196,8 +198,8 @@ export function ComparisonPanel({ initialInput, active = true }: { initialInput?
     : "0";
   const edit = (key: keyof Draft, value: string) => {
     setDraft((current) => ({ ...current, [key]: value }));
-    if (value.trim() === "" && key === "baseStock") setBaseStockCompatible(true);
-    if (value.trim() === "" && key === "scenStock") setScenarioStockCompatible(true);
+    if (value.trim() === "" && key === "baseStock") setBaseStockCompatible(false);
+    if (value.trim() === "" && key === "scenStock") setScenarioStockCompatible(false);
     invalidatePending();
   };
 
@@ -212,10 +214,10 @@ export function ComparisonPanel({ initialInput, active = true }: { initialInput?
             <TextField id="baseCost" label="ต้นทุน (เว้นว่างได้)" value={draft.baseCost} onChange={(value) => edit("baseCost", value)} />
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <TextField id="baseQty" label="จำนวนขาย (ชิ้น)" value={draft.baseQty} onChange={(value) => edit("baseQty", value)} />
+            <TextField id="baseQty" label="จำนวนขายรวมในช่วงเวลาที่เลือก (ชิ้น)" value={draft.baseQty} onChange={(value) => edit("baseQty", value)} />
             <div>
               <TextField id="baseStock" label="สต็อก (ชิ้น)" value={draft.baseStock} onChange={(value) => edit("baseStock", value)} />
-              {draft.baseStock.trim() !== "" && <label className="mt-1 flex items-center gap-1.5 text-[11px] text-[var(--px-muted)]"><input type="checkbox" checked={baseStockCompatible} onChange={(event) => { setBaseStockCompatible(event.target.checked); invalidatePending(); }} />สต็อกสอดคล้องฐาน</label>}
+              {draft.baseStock.trim() !== "" && <label className="mt-1 flex items-center gap-1.5 text-[11px] text-[var(--px-muted)]"><input type="checkbox" checked={baseStockCompatible} onChange={(event) => { setBaseStockCompatible(event.target.checked); invalidatePending(); }} />สต็อกฐานสอดคล้องกับช่วงเวลา</label>}
             </div>
           </div>
         </fieldset>
@@ -226,17 +228,17 @@ export function ComparisonPanel({ initialInput, active = true }: { initialInput?
             <TextField id="scenCost" label="ต้นทุน (เว้นว่างได้)" value={draft.scenCost} onChange={(value) => edit("scenCost", value)} />
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <TextField id="scenQty" label="จำนวนขาย (ชิ้น)" value={draft.scenQty} onChange={(value) => edit("scenQty", value)} />
+            <TextField id="scenQty" label="จำนวนขายรวมในช่วงเวลาที่เลือก (ชิ้น)" value={draft.scenQty} onChange={(value) => edit("scenQty", value)} />
             <div>
               <TextField id="scenStock" label="สต็อก (ชิ้น)" value={draft.scenStock} onChange={(value) => edit("scenStock", value)} />
-              {draft.scenStock.trim() !== "" && <label className="mt-1 flex items-center gap-1.5 text-[11px] text-[var(--px-muted)]"><input type="checkbox" checked={scenarioStockCompatible} onChange={(event) => { setScenarioStockCompatible(event.target.checked); invalidatePending(); }} />สต็อกสอดคล้องทางเลือก</label>}
+              {draft.scenStock.trim() !== "" && <label className="mt-1 flex items-center gap-1.5 text-[11px] text-[var(--px-muted)]"><input type="checkbox" checked={scenarioStockCompatible} onChange={(event) => { setScenarioStockCompatible(event.target.checked); invalidatePending(); }} />สต็อกทางเลือกสอดคล้องกับช่วงเวลา</label>}
             </div>
           </div>
         </fieldset>
         <details className="rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] px-3 py-2">
           <summary className="cursor-pointer text-xs font-medium text-[var(--px-muted)] hover:text-[var(--px-ink)]">บริบทเพิ่มเติม (ช่วงเวลา · ชื่อสินค้า · ที่มาจำนวนขาย)</summary>
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
-            <TextField id="comparisonHorizon" label="ช่วงเวลาวิเคราะห์ (วัน)" value={horizonDays} onChange={(value) => { setHorizonDays(value); invalidatePending(); }} />
+            <p className="text-[11px] leading-4 text-[var(--px-muted)] sm:col-span-2" data-testid="comparison-semantics-note">ฐานและทางเลือกใช้ช่วงเวลาเดียวกัน จำนวนขายคือยอดรวมในช่วงนั้น ไม่ใช่ยอดต่อวัน และระบบไม่คูณจำนวนขายตามวัน หากเป็นสมมติฐาน แต่ละฝั่งต้องไม่เกินสต็อกที่ทำเครื่องหมายว่าสอดคล้อง; ข้อมูลย้อนหลังเป็นยอดที่ผู้ใช้รายงานและอาจเกินสต็อกปัจจุบันได้ โดยกรณีเกินจะไม่ทราบสต็อกคงเหลือ สต็อกที่ไม่ทราบหรือไม่สอดคล้องจะไม่ใช้เป็นข้อจำกัดหรือคำนวณคงเหลือ</p><TextField id="comparisonHorizon" label="ช่วงเวลาวิเคราะห์ (1–366 วัน)" value={horizonDays} onChange={(value) => { setHorizonDays(value); invalidatePending(); }} />
             <TextField id="comparisonLabel" label="ชื่อสินค้า/บริบท (ไม่บังคับ)" value={productLabel} maxLength={120} onChange={(value) => { setProductLabel(value); invalidatePending(); }} />
             <label className="text-xs sm:col-span-2"><span className="text-[var(--px-text)]">ที่มาของจำนวนขาย</span><select value={quantityEvidence} onChange={(event) => { setQuantityEvidence(event.target.value as typeof quantityEvidence); invalidatePending(); }} className="mt-0.5 w-full rounded-md border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-xs"><option value="ASSUMPTION">สมมติฐานเพื่อจำลอง</option><option value="REPORTED_OBSERVATION">ข้อมูลย้อนหลังที่ผู้ใช้รายงาน</option></select></label>
             <p className="text-[11px] text-[var(--px-muted)] sm:col-span-2">แหล่งข้อมูล: {source === "DEMO" ? "ข้อมูลสาธิตสังเคราะห์" : "กรอกเอง"}</p>

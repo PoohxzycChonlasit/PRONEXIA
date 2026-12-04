@@ -833,3 +833,300 @@ test("PRX-05: all five Decision Lab modes retain independent drafts and expose e
     await expect(page.locator(m.inputSelector)).toHaveValue(m.value);
   }
 });
+
+test("PRONEXIA-SEMANTICS-FIX-001: sales quantities preserve blank, zero, and stock compatibility semantics", async ({ page }) => {
+  type RequestBody = { input: { analysisType: string; context: { quantityEvidence: string }; [key: string]: unknown } };
+  type ResponseBody = { resultSnapshot: { analysisType: string; [key: string]: unknown } };
+  const requests: RequestBody[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/v1/decisions/evaluate") && request.method() === "POST") {
+      requests.push(request.postDataJSON() as RequestBody);
+    }
+  });
+  const evaluate = async (): Promise<ResponseBody> => {
+    const responsePromise = page.waitForResponse((response) =>
+      response.url().endsWith("/api/v1/decisions/evaluate") && response.request().method() === "POST",
+    );
+    await page.getByRole("button", { name: "คำนวณผล" }).click();
+    const response = await responsePromise;
+    expect(response.ok()).toBeTruthy();
+    return response.json() as Promise<ResponseBody>;
+  };
+
+  await page.goto(DECISION_LAB_URL);
+  await page.getByRole("button", { name: "ทดลองข้อมูลสังเคราะห์: เสื้อยืดผ้าฝ้าย" }).click();
+  const quantity = page.locator("#salesQuantity");
+  const stock = page.locator("#availableStock");
+  await stock.fill("");
+  for (const invalid of ["", "abc", "1.5", "-1", "NaN", "Infinity", "1e3", "1000000001"]) {
+    await quantity.fill(invalid);
+    await page.getByRole("button", { name: "คำนวณผล" }).click();
+    await expect(page.locator("form [role='alert']")).toContainText("จำนวนขาย");
+    expect(requests).toHaveLength(0);
+  }
+
+  await quantity.fill("1000000000");
+  await evaluate();
+  expect(requests.at(-1)?.input.salesQuantity).toBe(1_000_000_000);
+
+  await quantity.fill("0");
+  const unknown = await evaluate();
+  expect(requests.at(-1)?.input).toMatchObject({ salesQuantity: 0, availableStock: null });
+  expect(unknown.resultSnapshot).toMatchObject({ analysisType: "ANALYSIS", result: { remainingStock: null } });
+
+  await stock.fill("0");
+  await expect(page.locator("#analysisStockCompatible")).not.toBeChecked();
+  await page.locator("#analysisStockCompatible").check();
+  const compatibleZero = await evaluate();
+  expect(requests.at(-1)?.input).toMatchObject({ salesQuantity: 0, availableStock: { units: 0, compatible: true } });
+  expect(compatibleZero.resultSnapshot).toMatchObject({ result: { remainingStock: 0 } });
+
+  await stock.fill("5");
+  await quantity.fill("6");
+  const requestCount = requests.length;
+  await page.getByRole("button", { name: "คำนวณผล" }).click();
+  await expect(page.locator("form [role='alert']")).toContainText("จำนวนขายสมมติ");
+  await expect(page.getByRole("button", { name: "บันทึกรายงาน" })).toBeDisabled();
+  expect(requests).toHaveLength(requestCount);
+
+  await page.locator("#quantityEvidence").selectOption("REPORTED_OBSERVATION");
+  const reportedAbove = await evaluate();
+  expect(requests.at(-1)?.input).toMatchObject({
+    salesQuantity: 6,
+    availableStock: { units: 5, compatible: true },
+    context: { quantityEvidence: "REPORTED_OBSERVATION" },
+  });
+  expect(reportedAbove.resultSnapshot).toMatchObject({ result: { remainingStock: null } });
+  await quantity.fill("5");
+  const reportedAtStock = await evaluate();
+  expect(reportedAtStock.resultSnapshot).toMatchObject({ result: { remainingStock: 0 } });
+
+  await page.locator("#analysisStockCompatible").uncheck();
+  await quantity.fill("6");
+  await page.locator("#quantityEvidence").selectOption("ASSUMPTION");
+  const incompatible = await evaluate();
+  expect(requests.at(-1)?.input).toMatchObject({ salesQuantity: 6, availableStock: { units: 5, compatible: false } });
+  expect(incompatible.resultSnapshot).toMatchObject({ result: { remainingStock: null } });
+});
+
+test("PRONEXIA-SEMANTICS-FIX-001: horizons propagate through five modes and do not alter sensitivity math", async ({ page }) => {
+  type RequestBody = { input: { analysisType: string; context: { horizonDays: number }; [key: string]: unknown } };
+  type ResponseBody = { inputSnapshot: RequestBody["input"]; resultSnapshot: unknown };
+  const requests: RequestBody[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/v1/decisions/evaluate") && request.method() === "POST") {
+      requests.push(request.postDataJSON() as RequestBody);
+    }
+  });
+  const evaluate = async (buttonName: string): Promise<ResponseBody> => {
+    const responsePromise = page.waitForResponse((response) =>
+      response.url().endsWith("/api/v1/decisions/evaluate") && response.request().method() === "POST",
+    );
+    const submitButton = buttonName === "คำนวณความอ่อนไหว"
+      ? page.locator("form").getByRole("button", { name: buttonName })
+      : page.getByRole("button", { name: buttonName });
+    await submitButton.click();
+    const response = await responsePromise;
+    expect(response.ok()).toBeTruthy();
+    return response.json() as Promise<ResponseBody>;
+  };
+  const mode = (label: string) => page.getByRole("navigation", { name: "โหมดวิเคราะห์" }).getByRole("button", { name: label });
+
+  await page.goto(DECISION_LAB_URL);
+  await page.getByRole("button", { name: "ทดลองข้อมูลสังเคราะห์: เสื้อยืดผ้าฝ้าย" }).click();
+  await expect(page.getByTestId("analysis-semantics-note")).toContainText("ยอดรวมในช่วงเวลา");
+  await page.locator("#horizonDays").fill("1");
+  const analysis = await evaluate("คำนวณผล");
+  expect(analysis.inputSnapshot).toMatchObject({ analysisType: "ANALYSIS", context: { horizonDays: 1 } });
+
+  await mode("เปรียบเทียบทางเลือก").click();
+  await page.getByRole("button", { name: "ใส่ข้อมูลสาธิต" }).click();
+  await page.getByText("บริบทเพิ่มเติม (ช่วงเวลา · ชื่อสินค้า · ที่มาจำนวนขาย)", { exact: true }).click();
+  await expect(page.getByTestId("comparison-semantics-note")).toContainText("สมมติฐาน");
+  let requestCount = requests.length;
+  await page.locator("#baseQty").fill("");
+  await page.getByRole("button", { name: "เปรียบเทียบผล" }).click();
+  await expect(page.locator("form [role='alert']")).toContainText("จำนวนขาย");
+  expect(requests).toHaveLength(requestCount);
+  await page.locator("#baseQty").fill("100");
+  await page.locator("#comparisonHorizon").fill(" 7 ");
+  const comparison = await evaluate("เปรียบเทียบผล");
+  expect(comparison.inputSnapshot).toMatchObject({ analysisType: "COMPARISON", context: { horizonDays: 7 } });
+
+  await mode("ประเมินเป้าหมาย").click();
+  await page.getByRole("button", { name: "ใส่ข้อมูลสาธิต" }).click();
+  await page.getByText("บริบทเพิ่มเติม (ชื่อเป้าหมาย · ช่วงเวลา · ที่มา)", { exact: true }).click();
+  await expect(page.getByTestId("feasibility-semantics-note")).toContainText("ไม่ใช่การคาดการณ์อุปสงค์");
+  await page.locator("#feasHorizon").fill("30");
+  const feasibility = await evaluate("คำนวณช่วงจำนวน");
+  expect(feasibility.inputSnapshot).toMatchObject({ analysisType: "FEASIBILITY", context: { horizonDays: 30 } });
+
+  await mode("หาราคาตามเป้ากำไร").click();
+  await page.getByRole("button", { name: "ใส่ข้อมูลสังเคราะห์" }).click();
+  await page.getByText("บริบทเพิ่มเติม (ชื่อสินค้า · ช่วงเวลา)", { exact: true }).click();
+  await expect(page.getByTestId("inverse-semantics-note")).toContainText("เป็นสมมติฐาน");
+  requestCount = requests.length;
+  await page.locator("#inverse-pricing-quantity").fill("");
+  await page.getByRole("button", { name: "คำนวณราคาตามเป้ากำไร" }).click();
+  await expect(page.locator("form [role='alert']")).toContainText("จำนวนขาย");
+  expect(requests).toHaveLength(requestCount);
+  await page.locator("#inverse-pricing-quantity").fill("100");
+  await page.locator("#inverse-pricing-horizon").fill("366");
+  const inverse = await evaluate("คำนวณราคาตามเป้ากำไร");
+  expect(inverse.inputSnapshot).toMatchObject({ analysisType: "INVERSE_PRICING", context: { horizonDays: 366 } });
+
+  await mode("วิเคราะห์ความอ่อนไหว").click();
+  await expect(page.getByTestId("sensitivity-semantics-note")).toContainText("ทั้งหมดเป็นสมมติฐาน");
+  requestCount = requests.length;
+  for (const invalid of ["", "abc", "1.5", "-1", "NaN", "Infinity", "1e3", "1000000001"]) {
+    await page.locator("#sensitivity-quantity").fill(invalid);
+    await page.locator("form").getByRole("button", { name: "คำนวณความอ่อนไหว" }).click();
+    await expect(page.locator("form [role='alert']")).toContainText("จำนวนขายฐาน");
+    expect(requests).toHaveLength(requestCount);
+  }
+  await page.locator("#sensitivity-quantity").fill("100");
+
+  for (const invalid of ["abc", "1.5", "-1", "NaN", "Infinity", "1e3", "1000000001"]) {
+    await page.locator("#sensitivity-stock").fill(invalid);
+    await page.locator("form").getByRole("button", { name: "คำนวณความอ่อนไหว" }).click();
+    await expect(page.locator("form [role='alert']")).toContainText("สต็อกพร้อมขาย");
+    expect(requests).toHaveLength(requestCount);
+  }
+  await page.locator("#sensitivity-stock").fill("50");
+  await page.locator("#sensitivity-stock-compatible").check();
+  await page.locator("form").getByRole("button", { name: "คำนวณความอ่อนไหว" }).click();
+  await expect(page.locator("form [role='alert']")).toContainText("จำนวนขายที่สมมติ");
+  expect(requests).toHaveLength(requestCount);
+  await page.locator("#sensitivity-stock").fill("150");
+  await page.locator("#sensitivity-stock-compatible").uncheck();
+
+  await page.locator("#sensitivity-sweep").fill("1500,,2500");
+  await page.locator("form").getByRole("button", { name: "คำนวณความอ่อนไหว" }).click();
+  await expect(page.locator("form [role='alert']")).toContainText("จุดทดสอบทุกช่อง");
+  expect(requests).toHaveLength(requestCount);
+
+  await page.locator("#sensitivity-sweep").fill("1500, 2000, 2500");
+  await page.locator("#sensitivity-quantity").fill("");
+  await page.locator("form").getByRole("button", { name: "คำนวณความอ่อนไหว" }).click();
+  await expect(page.locator("form [role='alert']")).toContainText("จำนวนขายฐาน");
+  expect(requests).toHaveLength(requestCount);
+
+  await page.locator("#sensitivity-quantity").fill("100");
+  await page.locator("#sensitivity-stock").fill("1.5");
+  await page.locator("form").getByRole("button", { name: "คำนวณความอ่อนไหว" }).click();
+  await expect(page.locator("form [role='alert']")).toContainText("สต็อกพร้อมขาย");
+  expect(requests).toHaveLength(requestCount);
+
+  await page.locator("#sensitivity-stock").fill("150");
+  await page.locator("#sensitivity-price").fill("10000000001");
+  await page.locator("form").getByRole("button", { name: "คำนวณความอ่อนไหว" }).click();
+  await expect(page.locator("form [role='alert']")).toContainText("อยู่ในช่วงที่กำหนด");
+  expect(requests).toHaveLength(requestCount);
+
+  await page.locator("#sensitivity-price").fill("2000");
+  await page.locator("#sensitivity-sweep").fill("1500, 2000, 10000000001");
+  await page.locator("form").getByRole("button", { name: "คำนวณความอ่อนไหว" }).click();
+  await expect(page.locator("form [role='alert']")).toContainText("อยู่ในช่วงที่กำหนด");
+  expect(requests).toHaveLength(requestCount);
+  await page.locator("#sensitivity-axis").selectOption("SALES_QUANTITY");
+  await page.locator("#sensitivity-stock-compatible").check();
+  await page.locator("#sensitivity-sweep").fill("0, 100, 1.5");
+  await page.locator("form").getByRole("button", { name: "คำนวณความอ่อนไหว" }).click();
+  await expect(page.locator("form [role='alert']")).toContainText("จุดทดสอบจำนวนขาย");
+  expect(requests).toHaveLength(requestCount);
+
+  await page.locator("#sensitivity-sweep").fill("0, 100, 1000000001");
+  await page.locator("form").getByRole("button", { name: "คำนวณความอ่อนไหว" }).click();
+  await expect(page.locator("form [role='alert']")).toContainText("จุดทดสอบจำนวนขาย");
+  expect(requests).toHaveLength(requestCount);
+
+  await page.locator("#sensitivity-sweep").fill("0, 100, 151");
+  await page.locator("form").getByRole("button", { name: "คำนวณความอ่อนไหว" }).click();
+  expect(requests).toHaveLength(requestCount);
+  await expect(page.locator("form [role='alert']")).toContainText("จุดทดสอบจำนวนขายต้องไม่เกินสต็อกที่สอดคล้อง");
+  await page.locator("#sensitivity-stock-compatible").uncheck();
+
+  await page.locator("#sensitivity-axis").selectOption("UNIT_PRICE");
+  await page.locator("#sensitivity-sweep").fill("1500, 2000, 2500");
+  const results: unknown[] = [];
+  for (const horizon of ["1", "7", "30", "366"]) {
+    await page.locator("#sensitivity-horizon").fill(horizon);
+    const sensitivity = await evaluate("คำนวณความอ่อนไหว");
+    expect(sensitivity.inputSnapshot).toMatchObject({ analysisType: "SENSITIVITY", context: { horizonDays: Number(horizon) } });
+    results.push(sensitivity.resultSnapshot);
+  }
+  expect(results.slice(1)).toEqual(Array(3).fill(results[0]));
+  await expect(page.getByTestId("sensitivity-result-content")).toBeVisible();
+  await expect(page.getByRole("button", { name: "บันทึกรายงาน" })).toBeEnabled();
+  await mode("วิเคราะห์การเงิน").click();
+  await mode("วิเคราะห์ความอ่อนไหว").click();
+  await expect(page.locator("#sensitivity-horizon")).toHaveValue("366");
+  await expect(page.getByTestId("sensitivity-result-content")).toBeVisible();
+  await expect(page.getByRole("button", { name: "บันทึกรายงาน" })).toBeEnabled();
+
+  for (const invalid of ["0", "367"]) {
+    requestCount = requests.length;
+    await page.locator("#sensitivity-horizon").fill(invalid);
+    await page.locator("form").getByRole("button", { name: "คำนวณความอ่อนไหว" }).click();
+    await expect(page.locator("form [role='alert']")).toContainText("ช่วงเวลาต้องเป็นจำนวนเต็มระหว่าง 1 ถึง 366 วัน");
+    await expect(page.getByRole("button", { name: "บันทึกรายงาน" })).toHaveCount(0);
+    expect(requests).toHaveLength(requestCount);
+  }
+});
+
+test("PRONEXIA-SEMANTICS-FIX-001: report reuse retains sensitivity horizon and incompatible zero stock", async ({ page }) => {
+  type EvaluationResponse = {
+    modelVersion: string;
+    schemaVersion: number;
+    inputSnapshot: { analysisType: string; context: { horizonDays: number }; [key: string]: unknown };
+    resultSnapshot: { analysisType: string; [key: string]: unknown };
+  };
+
+  await page.goto(DECISION_LAB_URL);
+  await page.getByRole("navigation", { name: "โหมดวิเคราะห์" }).getByRole("button", { name: "วิเคราะห์ความอ่อนไหว" }).click();
+  await page.locator("#sensitivity-horizon").fill("7");
+  await page.locator("#sensitivity-quantity").fill("0");
+  await page.locator("#sensitivity-stock").fill("0");
+  await expect(page.locator("#sensitivity-stock-compatible")).not.toBeChecked();
+  await page.locator("#sensitivity-axis").selectOption("UNIT_PRICE");
+  await page.locator("#sensitivity-sweep").fill("1000, 2000, 3000");
+  const responsePromise = page.waitForResponse((response) =>
+    response.url().endsWith("/api/v1/decisions/evaluate") && response.request().method() === "POST",
+  );
+  await page.locator("form").getByRole("button", { name: "คำนวณความอ่อนไหว" }).click();
+  const evaluationResponse = await responsePromise;
+  expect(evaluationResponse.ok()).toBeTruthy();
+  const evaluation = await evaluationResponse.json() as EvaluationResponse;
+  expect(evaluation.inputSnapshot).toMatchObject({
+    analysisType: "SENSITIVITY",
+    context: { horizonDays: 7 },
+    baseline: { salesQuantity: 0, availableStock: { units: 0, compatible: false } },
+  });
+
+  const reportId = "123e4567-e89b-42d3-a456-426614174099";
+  await page.route("**/api/v1/experiments/" + reportId, (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      id: reportId,
+      saveRequestId: "123e4567-e89b-42d3-a456-426614174098",
+      title: "SEMANTICS-001 preserved snapshot",
+      analysisType: "SENSITIVITY",
+      modelVersion: evaluation.modelVersion,
+      schemaVersion: evaluation.schemaVersion,
+      inputSnapshot: evaluation.inputSnapshot,
+      resultSnapshot: evaluation.resultSnapshot,
+      createdAt: "2026-12-04T00:00:00.000Z",
+    }),
+  }));
+  await page.goto(BASE_URL + "/reports/" + reportId);
+  await expect(page.getByRole("heading", { name: "SEMANTICS-001 preserved snapshot" })).toBeVisible();
+  await expect(page.getByText("ภาพบันทึกเดิม ไม่มีการคำนวณย้อนหลัง")).toBeVisible();
+  await page.getByRole("button", { name: "ใช้ข้อมูลนี้เป็นร่างใหม่" }).click();
+  await expect(page).toHaveURL(DECISION_LAB_URL);
+  await expect(page.getByRole("navigation", { name: "โหมดวิเคราะห์" }).getByRole("button", { name: "วิเคราะห์ความอ่อนไหว" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#sensitivity-horizon")).toHaveValue("7");
+  await expect(page.locator("#sensitivity-quantity")).toHaveValue("0");
+  await expect(page.locator("#sensitivity-stock")).toHaveValue("0");
+  await expect(page.locator("#sensitivity-stock-compatible")).not.toBeChecked();
+});

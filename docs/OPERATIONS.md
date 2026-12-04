@@ -472,3 +472,26 @@ Skills applied: `codebase-design` guided the route/feature seam, typed view inte
 ### Local owner-review handoff
 
 At the R01 owner-review handoff, Home `http://127.0.0.1:3000/`, Decision Lab `http://127.0.0.1:3000/decision-lab`, Reports `http://127.0.0.1:3000/reports`, and backend health `http://127.0.0.1:3001/api/v1/health` each returned HTTP 200. These are historical URL checks, not evidence that services are running now. The app services were loopback-bound; the backend used the documented same-process `pronexia_test_app` guard before connecting to the existing PostgreSQL listener at `127.0.0.1:55432`. R01 did not start or stop PostgreSQL. Before stopping the app, inspect current listeners on ports 3000 and 3001, map them to full process command lines, confirm the PRONEXIA Next.js production server and guarded backend command, then stop only those verified current PIDs. Leave PostgreSQL running. Product owner acceptance and production release remain pending; publication state is determined from Git refs.
+
+## 16. Financial input and context semantics — PRONEXIA-SEMANTICS-FIX-001 (2026-12-05)
+
+The owner authorized this Minimum Viable Closure correction on `checkpoint/pronexia-current`, recovered at `1809d311f951853819dda64e035847feb947569a`. Scope preserves F01–F10, the Financial Engine and exact BigInt satang arithmetic, shared contracts, database schema, dependencies, and the approved frontend specification. No database operation, route or infrastructure change, new feature, FE-03, Competitive MVP, merge, or deployment was performed.
+
+Sales quantity inputs now reject blank, malformed, fractional, negative, non-finite, and out-of-range values while accepting explicit zero and the supported maximum. Optional stock keeps blank-as-unknown and explicit zero distinct; unknown or incompatible stock remains incompatible until explicitly selected. Assumed quantities above compatible stock are rejected. Sensitivity baseline, stock and sweep values use strict integer validation, while price-domain/order/uniqueness/baseline checks use the existing `SensitivityInputSchema`. The five modes display totals for the selected period and distinguish assumptions, reported observations, stock constraints, and target feasibility from demand. Horizons are validated from 1 to 366 days and transferred into sensitivity inputs; changing horizon does not scale sales or change sensitivity calculations. Reused report input snapshots retain period and stock context without rewriting historical reports.
+
+The existing lifecycle and persistence client paths were preserved. Canonical browser coverage now exercises invalid and boundary quantities, unknown/zero/compatible/incompatible stock, stock constraints, horizons 1/7/30/366 and rejection of 0/367, mode-draft retention, valid-result save eligibility and invalidation after edits, stale-response cancellation, report reuse, and immutable report detail. Existing F01–F10 regressions remain in the canonical suite.
+
+### Verification
+
+| Command | Result |
+|---|---|
+| `npm run lint` | Exit 0; 0 errors and 4 existing ESLint warnings. Next also emitted its missing `pages`-directory advisory. |
+| `npm run typecheck` | Exit 0; contracts, backend and frontend typechecks passed. |
+| `npm test` | Exit 0; 13 files passed / 2 skipped, 145 tests passed / 23 skipped. |
+| `npm run test:gateway` | Exit 0; 15 files and 97 tests passed. |
+| `npm run build:backend` | Exit 0. |
+| `npm run build:frontend` | Exit 0; Next.js 16.4.6 webpack production build completed. |
+| `npm run test:e2e` | Exit 0; canonical DB-free browser suite passed 41/41, including the three semantics regressions. |
+| `git diff --check` | Exit 0 on the final source, test and documentation candidate. |
+
+Database-backed integration and browser tests were not run: this mission prohibited database operations. No Prisma generation, migration, schema or dependency change occurred. Technical verification is not database, owner, or product acceptance. The first independent review returned PASS with two nonblocking wording observations; both were corrected, and the final review verdict is reported in the mission closeout. The owner authorized only the scoped staging/commit/push to this checkpoint; use Git refs for the exact publication identity. Merge and deployment are outside the authorization. This record covers the semantics correction only; broader project or product closure is a separate disposition. Consult the preserved limitations in §7.6 before asserting broader closure.

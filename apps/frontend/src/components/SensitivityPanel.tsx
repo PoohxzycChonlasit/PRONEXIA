@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { EvaluationEnvelope, SensitivityAxis, SensitivityInput } from "@pronexia/contracts";
+import { SensitivityInputSchema, type EvaluationEnvelope, type SensitivityAxis, type SensitivityInput } from "@pronexia/contracts";
 import { useEvaluationLifecycle } from "../hooks/useEvaluationLifecycle";
 import {
   formatRatioPercent,
@@ -19,7 +19,7 @@ import { SensitivityNumericChart } from "./ds/FinancialCharts";
 const AXIS_LABELS: Record<SensitivityAxis, string> = {
   UNIT_PRICE: "ราคาขายต่อชิ้น (THB)",
   UNIT_COST: "ต้นทุนต่อชิ้น (THB)",
-  SALES_QUANTITY: "จำนวนขาย (ชิ้น)",
+  SALES_QUANTITY: "จำนวนขายรวมในช่วงเวลา (ชิ้น)",
 };
 
 const TARGET_STATUS_LABELS: Record<"MET" | "NOT_MET" | "NOT_SELECTED", string> = {
@@ -44,11 +44,24 @@ function formatSweepInput(input: SensitivityDraftInput) {
   return input.sweep.valuesSatang.map((s) => formatSatangInput(s)).join(", ");
 }
 
+const INTEGER_PATTERN = /^\d+$/;
+const MAX_QUANTITY = 1_000_000_000;
+
+/** Strict non-negative integer: rejects blank, signs, fractions, exponent/hex notation and out-of-range values. */
+function parseStrictInteger(raw: string, max: number): number | null {
+  const text = raw.trim();
+  if (!INTEGER_PATTERN.test(text)) return null;
+  const value = Number(text);
+  return Number.isSafeInteger(value) && value <= max ? value : null;
+}
+
 interface RetainedSensitivityState {
   unitPrice: string;
   unitCost: string;
   quantity: string;
   stock: string;
+  stockCompatible?: boolean;
+  horizonDays?: string;
   axis: SensitivityAxis;
   sweepText: string;
   targetProfit: string;
@@ -72,6 +85,8 @@ export function SensitivityPanel({
   const [unitCost, setUnitCost] = useState(() => retained?.unitCost ?? (initialInput ? (initialInput.baseline.unitCostSatang === null ? "" : formatSatangInput(initialInput.baseline.unitCostSatang)) : "1300"));
   const [quantity, setQuantity] = useState(() => retained?.quantity ?? (initialInput ? String(initialInput.baseline.salesQuantity) : "100"));
   const [stock, setStock] = useState(() => retained?.stock ?? (initialInput ? (initialInput.baseline.availableStock ? String(initialInput.baseline.availableStock.units) : "") : "150"));
+  const [stockCompatible, setStockCompatible] = useState(() => retained?.stockCompatible ?? (initialInput?.baseline.availableStock?.compatible ?? false));
+  const [horizonDays, setHorizonDays] = useState(() => retained?.horizonDays ?? String(initialInput?.context.horizonDays ?? 30));
   const [axis, setAxis] = useState<SensitivityAxis>(() => retained?.axis ?? (initialInput ? initialInput.sweep.axis : "UNIT_PRICE"));
   const [sweepText, setSweepText] = useState(() => retained?.sweepText ?? (initialInput ? formatSweepInput(initialInput) : "1500, 2000, 2500"));
   const [targetProfit, setTargetProfit] = useState(() =>
@@ -86,11 +101,11 @@ export function SensitivityPanel({
   const lifecycle = useEvaluationLifecycle(retained?.envelope);
 
   const latestRef = useRef<RetainedSensitivityState>({
-    unitPrice, unitCost, quantity, stock, axis, sweepText, targetProfit, productLabel, source, envelope: lifecycle.envelope,
+    unitPrice, unitCost, quantity, stock, stockCompatible, horizonDays, axis, sweepText, targetProfit, productLabel, source, envelope: lifecycle.envelope,
   });
   useEffect(() => {
-    latestRef.current = { unitPrice, unitCost, quantity, stock, axis, sweepText, targetProfit, productLabel, source, envelope: lifecycle.envelope };
-  }, [unitPrice, unitCost, quantity, stock, axis, sweepText, targetProfit, productLabel, source, lifecycle.envelope]);
+    latestRef.current = { unitPrice, unitCost, quantity, stock, stockCompatible, horizonDays, axis, sweepText, targetProfit, productLabel, source, envelope: lifecycle.envelope };
+  }, [unitPrice, unitCost, quantity, stock, stockCompatible, horizonDays, axis, sweepText, targetProfit, productLabel, source, lifecycle.envelope]);
   useEffect(() => {
     const revision = mountRevisionRef.current;
     return () => { setRetainedPanel("SENSITIVITY", latestRef.current, revision); };
@@ -107,6 +122,8 @@ export function SensitivityPanel({
     setUnitCost("1300");
     setQuantity("100");
     setStock("150");
+    setStockCompatible(true);
+    setHorizonDays("30");
     setAxis("UNIT_PRICE");
     setSweepText("1500, 2000, 2500");
     setTargetProfit("70000");
@@ -122,19 +139,29 @@ export function SensitivityPanel({
       setValidationError("กรุณากรอกราคาขายและต้นทุนต่อชิ้นเป็นจำนวนเงินที่ไม่ติดลบ");
       return null;
     }
-    const parsedQty = Number(quantity.trim());
-    if (!Number.isInteger(parsedQty) || parsedQty < 0 || parsedQty > 1_000_000_000) {
-      setValidationError("จำนวนขายต้องเป็นจำนวนเต็มตั้งแต่ 0 ถึง 1,000,000,000");
+    const parsedHorizon = parseStrictInteger(horizonDays, 366);
+    if (parsedHorizon === null || parsedHorizon < 1) {
+      setValidationError("ช่วงเวลาต้องเป็นจำนวนเต็มระหว่าง 1 ถึง 366 วัน");
+      return null;
+    }
+    const parsedQty = parseStrictInteger(quantity, MAX_QUANTITY);
+    if (parsedQty === null) {
+      setValidationError("จำนวนขายฐานต้องกรอกเป็นจำนวนเต็มตั้งแต่ 0 ถึง 1,000,000,000 (เว้นว่างไม่ได้)");
       return null;
     }
     let availableStock: { units: number; compatible: boolean } | null = null;
     if (stock.trim() !== "") {
-      const parsedStock = Number(stock.trim());
-      if (!Number.isInteger(parsedStock) || parsedStock < 0 || parsedStock > 1_000_000_000) {
+      const parsedStock = parseStrictInteger(stock, MAX_QUANTITY);
+      if (parsedStock === null) {
         setValidationError("สต็อกพร้อมขายต้องเป็นจำนวนเต็มไม่ติดลบ หรือเว้นว่างหากไม่ทราบ");
         return null;
       }
-      availableStock = { units: parsedStock, compatible: true };
+      availableStock = { units: parsedStock, compatible: stockCompatible };
+    }
+    const exceedsCompatibleStock = (qty: number) => availableStock?.compatible === true && qty > availableStock.units;
+    if (exceedsCompatibleStock(parsedQty)) {
+      setValidationError("จำนวนขายที่สมมติต้องไม่เกินสต็อกที่สอดคล้อง");
+      return null;
     }
     let minimumGrossProfitSatang: string | null = null;
     if (targetProfit.trim() !== "") {
@@ -146,10 +173,11 @@ export function SensitivityPanel({
       minimumGrossProfitSatang = parsedTarget;
     }
 
-    const rawTokens = sweepText
-      .split(",")
-      .map((s) => s.trim())
-      .filter((s) => s.length > 0);
+    const rawTokens = sweepText.split(",").map((s) => s.trim());
+    if (rawTokens.some((token) => token.length === 0)) {
+      setValidationError("กรุณากรอกจุดทดสอบทุกช่องให้ครบ คั่นค่าด้วยเครื่องหมายจุลภาค และอย่าเว้นค่าระหว่างเครื่องหมาย");
+      return null;
+    }
     if (rawTokens.length < 3 || rawTokens.length > 21) {
       setValidationError("กรุณาระบุค่าที่จะทดสอบระหว่าง 3 ถึง 21 จุด คั่นด้วยเครื่องหมายจุลภาค (,)");
       return null;
@@ -157,9 +185,14 @@ export function SensitivityPanel({
 
     let sweep: SensitivityInput["sweep"];
     if (axis === "SALES_QUANTITY") {
-      const values = rawTokens.map((t) => Number(t));
-      if (values.some((v) => !Number.isInteger(v) || v < 0 || v > 1_000_000_000)) {
+      const parsedValues = rawTokens.map((t) => parseStrictInteger(t, MAX_QUANTITY));
+      if (parsedValues.some((v) => v === null)) {
         setValidationError("จุดทดสอบจำนวนขายทุกค่าต้องเป็นจำนวนเต็มตั้งแต่ 0 ถึง 1,000,000,000");
+        return null;
+      }
+      const values = parsedValues as number[];
+      if (values.some(exceedsCompatibleStock)) {
+        setValidationError("จุดทดสอบจำนวนขายต้องไม่เกินสต็อกที่สอดคล้อง");
         return null;
       }
       sweep = { axis: "SALES_QUANTITY", values };
@@ -176,12 +209,12 @@ export function SensitivityPanel({
       sweep = { axis, valuesSatang };
     }
 
-    return {
+    const input = {
       analysisType: "SENSITIVITY",
       context: {
         currency: "THB",
         taxBasis: "EX_VAT",
-        horizonDays: 30,
+        horizonDays: parsedHorizon,
         productLabel: productLabel.trim() || null,
         source,
         quantityEvidence: "ASSUMPTION",
@@ -195,6 +228,12 @@ export function SensitivityPanel({
       sweep,
       minimumGrossProfitSatang,
     };
+    const validated = SensitivityInputSchema.safeParse(input);
+    if (!validated.success) {
+      setValidationError("ตรวจสอบราคา ต้นทุน สต็อก และจุดทดสอบให้อยู่ในช่วงที่กำหนด จุดทดสอบต้องเรียงจากน้อยไปมาก ไม่ซ้ำกัน และมีค่าฐานหนึ่งครั้ง");
+      return null;
+    }
+    return validated.data;
   }
 
   async function onSubmit(event: FormEvent) {
@@ -219,6 +258,9 @@ export function SensitivityPanel({
         </div>
         <p className="mt-1 text-[11px] text-[var(--px-muted)]">
           ปรับทีละ 1 ตัวแปร (One-at-a-Time) โดยคงสมมติฐานอื่นคงที่ ไม่ใช่การพยากรณ์อุปสงค์
+        </p>
+        <p className="mt-1 text-[11px] text-[var(--px-muted)]" data-testid="sensitivity-semantics-note">
+          จำนวนขายฐานและจุดทดสอบจำนวนขายคือยอดรวมในช่วงเวลาที่เลือก ไม่ใช่ยอดต่อวัน และระบบไม่คูณจำนวนขายตามวัน ทั้งหมดเป็นสมมติฐาน: เมื่อสต็อกสอดคล้อง จำนวนขายฐานและจุดทดสอบต้องไม่เกินสต็อก; สต็อกที่ไม่ทราบหรือไม่สอดคล้องจะไม่เป็นข้อจำกัดหรือใช้คำนวณคงเหลือ
         </p>
 
         <div className="mt-2.5 grid gap-2">
@@ -245,10 +287,17 @@ export function SensitivityPanel({
               onChange={(e) => { setUnitCost(e.target.value); markEdited(); }}
             />
           </div>
+          <DsInput
+            id="sensitivity-horizon"
+            label="ช่วงเวลาวิเคราะห์ (1–366 วัน)"
+            value={horizonDays}
+            disabled={false}
+            onChange={(e) => { setHorizonDays(e.target.value); markEdited(); }}
+          />
           <div className="grid grid-cols-2 gap-3">
             <DsInput
               id="sensitivity-quantity"
-              label="จำนวนขายฐาน (ชิ้น)"
+              label="จำนวนขายฐานรวมในช่วงเวลาที่เลือก (ชิ้น)"
               value={quantity}
               disabled={false}
               onChange={(e) => { setQuantity(e.target.value); markEdited(); }}
@@ -258,9 +307,20 @@ export function SensitivityPanel({
               label="สต็อกพร้อมขาย (เว้นว่าง=ไม่ทราบ)"
               value={stock}
               disabled={false}
-              onChange={(e) => { setStock(e.target.value); markEdited(); }}
+              onChange={(e) => { setStock(e.target.value); if (e.target.value.trim() === "") setStockCompatible(false); markEdited(); }}
             />
           </div>
+          {stock.trim() !== "" && (
+            <label className="flex items-center gap-1.5 text-[11px] text-[var(--px-muted)]">
+              <input
+                id="sensitivity-stock-compatible"
+                type="checkbox"
+                checked={stockCompatible}
+                onChange={(e) => { setStockCompatible(e.target.checked); markEdited(); }}
+              />
+              สต็อกใช้ได้กับช่วงเวลาและจำนวนขายนี้ (ไม่ติ๊ก = ไม่ใช้เป็นข้อจำกัดและไม่คำนวณสต็อกคงเหลือ)
+            </label>
+          )}
 
           <div>
             <label htmlFor="sensitivity-axis" className="block text-xs font-medium text-[var(--px-ink)]">
@@ -275,7 +335,7 @@ export function SensitivityPanel({
             >
               <option value="UNIT_PRICE">ราคาขายต่อชิ้น (UNIT_PRICE)</option>
               <option value="UNIT_COST">ต้นทุนต่อชิ้น (UNIT_COST)</option>
-              <option value="SALES_QUANTITY">จำนวนขาย (SALES_QUANTITY)</option>
+              <option value="SALES_QUANTITY">จำนวนขายรวมในช่วงเวลา (SALES_QUANTITY)</option>
             </select>
           </div>
 

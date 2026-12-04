@@ -186,10 +186,11 @@ export function FeasibilityPanel({ initialInput, active = true }: { initialInput
       profitTarget = parseSignedThbToSatangString(minProfit);
       if (profitTarget === null || profitTarget.replace("-", "").length > 101) { setValidationError("เป้ากำไรขั้นต้นต้องเป็นจำนวนเงินบาทที่มีทศนิยมไม่เกิน 2 ตำแหน่ง ใส่ค่าติดลบได้"); return; }
     }
-    if (!/^\d+$/.test(horizonDays) || Number(horizonDays) < 1 || Number(horizonDays) > 366) { setValidationError("ช่วงเวลาต้องเป็นจำนวนเต็มระหว่าง 1 ถึง 366 วัน"); return; }
+    if (!/^\d+$/.test(horizonDays.trim()) || Number(horizonDays.trim()) < 1 || Number(horizonDays.trim()) > 366) { setValidationError("ช่วงเวลาต้องเป็นจำนวนเต็มระหว่าง 1 ถึง 366 วัน"); return; }
+    const parsedHorizon = Number(horizonDays.trim());
     await evaluate({
       analysisType: "FEASIBILITY",
-      context: { currency: "THB", taxBasis: "EX_VAT", horizonDays: Number(horizonDays), productLabel: productLabel.trim() || null, source, quantityEvidence },
+      context: { currency: "THB", taxBasis: "EX_VAT", horizonDays: parsedHorizon, productLabel: productLabel.trim() || null, source, quantityEvidence },
       unitPriceSatang: priceSatang, unitCostSatang: costSatang, availableStock: stockValue,
       stockConstraint: stockNotApplicable ? "NOT_APPLICABLE" : stockValue === null ? "UNKNOWN" : "APPLICABLE",
       minimumRevenueSatang: revenueTarget, minimumGrossProfitSatang: profitTarget,
@@ -221,7 +222,7 @@ export function FeasibilityPanel({ initialInput, active = true }: { initialInput
             <div className="mt-2 space-y-2">
               <Field id="feasLabel" label="บริบทเป้าหมาย (ไม่บังคับ)" value={productLabel} maxLength={120} onChange={(value) => { setProductLabel(value); invalidatePending(); }} />
               <div className="grid gap-2 sm:grid-cols-2">
-                <Field id="feasHorizon" label="ช่วงเวลาวิเคราะห์ (วัน)" value={horizonDays} onChange={(value) => { setHorizonDays(value); invalidatePending(); }} />
+                <p className="text-[11px] leading-4 text-[var(--px-muted)]" data-testid="feasibility-semantics-note">เป้ารายได้ เป้ากำไร และจำนวนขายที่ต้องใช้เป็นยอดรวมในช่วงเวลาที่เลือก ไม่ใช่ยอดต่อวัน และระบบไม่คูณจำนวนขายตามวัน นี่คือช่วงจำนวนที่ทำให้ถึงเป้าภายใต้ข้อมูลและข้อจำกัด ไม่ใช่การคาดการณ์อุปสงค์หรือยอดขายจริง สต็อกที่ระบุเป็นข้อจำกัด; เว้นว่างหมายถึงไม่ทราบและผลอาจเป็นบางส่วน; เลือกไม่ใช้สต็อกหมายถึงไม่มีข้อจำกัดจากสต็อก ที่มาที่เลือก (สมมติฐานหรือยอดย้อนหลังที่ผู้ใช้รายงาน) เป็นบริบทเท่านั้น ไม่เปลี่ยนวิธีแก้สมการ</p><Field id="feasHorizon" label="ช่วงเวลาวิเคราะห์ (1–366 วัน)" value={horizonDays} onChange={(value) => { setHorizonDays(value); invalidatePending(); }} />
                 <DsSelect id="feasEvidence" name="feasEvidence" label="ที่มาของจำนวนขาย" value={quantityEvidence} onChange={(event) => { setQuantityEvidence(event.target.value as typeof quantityEvidence); invalidatePending(); }} className="mt-0.5 min-h-9 rounded-md bg-[var(--px-surface-raised)] py-1.5 text-xs">
                   <option value="ASSUMPTION">สมมติฐานเพื่อจำลอง</option>
                   <option value="REPORTED_OBSERVATION">ข้อมูลย้อนหลังที่ผู้ใช้รายงาน</option>

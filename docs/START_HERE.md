@@ -1,6 +1,12 @@
 # PRONEXIA — Project knowledge entrypoint
 
-## Current work — PRONEXIA-FE-02 material foundation (2026-12-04)
+## Current work — PRONEXIA-SEMANTICS-FIX-001 (2026-12-05)
+
+The owner authorized the Minimum Viable Closure correction on `checkpoint/pronexia-current`, recovered at base `1809d311f951853819dda64e035847feb947569a`. The scoped candidate corrects quantity, horizon, stock-compatibility and Thai financial-context semantics across F01–F10 without changing the Financial Engine, exact BigInt satang calculations, shared contracts, schema, dependencies or approved UI specification. No database operation, feature expansion, FE-03, Competitive MVP work, merge or deployment is authorized.
+
+Implementation and required local verification are complete: lint, typecheck, unit tests, gateway tests, backend and frontend production builds, and the canonical database-free E2E suite (41/41) passed. The detailed changes, exact commands, limits and delivery boundary are in [OPERATIONS §16](OPERATIONS.md#16-financial-input-and-context-semantics-pronexia-semantics-fix-001-2026-12-05). Preserve unrelated local files and generated artifacts. Independent review is mandatory for this mission; Git refs are authoritative for the final publication identity. Merge and deployment are outside the authorization.
+
+## Historical work — PRONEXIA-FE-02 material foundation (2026-12-04)
 
 The FE-02 candidate is based on `cf54570fe4ce28d553afc1cea86b0be288c185e6` on `checkpoint/pronexia-current`. The prior verification turn deferred publication under its no-push instruction; merge, deployment and FE-03 remain outside the mission. The material adoption map, scoped implementation, actual results, contrast and performance limits are in [DESIGN](DESIGN.md#fe-02-shared-material-foundation--local-candidate-2026-12-04). The baseline's unrelated generated `next-env.d.ts` change and local artifacts remain outside this work.
 
