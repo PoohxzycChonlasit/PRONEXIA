@@ -1,15 +1,61 @@
 # PRONEXIA — Consolidated Product & System Design
 
-## Current design lock — Adaptive Experience slice (2026-12-04)
+## Authoritative Master Frontend Specification — FE-01 (2026-12-04)
 
-Preserve the existing Workspace Experience V1 composition and authorized dark workspace palette, the local Anuphan Variable font, materials A/D/E, Home H01–H06, its approved temporary CSS hero placeholder and Home brand green `#2E5C47`. The approved Home/material semantic solids are revenue `#1FB8F9`, cost `#F9851F`, profit `#22C55E`, inventory `#7127F1`, negative `#F42547`. Their scope is Home/material presentation; the existing dark workspace contrast variants remain distinct. Do not infer missing tokens or globally replace theme-specific values. Exact values and signs remain legible without relying on color.
+**Authority and precedence.** The owner-approved PRONEXIA-FE-01 objective supplies the current frontend requirements below. This section is the single active frontend specification; the following product, mathematical, API, persistence and security requirements remain in force unless explicitly superseded here. Earlier visual directions, design prototypes, token candidates, media briefs and milestone status in this document are dated history, not competing active frontend directions. In particular, the earlier Graphite/Citron-only Home and dark-only Workspace direction is **superseded** as a global or default theme requirement; retain the authorized dark Workspace as the Dark variant. Older catalog-free P0, candidate-font, missing Home route and incomplete F09/F10 claims describe earlier candidates. The approved temporary hero placeholder remains until an appropriately authorized successor is supplied. This documentation mission does not authorize implementation of later FE missions.
 
-The local MVP includes F01–F10, including F02 Product Catalog, F09 Inverse Pricing and F10 Sensitivity. Older references below to a catalog-free P0, unselected Anuphan, pending Home route, or unimplemented F09/F10 describe earlier states and do not revoke later authorized implementation. Historical test/acceptance evidence applies only to its identified candidate; product value and later changes require their own evidence. The current owner grant permits the bounded shared-foundation work, not a redesign, new product functionality, database operations or hosted release.
+### Approved requirements
 
+- **Product and integrity:** Preserve local MVP F01–F10, Home H01–H06 and Workspace Experience V1. Home uses a white-first layered editorial treatment; Workspace offers Light by default plus Dark and System. Preserve existing Workspace V1 composition and prior behavior while adapting presentation. The interface remains Thai-primary; Anuphan Variable is the selected local typeface. The approved Home brand green is `#2E5C47`; preserve the existing authorized dark palette and theme-specific contrast variants.
+- **Materials and tokens:** Use the shared material language A Satin Ceramic, D Clear Coated Glass and E Pearl Ceramic on appropriate surfaces, with coherent depth, lighting, highlights and shadows. The existing scoped financial solids are revenue `#1FB8F9`, cost `#F9851F`, profit `#22C55E`, inventory `#7127F1`, negative `#F42547`; retain accessible theme-specific contrast alternatives. Do not make color the only carrier of meaning or assert that every solid is legible on every background. Avoid inventing unresolved exact tokens or imposing Home colors globally on the dark Workspace.
+- **Analytical presentation:** Apache ECharts is the approved analytical chart engine. Compact precision visualization applies across all product pages: thin lines, restrained bars, microcharts and dense tables as appropriate to actual data. OpenMarket is an inspiration for information density and dynamic presentation, not a source of implementation, assets, trading language, predictions or copied layout. Preserve numeric axes, signs, units, labels, exact values and text/table equivalents; unknown, zero, invalid, unbounded and negative are distinct. Existing SVG/DOM charts are current implementation, not proof of completed ECharts adoption. No duplicate business formulas or synthetic forecasts.
+- **Media, motion and loading:** Support purposeful media slots, responsive images, video and posters with usable fallbacks and independently verified asset rights. Natural motion, scroll reveal and stagger must respect user motion controls and reduced-motion preference; essential content and actions remain available without animation. Skeleton loading and progressive content readiness must distinguish loading, empty, error and successful states. A design direction does not grant rights to any file or authorize media generation.
+- **Adaptive quality and state:** Support desktop, tablet and mobile with accessible keyboard/focus, touch, readable contrast, reflow and measured performance. Test representative widths 320, 390, 768, 1024, 1440 and 1920 CSS px as applicable; horizontal table scrolling may remain local to the table. Preserve stale-result invalidation, all five Decision Lab modes, draft, explicit evaluation and save/retry semantics, report reuse and confirmed deletion. Historical reports display stored versioned snapshots, never silently recompute; preserve BigInt satang, exact wire strings and ratio presentation. No new database, engine, auth, public deployment or product capability follows from this frontend specification.
 
-P0 Design Baseline 1.1 retained | Experience V2 Direction B approved; V02–V07 local candidate | 2026-11-30
+**Specificity boundary.** The FE-01 owner objective approves the requirements above and the ordered roadmap below, but the exact full original Master specification, component-by-component creative references, values for unspecified tokens, media rights and detailed motion timings have not been recovered in this repository. Do not manufacture them or treat historical design-system readiness badges, old dark media-generation prompts, screenshots or synthetic examples as owner approval of missing details. Recover the applicable approved references before dependent implementation. Where current source and the approved target differ, the source establishes the implementation baseline, not a revision to the target.
 
-This document retains accepted local-P0 requirements and records current source facts separately from normative intent. The owner approved Experience V2 Direction B and authorized V02–V07 frontend implementation. The unstaged local candidate and current evidence are recorded in [OPERATIONS](OPERATIONS.md#11-experience-v2-v02v07-local-candidate-2026-11-30); the V01 proposal sections below are historical where marked. This document is not a complete OpenAPI specification, owner acceptance, or peer-reviewed research. Earlier D001–D005 source wording and historical DS02 AC10–AC16 remain unavailable. Preserve those gaps rather than inventing requirements. This file grants no independent implementation authority.
+### Current implementation and gaps at base `809df26a40c29a123539453ea7f70fd832af2b83`
+
+The following is source inspection at the named checkpoint, not a fresh browser, accessibility, database or performance certification. Paths link to owning modules; historical test results are separately scoped in [START_HERE](START_HERE.md) and [OPERATIONS](OPERATIONS.md).
+
+| Area | Observed ownership and status | Remaining gap / caution |
+|---|---|---|
+| Shell, type, routes | [Root layout](../apps/frontend/src/app/layout.tsx) loads local Anuphan and `DraftTransferProvider`; [WorkspaceShell](../apps/frontend/src/components/WorkspaceShell.tsx) owns shell/navigation; [DecisionStudio](../apps/frontend/src/components/DecisionStudio.tsx) composes modes. Existing routes include `/`, `/products`, `/decision-lab`, `/reports`, `/reports/[id]` and `/design-system`. | [Global CSS](../apps/frontend/src/app/globals.css) and shell currently use dark styling. No Light/Dark/System preference control or first-paint/system handling was established by source inspection; FE-07 owns the gap. |
+| Home and state | [HomePage](../apps/frontend/src/features/home/components/home-page.tsx) mounts Hero, Living Intelligence, Financial Proof and Workflow with motion and locale providers; [Hero](../apps/frontend/src/features/home/components/home-hero.tsx) includes the accessible CSS placeholder and evaluator. [Home tests](../tests/e2e/home-experience-v2.spec.ts) contain H02/H04/H05 and responsive/motion coverage. | H01–H06 are semantic requirements, not six required React components; the mounted page has no separate H03 section. White-first editorial fidelity across the whole Home and actual media readiness remain unverified. `HomeDecisionStudio` and `HomeRoadmapBento` have no source importers found; preserve pending ownership investigation. The original rights-unverified hero image remains local and excluded from the checkpoint. |
+| Materials | [MaterialSurface](../apps/frontend/src/components/material/MaterialSurface.tsx) provides A/D/E variants; [scoped tokens](../apps/frontend/src/components/material/material.tokens.css) and [Home financial colors](../apps/frontend/src/components/material/financial-colors.ts) exist; shared primitives are exported from [UI](../apps/frontend/src/ui/index.ts). | Material adoption, accessible contrast/fallback and consistent cross-surface depth remain to be audited. Existing classes or showcase labels are not product-wide acceptance. |
+| Charts and exact data | [EChartSurface](../apps/frontend/src/components/charts/EChartSurface.tsx) and its [lazy wrapper](../apps/frontend/src/components/charts/LazyEChartSurface.tsx) serve Home charts; [FinancialCharts](../apps/frontend/src/components/ds/FinancialCharts.tsx) implements shared SVG/DOM views used by live and historical results, with partial feasibility still owned by [FeasibilityPanel](../apps/frontend/src/components/FeasibilityPanel.tsx). [Financial presentation](../apps/frontend/src/lib/financial-presentation.ts) shares inverse explanations. | ECharts and the precision system are not yet shown to be adopted across all pages. Audit semantics before reuse or migration; finite, partial, unbounded and stored historical data must retain their distinct meanings. |
+| Features and persistence | [Analysis](../apps/frontend/src/features/decision-lab/components/AnalysisPanel.tsx), [Comparison](../apps/frontend/src/components/ComparisonPanel.tsx), [Feasibility](../apps/frontend/src/components/FeasibilityPanel.tsx), [Inverse Pricing](../apps/frontend/src/components/InversePricingPanel.tsx), [Sensitivity](../apps/frontend/src/components/SensitivityPanel.tsx), [Products](../apps/frontend/src/features/products/components/ProductsPageClient.tsx), [Reports workspace](../apps/frontend/src/components/ReportsWorkspace.tsx) and [report detail](../apps/frontend/src/components/ReportDetail.tsx) are present. | Source existence and prior synthetic browser checks do not prove all real persistence paths or owner acceptance on the new target. Preserve gateway contracts, result identity and snapshots. |
+| Media, motion, readiness | [MediaSlot](../apps/frontend/src/ui/MediaSlot.tsx) supports video/image/poster/placeholder paths, reduced-motion and visibility behavior; [HomeMotionProvider](../apps/frontend/src/features/home/components/home-motion-context.tsx) provides pause/visibility controls; [ScrollReveal](../apps/frontend/src/ui/ScrollReveal.tsx) and lazy chart fallback exist. | Runtime use, asset rights and consistent reduced-motion behavior across all surfaces are not fully qualified. No route-level `loading.tsx` was found; progressive readiness and skeleton coverage across routes are partial/unverified. |
+
+### Approved dependency-ordered frontend roadmap
+
+The sequence is owner-approved; each later mission requires a separate execution assignment and must adapt to current source and evidence. A step's presence does not imply authorization, completion or a requirement to replace a working implementation.
+
+| Mission | Objective |
+|---|---|
+| FE-01 | Reconcile specification, source map, evidence and roadmap in canonical documentation. |
+| FE-02 | Shared material foundation. |
+| FE-03 | Home hero and media. |
+| FE-04 | Living Intelligence. |
+| FE-05 | Financial story and product journey. |
+| FE-06 | Home motion, loading and QA. |
+| FE-07 | Workspace theme and shell. |
+| FE-08 | Shared precision chart foundation. |
+| FE-09 | Products. |
+| FE-10 | Analysis and Comparison. |
+| FE-11 | Feasibility, Inverse Pricing and Sensitivity. |
+| FE-12 | Reports. |
+| FE-13 | Integrated frontend quality verification. |
+| FE-14 | Frontend closure and owner acceptance. |
+
+### Proposed bounded FE-02 assignment and acceptance — not yet authorized
+
+**Objective:** Reconcile and improve the existing shared A/D/E material primitives and scoped tokens so they can support the approved layered Home and later Workspace themes without changing product behavior. Reuse [MaterialSurface](../apps/frontend/src/components/material/MaterialSurface.tsx), its CSS/token files and existing UI seams; first map actual consumers, overlaps and approved token provenance. Preserve the current placeholder and all financial, navigation, state and persistence invariants.
+
+**Measurable acceptance:** (1) A source-backed A/D/E adoption and ownership matrix identifies existing consumers and remaining gaps, without a parallel material system. (2) Each material variant has documented, testable foreground/background, border/focus, depth and an opaque fallback when blur/transparency is unavailable; actual theme-specific contrast is measured on affected normal/hover/focus/disabled states, with applicable WCAG 2.2 AA criteria and exceptions explicitly recorded. (3) Existing accessible names, keyboard focus, 24 CSS-px minimum target rule and applicable exceptions, 44 px touch target where practical, and reduced-motion behavior remain intact. (4) Representative affected surfaces are checked at 320, 390, 768, 1024, 1440 and 1920 CSS px with screenshots and overflow/fallback evidence; any real reports or products persistence checks require separately authorized isolated DB use. (5) Targeted regressions, applicable lint/typecheck/build, independent review and exact candidate identity are recorded; unresolved evidence is reported as partial, not passed.
+
+**Exclusions:** FE-02 does not itself authorize global Light/Dark/System switching (FE-07), Home hero/media replacement (FE-03), chart-engine migration (FE-08), new dependencies, financial engine/contracts, database operations, unlicensed media, public deployment or owner acceptance. Surface/theme test fixtures must not be represented as a completed theme system.
+
 
 ## 1. Product definition and discovery (D003 V0.2)
 
@@ -128,11 +174,13 @@ At p=1800,c=1300, target G=70000 requires 140 units; with s=150, range [140,150]
 
 **Integrated P0 baseline route tree:** `/` opened Decision Lab; `/reports` is history; `/reports/[id]` is the saved report detail; `/design-system` is a separate component showcase. Analysis, comparison and feasibility are modes within Decision Lab. This corrects the earlier proposed `/studio` and `/experiments` paths.
 
-**Owner-approved V2 candidate routes:** `/` is the local product Home; `/decision-lab` is the workspace; `/reports` and `/reports/[id]` stay in place. The final candidate retains direct route navigation and report input reuse; the existing routes are present in the production build and browser checks. Every visible link leads to a supported local feature. Home renders its labelled synthetic proof without reading the database and does not show fabricated activity or report counts. No public landing, account, catalog or unsupported endpoint is implied.
+**Owner-approved V2 candidate routes:** `/` is the local product Home; `/decision-lab` is the workspace; `/reports` and `/reports/[id]` stay in place. The final candidate retains direct route navigation and report input reuse; the existing routes are present in the production build and browser checks. Every visible link leads to a supported local feature. Home renders its labelled synthetic proof without reading the database and does not show fabricated activity or report counts. This historical V2 route amendment did not authorize a public landing, account, catalog or unsupported endpoint; F02 Product Catalog was implemented under a later grant.
 
 Keep Thai-primary interface language, concise user-facing labels and English technical identifiers only where useful. Use question-first form labels and a readable input/result layout; mobile stacks inputs before results. Baseline freeze, explicit calculate/save, no automatic evaluation or save, and current-result eligibility remain. Transfer a selected scenario into feasibility only with its context visible and user confirmation. Preserve draft semantics across mode changes. Show exact values, assumptions, sources and limitations; no probability, fabricated time series or recommendation. Reports remain newest-first and include loading/error/empty/not-found states, confirmed delete, and reuse into a new draft. Historical results display their stored snapshot instead of being silently recomputed. Only a current valid evaluated result is saveable; stale, invalid, technical-failure and target-free feasibility states are not.
 
-## 5. Visual direction and design system (D005 provisional, D008)
+## 5. Historical visual direction and design system (D005 provisional, D008)
+
+**Superseded visual direction:** The palette table, font candidates, and dark-only Home direction below are historical. The active Home, Workspace and semantic-color requirements are defined in the Master Frontend Specification above; retained accessibility and financial principles continue to apply.
 
 The P0 visual baseline uses Graphite/Citron/Canvas/Forest colors. The owner selected V2 Direction B — Analytical Terminal — and the V02–V07 candidate applies Graphite/Citron across Home, Decision Lab and Reports with Thai-first hierarchy and exact financial result states. This is a selected local design, not owner acceptance. Relay/Metabase/Linear/Stripe/Attio remain conceptual references, not implementation dependencies. Colors never determine functionality or financial values. Earlier D005 experiments sometimes changed layout or used CSS `zoom`; do not scale a workspace with `zoom`. Preserve viewport and tune spacing, typography, component sizing and reflow independently.
 
@@ -154,7 +202,7 @@ Separate brand, metric category, semantic status and interactive state tokens. A
 
 ## 6. Data architecture (D006 V0.2)
 
-PostgreSQL + Prisma chosen as learning/extension trade-off; SQLite would suffice for small local MVP. One business table `experiment_runs`; JSONB snapshots, schema validation at runtime. Domain objects do not imply separate tables. No product/customer/inventory tables, cache, warehouse or shared demo DB writes. Evaluate does not depend on DB; Save persists only explicit user intent.
+**Historical P0 data model (superseded for table count):** PostgreSQL + Prisma were chosen for the earlier local MVP with `experiment_runs` JSONB snapshots. F02 subsequently added the `products` table; the current two-table invariant is recorded in [project instructions](../AGENTS.md). This does not imply customer/inventory tables, a warehouse or shared demo DB writes. Evaluation does not depend on DB; save persists only explicit user intent.
 
 | Column | Type and constraint |
 |---|---|
@@ -261,15 +309,17 @@ Historical test counts above remain REPORTED. Do not reconstruct missing logs as
 
 2026-11-28 — Delivery mission: V1.1 accepted as the local P0 working design; no business formulas or P0 scope changed. Local inspection confirmed partial manifests, contract/engine tests and Prisma schema, while frontend/API workflows and database integration remained incomplete. Application test/build evidence remains unestablished. Implementation requires current authorization.
 
-## 11. Experience V2 design and implementation record (2026-11-30)
+## 11. Historical Experience V2 design and implementation record (2026-11-30)
+
+**Historical visual record:** Direction B and the candidate scope in this section describe that dated implementation. They do not override the current white-first Home, Light/Dark/System Workspace or material requirements above.
 
 **Historical V01 status:** This paragraph records the state before the V02–V07 owner authorization: two static synthetic prototypes existed and production direction/implementation had not yet been approved. It is superseded by the owner’s subsequent Direction B selection and V02–V07 implementation evidence recorded below and in [OPERATIONS](OPERATIONS.md#11-experience-v2-v02v07-local-candidate-2026-11-30).
 
-### 11.1 Current product baseline and ownership
+### 11.1 Historical V2 candidate baseline and ownership
 
 The integrated P0 source is at product commit `6566610d180899bee5157911385e6eabe3077046`; V2 frontend source and E2E changes are an unstaged working-tree candidate on `dev` HEAD `25051d993a600c08e97a514c3c8592d05b459933`. The P0 operations ledger records the prior full local verification; the V2 evidence and current source fingerprint are in [OPERATIONS](OPERATIONS.md#11-experience-v2-v02v07-local-candidate-2026-11-30). V01’s read-only product observation and its limits are retained as historical evidence.
 
-Current ownership and routes are concrete: `WorkspaceShell` owns Home, Decision Lab and Reports navigation; `DecisionStudio` composes analysis, comparison and feasibility; Reports list/detail are `ReportsWorkspace` and `ReportDetail`; the shared Zod contract is in `packages/contracts`; the deterministic engine is in `apps/backend/src/engine`. V02–V07 unify production/showcase semantic tokens and preserve the existing caller-facing frontend/backend interfaces. The engine and shared schemas remain unchanged; no second component library was added.
+At that candidate, ownership and routes were recorded as follows: `WorkspaceShell` owns Home, Decision Lab and Reports navigation; `DecisionStudio` composes analysis, comparison and feasibility; Reports list/detail are `ReportsWorkspace` and `ReportDetail`; the shared Zod contract is in `packages/contracts`; the deterministic engine is in `apps/backend/src/engine`. V02–V07 unify production/showcase semantic tokens and preserve the existing caller-facing frontend/backend interfaces. The engine and shared schemas remain unchanged; no second component library was added.
 
 ### 11.2 Historical V01 visual directions and prototypes
 
@@ -400,18 +450,22 @@ The existing D001–D010 material, product-design handoff, roadmap and owner-sup
 - **Model Compatibility & Persistence:** `modelVersion 1.3.0` (`schemaVersion 1`) supports `ANALYSIS`, `COMPARISON`, `FEASIBILITY`, `INVERSE_PRICING`, and `SENSITIVITY`; historical `1.0.0`, `1.1.0`, and `1.2.0` (`INVERSE_PRICING`) snapshots remain readable and replayable without recomputation. Stored in `experiment_runs` with `experiment_runs_analysis_type_check` extended to include `'SENSITIVITY'`. No demand elasticity, forecasting, probability, or optimization is modeled.
 
 
-## 10. Production Living Design System & AI Reuse Rules (2026-12-01)
+## Historical Production Living Design System & AI Reuse Rules (2026-12-01)
+
+Readiness labels below are dated implementation claims; current FE-01 ownership and approved target take precedence.
 
 - **Canonical UI Entrypoint:** Always inspect and import shared primitives from `apps/frontend/src/ui/index.ts` (and semantic dark-monochrome tokens from `apps/frontend/src/app/globals.css`) before creating new UI components.
 - **Interactive Reference:** `/design-system` exposes all 15 Living Design System categories (`01 Design Foundations` through `15 Usage & Engineering`) with explicit readiness badges (`PRODUCTION`, `READY_FOR_REUSE`, `SPECIFIED`).
 - **Boundaries:** Keep financial math in `apps/backend/src/engine/`, contracts in `packages/contracts/`, and domain-specific feature components inside `apps/frontend/src/features/<feature>/`. Do not introduce parallel UI libraries, external font fetches, or duplicate token hex values.
 
 
-## 11. Measured Media Manifest & M5 Generation Briefs (SPECIFIED — Deferred to M5)
+## Historical Media Manifest & M5 Generation Briefs (2026-12-01)
 
-All runtime media slots use canonical `MediaSlot` (`apps/frontend/src/ui/MediaSlot.tsx`) with `videoSrc -> imageSrc -> placeholder` fallback priority, `focalPoint`, `prefers-reduced-motion`, and `IntersectionObserver` pause/cleanup. Final creative media generation is **NOT** part of M4 and is deferred to M5.
+**Superseded creative direction:** The dark-only concepts, paths, budgets and component ownership in this table are historical proposals, not active artwork approval, proof of present slots, generation authorization or publication rights. Recover current references and verify actual source and rights for FE-03.
 
-### 11.1 Actual Home Media Slots (4 Slots)
+The prior M4 record described runtime media slots using `MediaSlot` (`apps/frontend/src/ui/MediaSlot.tsx`) with `videoSrc -> imageSrc -> placeholder` fallback priority, `focalPoint`, `prefers-reduced-motion`, and `IntersectionObserver` pause/cleanup. Final creative media generation is **NOT** part of M4 and is deferred to M5.
+
+### 11.1 Historical proposed Home media slots (4 slots)
 | Asset ID | Component & Label | Desktop / Mobile Box | Fit & Focal Point | Target Asset Path | Format & Budget | English Generation Brief (Dark Monochrome + Citron) |
 |---|---|---|---|---|---|---|
 | `HOME-HERO-BG` | `home-page.tsx` · `HERO MOTION VIDEO` | `1440×820` (`16:9` full-bleed) / `390×680` (poster fallback) | `object-cover` · `center` | `/media/home/hero-bg.mp4`, `/media/home/hero-bg-poster.webp` | MP4/WebM `8–12s ≤2.5 MB` + WebP poster `≤180 KB` | Slow atmospheric dark-studio architectural retail motion on obsidian `#0B0B0C` backdrop with subtle warm-graphite reflections and soft depth of field; zero baked text, zero logos, high legibility behind foreground white typography. |
