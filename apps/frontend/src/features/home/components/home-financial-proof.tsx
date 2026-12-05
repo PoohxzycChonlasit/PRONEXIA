@@ -58,17 +58,17 @@ export function HomeFinancialProof({ proof }: HomeFinancialProofProps) {
     xAxis: {
       type: "category",
       data: isTh ? ["ฐาน", "รายได้ที่เพิ่ม", "ต้นทุนที่เพิ่ม", "โปรโมชัน"] : ["Baseline", "Revenue change", "COGS change", "Promotion"],
-      axisLine: { lineStyle: { color: "#d6d9d4" } },
+      axisLine: { lineStyle: { color: "var(--px-border-strong)" } },
       axisTick: { show: false },
-      axisLabel: { color: "#4a514b", fontSize: 11, interval: 0 },
+      axisLabel: { color: "var(--px-muted)", fontSize: 11, interval: 0 },
     },
     yAxis: {
       type: "value",
       min: 0,
       max: 100000,
       interval: 25000,
-      splitLine: { lineStyle: { color: "#e6e9e4", type: "dashed" } },
-      axisLabel: { color: "#626963", fontSize: 11, formatter: (value: number) => `${Math.round(value / 1000)}k` },
+      splitLine: { lineStyle: { color: "var(--px-border)", type: "dashed" } },
+      axisLabel: { color: "var(--px-muted)", fontSize: 11, formatter: (value: number) => `${Math.round(value / 1000)}k` },
     },
     series: [
       {
@@ -85,7 +85,7 @@ export function HomeFinancialProof({ proof }: HomeFinancialProofProps) {
         label: {
           show: true,
           position: "top",
-          color: "#233027",
+          color: "var(--px-ink)",
           fontSize: 11,
           formatter: (params: { dataIndex?: number; value?: unknown }) => {
             const index = params.dataIndex ?? 0;
@@ -98,10 +98,10 @@ export function HomeFinancialProof({ proof }: HomeFinancialProofProps) {
           },
         },
         data: [
-          { value: baselineProfit, itemStyle: { color: "#5cb77b" } },
-          { value: visibleStep >= 2 ? revenueDelta : 0, itemStyle: { color: "#3982c9" } },
-          { value: visibleStep >= 3 ? costDelta : 0, itemStyle: { color: "#df706c" } },
-          { value: visibleStep >= 4 ? promotionProfit : 0, itemStyle: { color: "#5cb77b" } },
+          { value: baselineProfit, itemStyle: { color: "var(--px-profit)" } },
+          { value: visibleStep >= 2 ? revenueDelta : 0, itemStyle: { color: "var(--px-revenue)" } },
+          { value: visibleStep >= 3 ? costDelta : 0, itemStyle: { color: "var(--px-cost)" } },
+          { value: visibleStep >= 4 ? promotionProfit : 0, itemStyle: { color: "var(--px-profit)" } },
         ],
       },
     ],
@@ -117,27 +117,27 @@ export function HomeFinancialProof({ proof }: HomeFinancialProofProps) {
       min: 0,
       max: 80000,
       interval: 20000,
-      splitLine: { lineStyle: { color: "#e6e9e4", type: "dashed" } },
-      axisLabel: { color: "#626963", fontSize: 11, formatter: (value: number) => `${value / 1000}k` },
+      splitLine: { lineStyle: { color: "var(--px-border)", type: "dashed" } },
+      axisLabel: { color: "var(--px-muted)", fontSize: 11, formatter: (value: number) => `${value / 1000}k` },
     },
     yAxis: {
       type: "category",
       data: isTh ? ["ฐาน · ฿2,000 × 100 ชิ้น", "ราคาสูงขึ้น · ฿2,200 × 80 ชิ้น"] : ["Baseline · ฿2,000 × 100", "Higher price · ฿2,200 × 80"],
       axisLine: { show: false },
       axisTick: { show: false },
-      axisLabel: { color: "#333c35", fontSize: 11, width: 160, overflow: "truncate" },
+      axisLabel: { color: "var(--px-text)", fontSize: 11, width: 160, overflow: "truncate" },
     },
     series: [{
       type: "bar",
       barWidth: 26,
       data: [
-        { value: HOME_STUDIO_REFERENCE.baseline.scenario.grossProfitThb, itemStyle: { color: "#8c9b8e", borderRadius: [0, 5, 5, 0] } },
-        { value: higherPrice.grossProfitThb, itemStyle: { color: "#45996a", borderRadius: [0, 5, 5, 0] } },
+        { value: HOME_STUDIO_REFERENCE.baseline.scenario.grossProfitThb, itemStyle: { color: "var(--px-profit)", borderRadius: [0, 5, 5, 0] } },
+        { value: higherPrice.grossProfitThb, itemStyle: { color: "var(--px-profit)", borderRadius: [0, 5, 5, 0] } },
       ],
       label: {
         show: true,
         position: "right",
-        color: "#233027",
+        color: "var(--px-ink)",
         fontWeight: 600,
         formatter: (params: { value?: unknown }) => formatThb(Number(params.value ?? 0)),
       },
@@ -156,8 +156,8 @@ export function HomeFinancialProof({ proof }: HomeFinancialProofProps) {
       name: isTh ? "จำนวนขาย (ชิ้น)" : "Sales quantity (units)",
       nameLocation: "middle",
       nameGap: 28,
-      axisLine: { lineStyle: { color: "#d6d9d4" } },
-      axisLabel: { color: "#4a514b", fontSize: 11 },
+      axisLine: { lineStyle: { color: "var(--px-border-strong)" } },
+      axisLabel: { color: "var(--px-muted)", fontSize: 11 },
     },
     yAxis: { type: "value", min: 0, max: 1, show: false, splitLine: { show: false } },
     series: [{
@@ -168,15 +168,15 @@ export function HomeFinancialProof({ proof }: HomeFinancialProofProps) {
       markArea: {
         silent: true,
         data: [
-          [{ xAxis: 0, itemStyle: { color: "rgba(223, 112, 108, 0.13)" } }, { xAxis: feasible.minQuantity }],
-          [{ xAxis: feasible.minQuantity, itemStyle: { color: "rgba(69, 153, 106, 0.32)" } }, { xAxis: feasible.maxQuantity }],
+          [{ xAxis: 0, itemStyle: { color: "var(--px-negative-surface)" } }, { xAxis: feasible.minQuantity }],
+          [{ xAxis: feasible.minQuantity, itemStyle: { color: "var(--px-profit-surface)" } }, { xAxis: feasible.maxQuantity }],
         ],
       },
       markLine: {
         silent: true,
         symbol: "none",
         label: { show: false },
-        lineStyle: { color: "#217547", width: 2 },
+        lineStyle: { color: "var(--px-profit)", width: 2 },
         data: [{ xAxis: feasible.minQuantity }],
       },
     }],
@@ -187,13 +187,13 @@ export function HomeFinancialProof({ proof }: HomeFinancialProofProps) {
   const thbDeltaFormat = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}฿${Math.abs(value).toLocaleString("en-US")}`;
 
   return (
-    <section id="proof" aria-labelledby="proof-title" className="border-b border-[#cbd0ca] bg-[#f4f3ef] text-[#111312]">
+    <section id="proof" aria-labelledby="proof-title" className="border-b border-[var(--px-border)] bg-[var(--px-surface)] text-[var(--px-ink)]">
       <div className="mx-auto max-w-[1360px] px-[clamp(16px,5vw,76px)] pt-[clamp(48px,7vw,86px)]">
-        <p className="font-mono text-[11px] uppercase tracking-[0.13em] text-[#315f49]">04 / {isTh ? "หลักฐานสามมุม" : "Three evidence stories"}</p>
-        <h2 id="proof-title" className="mt-3 max-w-3xl text-[clamp(2rem,3.6vw,3.8rem)] font-semibold leading-[1.2] tracking-[-0.035em] text-[#111312]">
+        <p className="font-mono text-[11px] uppercase tracking-[0.13em] text-[var(--px-active-text)]">04 / {isTh ? "หลักฐานสามมุม" : "Three evidence stories"}</p>
+        <h2 id="proof-title" className="mt-3 max-w-3xl text-[clamp(2rem,3.6vw,3.8rem)] font-semibold leading-[1.2] tracking-[-0.035em] text-[var(--px-ink)]">
           {isTh ? "ตัวเลขช่วยให้เห็นทางเลือกชัดขึ้น" : "See the tradeoffs before choosing"}
         </h2>
-          <p className="mt-4 max-w-2xl text-sm leading-7 text-[#454b46] sm:text-base">
+          <p className="mt-4 max-w-2xl text-sm leading-7 text-[var(--px-text)] sm:text-base">
           {isTh
             ? "ทุกกรณีเป็นข้อมูลสังเคราะห์ตามเงื่อนไขที่ระบุ จำนวนขายเป็นสมมติฐาน ไม่ใช่ผลตอบสนองต่อราคา"
             : "These are synthetic, deterministic cases. Sales quantities are assumptions, not a response forecast to price."}
@@ -211,7 +211,7 @@ export function HomeFinancialProof({ proof }: HomeFinancialProofProps) {
               aria-pressed={activeStory === story.index}
               aria-controls="h04-active-story"
               onClick={() => setActiveStory(story.index)}
-              className={`min-h-11 rounded-full border px-4 py-2 text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315f49] ${activeStory === story.index ? "border-[#315f49] bg-[#315f49] text-white" : "border-[#b9c5bb] bg-transparent text-[#315f49] hover:bg-[#e5e9e4]"}`}
+              className={`min-h-11 rounded-full border px-4 py-2 text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)] ${activeStory === story.index ? "border-[var(--px-active-border)] bg-[var(--px-active-surface)] text-[var(--px-active-text)]" : "border-[var(--px-control-border)] bg-transparent text-[var(--px-text)] hover:bg-[var(--px-surface-raised)]"}`}
             >
               <span className="mr-2 font-mono text-[11px]">0{story.index + 1}</span>
               {isTh ? story.th : story.en}
@@ -222,44 +222,44 @@ export function HomeFinancialProof({ proof }: HomeFinancialProofProps) {
           {isTh ? `เลือกเรื่อง ${activeStoryTitle}` : `Selected story: ${activeStoryTitle}`}
         </p>
 
-        <div data-testid="h04-stage" data-active-story={activeStory} className="mt-3 border-t border-[#cbd0ca]">
+        <div data-testid="h04-stage" data-active-story={activeStory} className="mt-3 border-t border-[var(--px-border)]">
         {activeStory === 0 && <article id="h04-active-story" data-testid="h04-story-revenue-profit" aria-labelledby="h04-revenue-title" className="grid gap-8 py-[clamp(34px,5vw,62px)] min-[920px]:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)] min-[920px]:items-center min-[920px]:gap-12">
           <div className="min-w-0">
-            <p className="font-mono text-xs text-[#315f49]">01 / {isTh ? "รายได้กับกำไร" : "Revenue and profit"}</p>
-            <h3 id="h04-revenue-title" className="mt-3 max-w-xl text-2xl font-semibold leading-[1.25] tracking-tight text-[#111312] sm:text-3xl">
+            <p className="font-mono text-xs text-[var(--px-active-text)]">01 / {isTh ? "รายได้กับกำไร" : "Revenue and profit"}</p>
+            <h3 id="h04-revenue-title" className="mt-3 max-w-xl text-2xl font-semibold leading-[1.25] tracking-tight text-[var(--px-ink)] sm:text-3xl">
               {isTh ? "รายได้เพิ่ม แต่กำไรขั้นต้นลด" : "Revenue can rise while gross profit falls"}
             </h3>
-            <p className="mt-3 max-w-xl text-sm leading-7 text-[#454b46]">
+            <p className="mt-3 max-w-xl text-sm leading-7 text-[var(--px-text)]">
               {isTh
                 ? "กรณีโปรโมชันใช้ราคาที่ต่ำลงและจำนวนขายที่สมมติไว้สูงขึ้น โดยไม่อ้างว่าราคาทำให้ยอดขายเพิ่ม"
                 : "The promotion case pairs a lower price with an assumed higher quantity; it does not claim price caused the volume."}
             </p>
             <div className="mt-6 flex flex-wrap gap-x-8 gap-y-4">
               <div>
-                <strong className="block text-3xl font-semibold tabular-nums text-[#17659f]">{signedRatioPercent(revenueChangeRatio, true)}</strong>
-                <span className="text-xs text-[#454b46]">{isTh ? "รายได้เทียบกับฐาน" : "Revenue vs. baseline"}</span>
+                <strong className="block text-3xl font-semibold tabular-nums text-[var(--px-revenue-text)]">{signedRatioPercent(revenueChangeRatio, true)}</strong>
+                <span className="text-xs text-[var(--px-text)]">{isTh ? "รายได้เทียบกับฐาน" : "Revenue vs. baseline"}</span>
               </div>
               <div>
-                <strong className="block text-3xl font-semibold tabular-nums text-[#aa3339]">{signedRatioPercent(profitChange)}</strong>
-                <span className="text-xs text-[#454b46]">{isTh ? "กำไรขั้นต้นเทียบกับฐาน" : "Gross profit vs. baseline"}</span>
+                <strong className="block text-3xl font-semibold tabular-nums text-[var(--px-negative-text)]">{signedRatioPercent(profitChange)}</strong>
+                <span className="text-xs text-[var(--px-text)]">{isTh ? "กำไรขั้นต้นเทียบกับฐาน" : "Gross profit vs. baseline"}</span>
               </div>
             </div>
-            <p className="mt-3 text-xs leading-6 text-[#626963]">
+            <p className="mt-3 text-xs leading-6 text-[var(--px-muted)]">
               {isTh ? "กำไรขั้นต้นเปลี่ยน " : "Gross profit changes by "}
               {proof.map.delta.grossProfit} · {isTh ? "ดูอัตราส่วนที่แน่นอนได้ในรายละเอียดด้านล่าง" : "exact ratios are available in the details below."}
             </p>
-            <details className="mt-5 border-t border-[#cbd0ca] pt-4 text-sm">
-              <summary className="min-h-11 cursor-pointer py-2 font-medium text-[#17251c] underline decoration-[#315f49]/50 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315f49]">
+            <details className="mt-5 border-t border-[var(--px-border)] pt-4 text-sm">
+              <summary className="min-h-11 cursor-pointer py-2 font-medium text-[var(--px-ink)] underline decoration-[var(--px-brand-green)]/50 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]">
                 {isTh ? "ดูสมมติฐานและตัวเลขทั้งหมด" : "Show assumptions and exact values"}
               </summary>
               <div
                 role="region"
                 tabIndex={0}
                 aria-label={isTh ? "ตารางสมมติฐานและผลลัพธ์ทางการเงิน เลื่อนแนวนอนได้" : "Financial assumptions and results table; scroll horizontally"}
-                className="mt-3 min-w-0 max-w-full overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315f49]"
+                className="mt-3 min-w-0 max-w-full overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]"
               >
-                <table className="w-full min-w-[520px] border-collapse text-left text-xs tabular-nums text-[#454b46]">
-                  <thead><tr className="border-b border-[#cbd0ca] text-[#17251c]">
+                <table className="w-full min-w-[520px] border-collapse text-left text-xs tabular-nums text-[var(--px-text)]">
+                  <thead><tr className="border-b border-[var(--px-border)] text-[var(--px-ink)]">
                     <th scope="col" className="py-2 pr-3 font-medium">{isTh ? "รายการ" : "Measure"}</th>
                     <th scope="col" className="px-3 py-2 font-medium">{isTh ? "ฐาน" : "Baseline"}</th>
                     <th scope="col" className="px-3 py-2 font-medium">{isTh ? "โปรโมชัน" : "Promotion"}</th>
@@ -267,14 +267,14 @@ export function HomeFinancialProof({ proof }: HomeFinancialProofProps) {
                   </tr></thead>
                   <tbody>
                     {proof.rows.map((row, index) => (
-                      <tr key={row.label} className="border-b border-[#cbd0ca]">
-                        <th scope="row" className="py-2 pr-3 font-medium text-[#17251c]">{proofRowLabels[isTh ? "th" : "en"][index]}</th>
+                      <tr key={row.label} className="border-b border-[var(--px-border)]">
+                        <th scope="row" className="py-2 pr-3 font-medium text-[var(--px-ink)]">{proofRowLabels[isTh ? "th" : "en"][index]}</th>
                         <td className="px-3 py-2">{row.baseline}</td>
                         <td className="px-3 py-2">{row.promotion}</td>
                         <td className="py-2 pl-3">
                           {row.delta}
                           {row.exactRelativeChange && (
-                            <span data-testid="h04-revenue-exact-relative" className="block text-[11px] text-[#626963]">
+                            <span data-testid="h04-revenue-exact-relative" className="block text-[11px] text-[var(--px-muted)]">
                               {isTh ? `อัตราส่วนเทียบฐาน: ${row.exactRelativeChange}` : `Exact relative change: ${row.exactRelativeChange}`}
                             </span>
                           )}
@@ -287,8 +287,8 @@ export function HomeFinancialProof({ proof }: HomeFinancialProofProps) {
             </details>
           </div>
 
-          <div className="min-w-0 border-l border-[#cbd0ca] pl-0 min-[920px]:pl-7">
-            <p className="mb-2 font-mono text-[11px] text-[#454b46]">
+          <div className="min-w-0 border-l border-[var(--px-border)] pl-0 min-[920px]:pl-7">
+            <p className="mb-2 font-mono text-[11px] text-[var(--px-text)]">
               {HOME_STUDIO_REFERENCE.proof.map.baseline.grossProfit} {thbDeltaFormat(revenueDelta)} − {formatThb(costDelta)} = {HOME_STUDIO_REFERENCE.proof.map.promotion.grossProfit}
             </p>
             <LazyEChartSurface
@@ -306,7 +306,7 @@ export function HomeFinancialProof({ proof }: HomeFinancialProofProps) {
                   type="button"
                   aria-pressed={visibleStep === nextStep}
                   onClick={() => setStep(nextStep)}
-                  className={`min-h-10 rounded px-3 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315f49] ${visibleStep === nextStep ? "bg-[var(--px-citron)] text-[#141a0e]" : "border border-[#b9c5bb] text-[#315f49] hover:bg-[#e5e9e4]"}`}
+                  className={`min-h-10 rounded px-3 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)] ${visibleStep === nextStep ? "border border-[var(--px-active-border)] bg-[var(--px-active-surface)] text-[var(--px-active-text)]" : "border border-[var(--px-control-border)] text-[var(--px-text)] hover:bg-[var(--px-surface-raised)]"}`}
                 >
                   {isTh ? `ขั้น ${nextStep}` : `Step ${nextStep}`}
                 </button>
@@ -325,35 +325,35 @@ export function HomeFinancialProof({ proof }: HomeFinancialProofProps) {
               reducedMotion={effectiveReduced}
               className="h-[250px] w-full"
             />
-            <p className="mt-2 flex flex-wrap justify-between gap-x-5 gap-y-1 text-xs tabular-nums text-[#454b46]">
+            <p className="mt-2 flex flex-wrap justify-between gap-x-5 gap-y-1 text-xs tabular-nums text-[var(--px-text)]">
               <span>
                 {isTh ? "ฐาน · 100 ชิ้น: " : "Baseline · 100 units: "}
-                <strong className="font-semibold text-[#17251c]">
+                <strong className="font-semibold text-[var(--px-ink)]">
                   {formatThb(HOME_STUDIO_REFERENCE.baseline.scenario.grossProfitThb)}
                 </strong>
               </span>
               <span>
                 {isTh ? "ราคา ฿2,200 · 80 ชิ้น: " : "฿2,200 price · 80 units: "}
-                <strong className="font-semibold text-[#17251c]">
+                <strong className="font-semibold text-[var(--px-ink)]">
                   {formatThb(higherPrice.grossProfitThb)}
                 </strong>
               </span>
             </p>
           </div>
           <div className="min-w-0 min-[920px]:order-0">
-            <p className="font-mono text-xs text-[#315f49]">02 / {isTh ? "จำนวนขายกับกำไร" : "Volume and profit"}</p>
-            <h3 id="h04-volume-title" className="mt-3 max-w-xl text-2xl font-semibold leading-[1.25] tracking-tight text-[#111312] sm:text-3xl">
+            <p className="font-mono text-xs text-[var(--px-active-text)]">02 / {isTh ? "จำนวนขายกับกำไร" : "Volume and profit"}</p>
+            <h3 id="h04-volume-title" className="mt-3 max-w-xl text-2xl font-semibold leading-[1.25] tracking-tight text-[var(--px-ink)] sm:text-3xl">
               {isTh ? "ขายน้อยลง แต่กำไรขั้นต้นสูงขึ้นได้" : "Lower volume can still yield higher gross profit"}
             </h3>
-            <p className="mt-3 max-w-xl text-sm leading-7 text-[#454b46]">
+            <p className="mt-3 max-w-xl text-sm leading-7 text-[var(--px-text)]">
               {isTh
                 ? "กรณีราคา ฿2,200 และจำนวนขายที่สมมติ 80 ชิ้น มีกำไรขั้นต้นสูงกว่ากรณีฐาน 100 ชิ้น"
                 : "The existing ฿2,200, 80-unit case has higher gross profit than the 100-unit baseline."}
             </p>
-            <p className="mt-4 text-2xl font-semibold tabular-nums text-[#24543d]">
+            <p className="mt-4 text-2xl font-semibold tabular-nums text-[var(--px-profit-text)]">
               {thbDeltaFormat(higherProfitDelta)} {isTh ? "เทียบกับฐาน" : "vs. baseline"}
             </p>
-            <p className="mt-2 text-xs leading-6 text-[#626963]">
+            <p className="mt-2 text-xs leading-6 text-[var(--px-muted)]">
               {isTh ? "จำนวนขายเป็นสมมติฐานแยกของแต่ละกรณี ไม่ใช่ผลของการเปลี่ยนราคา" : "Each quantity is an independent assumption, not an effect caused by the price change."}
             </p>
           </div>
@@ -362,21 +362,21 @@ export function HomeFinancialProof({ proof }: HomeFinancialProofProps) {
         {activeStory === 2 && <article id="h04-active-story" data-testid="h04-story-feasibility" aria-labelledby="h04-feasibility-title" className="py-[clamp(34px,5vw,62px)]">
           <div className="grid gap-6 min-[920px]:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] min-[920px]:items-end min-[920px]:gap-12">
             <div>
-              <p className="font-mono text-xs text-[#315f49]">03 / {isTh ? "ขอบเขตที่ทำได้" : "Feasible boundary"}</p>
-              <h3 id="h04-feasibility-title" className="mt-3 max-w-xl text-2xl font-semibold leading-[1.25] tracking-tight text-[#111312] sm:text-3xl">
+              <p className="font-mono text-xs text-[var(--px-active-text)]">03 / {isTh ? "ขอบเขตที่ทำได้" : "Feasible boundary"}</p>
+              <h3 id="h04-feasibility-title" className="mt-3 max-w-xl text-2xl font-semibold leading-[1.25] tracking-tight text-[var(--px-ink)] sm:text-3xl">
                 {isTh ? "รู้ช่วงจำนวนที่ถึงเป้าภายใต้สต็อก" : "Know the target range within available stock"}
               </h3>
-              <p className="mt-3 max-w-xl text-sm leading-7 text-[#454b46]">
+              <p className="mt-3 max-w-xl text-sm leading-7 text-[var(--px-text)]">
                 {isTh
                   ? "ที่ราคา ฿1,800 ต้นทุน ฿1,300 และเป้ากำไร ฿70,000 จำนวนที่ทำได้คือ 140 ถึง 150 ชิ้น"
                   : "At ฿1,800 price, ฿1,300 unit cost and ฿70,000 gross profit target, the feasible quantity is 140 to 150 units."}
               </p>
-              <p className="mt-3 text-xs leading-6 text-[#626963]">
+              <p className="mt-3 text-xs leading-6 text-[var(--px-muted)]">
                 {isTh ? "จำนวนขายเป็นค่าที่ผู้ใช้สมมติ · สต็อกจำกัดสูงสุด 150 ชิ้น" : "Sales quantity is an assumption · available stock caps the range at 150 units."}
               </p>
             </div>
             <div className="min-w-0">
-              <p className="mb-1 text-right text-2xl font-semibold tabular-nums text-[#24543d]">
+              <p className="mb-1 text-right text-2xl font-semibold tabular-nums text-[var(--px-profit-text)]">
                 {feasible.minQuantity}–{feasible.maxQuantity} {isTh ? "ชิ้น" : "units"}
               </p>
               <LazyEChartSurface

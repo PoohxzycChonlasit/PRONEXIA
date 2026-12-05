@@ -1,16 +1,28 @@
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { access, readdir } from "node:fs/promises";
 import { once } from "node:events";
 import net from "node:net";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { resolveMandatoryE2eSpecs } from "./e2e-spec-manifest.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
+const execFileAsync = promisify(execFile);
 const useTestDatabase = process.argv.slice(2).length === 1 && process.argv[2] === "--with-test-db";
 if (process.argv.slice(2).length > 0 && !useTestDatabase) {
   throw new Error("Usage: node scripts/test-e2e.mjs [--with-test-db]");
+}
+const reuseBackend = process.env.PRONEXIA_E2E_REUSE_BACKEND === "verified-owner";
+if (process.env.PRONEXIA_E2E_REUSE_BACKEND !== undefined && !reuseBackend) {
+  throw new Error("E2E run refused: backend reuse requires PRONEXIA_E2E_REUSE_BACKEND=verified-owner");
+}
+if (reuseBackend && useTestDatabase) {
+  throw new Error("E2E run refused: the database-backed profile must spawn its own verified test backend");
+}
+if (process.env.PRONEXIA_E2E_GREP?.trim()) {
+  throw new Error("E2E run refused: filtered runs cannot satisfy the mandatory E2E profile");
 }
 const secret = process.env.INTERNAL_API_SECRET?.trim();
 if (!secret || secret === "replace_with_a_random_server_only_secret") {
@@ -31,8 +43,22 @@ for (const candidate of browserCandidates) {
 }
 if (!browserExecutable) throw new Error("E2E run refused: no installed Chrome executable was found; browser downloads are not performed by this runner");
 
-const frontendPort = 3000;
+function readPort(value, fallback, label) {
+  if (!value?.trim()) return fallback;
+  const port = Number(value);
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+    throw new Error(`E2E run refused: ${label} must be an integer between 1024 and 65535`);
+  }
+  return port;
+}
+
+const frontendPort = readPort(process.env.PRONEXIA_E2E_FRONTEND_PORT, 3000, "PRONEXIA_E2E_FRONTEND_PORT");
 const backendPort = 3001;
+if (process.env.PRONEXIA_E2E_BACKEND_PORT?.trim() && readPort(process.env.PRONEXIA_E2E_BACKEND_PORT, backendPort, "PRONEXIA_E2E_BACKEND_PORT") !== backendPort) {
+  throw new Error("E2E run refused: the protected frontend gateway is fixed to backend port 3001");
+}
+if (frontendPort === backendPort) throw new Error("E2E run refused: frontend and backend ports must differ");
+const applicationOrigin = "http://127.0.0.1:3000";
 
 const frontendRoot = resolve(root, "apps/frontend");
 const configuredDistDir = process.env.PRONEXIA_NEXT_DIST_DIR?.trim() || ".next";
@@ -81,10 +107,41 @@ async function assertPortFree(port) {
   });
 }
 
+async function verifyReusedOwnerBackend(port) {
+  if (process.platform !== "win32") throw new Error("E2E run refused: verified owner-backend reuse is supported only on Windows");
+  const pidText = process.env.PRONEXIA_E2E_REUSE_BACKEND_PID?.trim() ?? "";
+  if (!/^[1-9]\d*$/.test(pidText) || !Number.isSafeInteger(Number(pidText))) {
+    throw new Error("E2E run refused: the verified owner backend PID must be supplied");
+  }
+  const pid = Number(pidText);
+  const ps = `$listeners = @(Get-NetTCPConnection -State Listen -LocalAddress 127.0.0.1 -LocalPort ${port} -ErrorAction Stop | Select-Object -ExpandProperty OwningProcess -Unique); $owner = Get-CimInstance Win32_Process -Filter 'ProcessId = ${pid}'; if ($listeners.Count -ne 1 -or $listeners[0] -ne ${pid} -or !$owner -or $owner.Name -ne 'node.exe' -or $owner.CommandLine -notlike '*apps/backend/dist/src/main.js*') { exit 2 }; 'verified'`;
+  try {
+    const { stdout } = await execFileAsync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps], { windowsHide: true });
+    if (stdout.trim() !== "verified") throw new Error("identity mismatch");
+  } catch {
+    throw new Error("E2E run refused: the expected Node backend process does not own loopback port 3001");
+  }
+}
+
+async function verifyDatabaseFreeReuse() {
+  const databaseUrlNames = ["DATABASE_URL", "MIGRATION_DATABASE_URL", "TEST_DATABASE_URL", "TEST_MIGRATION_DATABASE_URL", "DIRECT_URL", "SHADOW_DATABASE_URL"];
+  if (databaseUrlNames.some((name) => process.env[name]?.trim())) {
+    throw new Error("E2E run refused: owner-backend reuse requires all database URL variables to be blank");
+  }
+  await verifyReusedOwnerBackend(backendPort);
+  const response = await fetch(`http://127.0.0.1:${backendPort}/api/v1/health`, { signal: AbortSignal.timeout(2000) });
+  if (!response.ok) throw new Error("E2E run refused: verified owner backend health check failed");
+  let health;
+  try { health = await response.json(); } catch { throw new Error("E2E run refused: owner backend returned invalid health data"); }
+  if (health?.status !== "ok" || health?.database !== "unavailable") {
+    throw new Error("E2E run refused: owner backend is not reporting its DB-free health state");
+  }
+}
+
 async function waitFor(url, child, label) {
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
-    if (child.exitCode !== null) throw new Error(`${label} exited before becoming ready`);
+    if (child && child.exitCode !== null) throw new Error(`${label} exited before becoming ready`);
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(1000) });
       if (response.ok) return;
@@ -95,13 +152,14 @@ async function waitFor(url, child, label) {
 }
 
 await assertPortFree(frontendPort);
-await assertPortFree(backendPort);
+if (reuseBackend) await verifyDatabaseFreeReuse();
+else await assertPortFree(backendPort);
 
 const testDatabaseUrl = useTestDatabase ? await verifiedTestDatabaseUrl() : "";
 
 const serviceEnv = {
   ...process.env,
-  APP_ORIGIN: `http://127.0.0.1:${frontendPort}`,
+  APP_ORIGIN: applicationOrigin,
   PLAYWRIGHT_BASE_URL: `http://127.0.0.1:${frontendPort}`,
   BACKEND_HOST: "127.0.0.1",
   BACKEND_PORT: String(backendPort),
@@ -127,12 +185,17 @@ try {
 } catch {
   throw new Error("E2E run refused: run npm run build before starting browser verification");
 }
-const backend = spawn(process.execPath, [backendEntry], {
-  cwd: root, env: serviceEnv, stdio: "inherit", windowsHide: true,
-});
+let backend = null;
 let frontend;
 try {
-  await waitFor(`http://127.0.0.1:${backendPort}/api/v1/health`, backend, "Backend");
+  if (reuseBackend) {
+    console.log("E2E reusing verified owner backend: PID identity, loopback listener, and DB-free health passed.");
+  } else {
+    backend = spawn(process.execPath, [backendEntry], {
+      cwd: root, env: serviceEnv, stdio: "inherit", windowsHide: true,
+    });
+    await waitFor(`http://127.0.0.1:${backendPort}/api/v1/health`, backend, "Backend");
+  }
   frontend = spawn(process.execPath, [
     "node_modules/next/dist/bin/next",
     "start",
@@ -151,13 +214,16 @@ try {
     .map((entry) => `tests/e2e/${entry}`);
   const selectedSpecs = resolveMandatoryE2eSpecs(discoveredSpecs, { useTestDatabase });
 
-  const playwright = spawn(process.execPath, [
+  const playwrightArgs = [
     "node_modules/@playwright/test/cli.js",
     "test",
     "--config",
     "scripts/playwright.config.mjs",
-    ...selectedSpecs,
-  ], { cwd: root, env: frontendEnv, stdio: "inherit", windowsHide: true });
+  ];
+  playwrightArgs.push(...selectedSpecs);
+  const playwright = spawn(process.execPath, playwrightArgs, {
+    cwd: root, env: frontendEnv, stdio: "inherit", windowsHide: true,
+  });
   process.exitCode = await new Promise((resolve, reject) => {
     playwright.once("error", reject);
     playwright.once("exit", (status, signal) => resolve(status ?? (signal ? 1 : 0)));

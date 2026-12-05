@@ -56,7 +56,7 @@ export function DsProgress({
         className="h-2 w-full overflow-hidden rounded-full bg-[var(--px-surface-raised)]"
       >
         <div
-          className="h-full rounded-full bg-[var(--px-citron)] transition-all duration-[var(--px-duration-state)] motion-reduce:transition-none"
+          className="h-full rounded-full bg-[var(--px-active-text)] transition-all duration-[var(--px-duration-state)] motion-reduce:transition-none"
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -79,7 +79,7 @@ export function DsChip({
     <span
       className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors ${
         active
-          ? "border-[var(--px-citron)] bg-[var(--px-citron)] text-[var(--px-graphite)]"
+          ? "border-[var(--px-active-border)] bg-[var(--px-active-surface)] text-[var(--px-active-text)]"
           : "border-[var(--px-border-strong)] bg-[var(--px-surface-raised)] text-[var(--px-text)]"
       }`}
     >

@@ -52,14 +52,14 @@ export function HomeWorkflowSection() {
 
   return (
     <>
-      <section id="product-journey" aria-labelledby="workflow-title" className="bg-[#f4f3ef] text-[#111312]">
+      <section id="product-journey" aria-labelledby="workflow-title" className="bg-[var(--px-surface)] text-[var(--px-ink)]">
         <div className="mx-auto max-w-[1360px] px-[clamp(16px,5vw,76px)] pt-[clamp(44px,7vw,84px)]">
           <div className="mb-8 max-w-3xl">
-            <p className="font-mono text-[11px] uppercase tracking-[0.13em] text-[#315f49]">05 / {isTh ? "เส้นทางการทำงาน" : "Product journey"}</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.13em] text-[var(--px-active-text)]">05 / {isTh ? "เส้นทางการทำงาน" : "Product journey"}</p>
             <h2 id="workflow-title" className="mt-3 text-[clamp(2rem,3.6vw,3.8rem)] font-semibold leading-[1.2] tracking-[-0.035em]">
               {isTh ? "จากข้อมูลสินค้า สู่การทบทวนทางเลือก" : "From product inputs to reviewed decisions"}
             </h2>
-            <p className="mt-4 max-w-2xl text-sm leading-7 text-[#454b46] sm:text-base">
+            <p className="mt-4 max-w-2xl text-sm leading-7 text-[var(--px-text)] sm:text-base">
               {isTh
                 ? "ใช้ค่าที่ทราบ ระบุสมมติฐานให้ชัด แล้วเปิดผลที่บันทึกไว้เพื่อตรวจสอบหรือเริ่มกรณีใหม่"
                 : "Start with known inputs, identify assumptions, and reopen saved results to review or begin another case."}
@@ -188,28 +188,28 @@ export function HomeWorkflowSection() {
         </div>
       </section>
 
-      <section aria-labelledby="closing-cta-title" className="bg-[#14261b] py-[clamp(56px,8vw,88px)] text-[#f4f5ef]">
+      <section aria-labelledby="closing-cta-title" className="bg-[var(--px-canvas)] py-[clamp(56px,8vw,88px)] text-[var(--px-ink)]">
         <div className="mx-auto max-w-[1360px] px-[clamp(16px,5vw,76px)]">
-          <p className="font-mono text-[11px] uppercase tracking-[0.13em] text-[var(--px-citron)]">06 / {isTh ? "ตัดสินใจจากข้อมูล" : "Decision, with evidence"}</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.13em] text-[var(--px-active-text)]">06 / {isTh ? "ตัดสินใจจากข้อมูล" : "Decision, with evidence"}</p>
           <div className="mt-4 grid gap-6 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(15rem,0.55fr)] min-[900px]:items-end">
             <div>
               <h2 id="closing-cta-title" className="max-w-3xl text-[clamp(2rem,3.6vw,3.8rem)] font-semibold leading-[1.2] tracking-[-0.035em]">
                 {isTh ? "เห็นผลก่อนเลือกทาง" : "See the result before choosing a path"}
               </h2>
-              <p className="mt-3 max-w-xl text-sm leading-7 text-[#c8d0c9]">
+              <p className="mt-3 max-w-xl text-sm leading-7 text-[var(--px-text)]">
                 {isTh ? "ทดลองด้วยตัวเลขที่คุณระบุ และตรวจสอบสมมติฐานทุกครั้ง" : "Try the values you provide and review the assumptions each time."}
               </p>
             </div>
-            <Link href="/decision-lab" className="inline-flex min-h-12 w-fit items-center justify-center gap-2 rounded-full bg-[var(--px-citron)] px-6 py-3 text-sm font-semibold text-[#17251c] transition-transform hover:-translate-y-0.5 motion-reduce:transform-none motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--px-citron)]">
+            <Link href="/decision-lab" className="inline-flex min-h-12 w-fit items-center justify-center gap-2 rounded-full bg-[var(--px-action)] px-6 py-3 text-sm font-semibold text-[var(--px-on-action)] transition-colors hover:bg-[var(--px-brand-green-hover)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--px-focus)]">
               {isTh ? "เปิด Decision Lab" : "Open Decision Lab"} <span aria-hidden="true">↗</span>
             </Link>
           </div>
         </div>
       </section>
 
-      <footer className="border-t border-[#cbd0ca] bg-[#f4f3ef] py-5 text-xs text-[#454b46]">
+      <footer className="border-t border-[var(--px-border)] bg-[var(--px-surface)] py-5 text-xs text-[var(--px-text)]">
         <div className="mx-auto flex max-w-[1360px] flex-col justify-between gap-3 px-[clamp(16px,5vw,76px)] min-[900px]:flex-row min-[900px]:items-center">
-          <span className="font-semibold text-[#17251c]">PRONEXIA — Retail Decision Intelligence</span>
+          <span className="font-semibold text-[var(--px-ink)]">PRONEXIA — Retail Decision Intelligence</span>
           <span className="max-w-3xl leading-6">
             {isTh
               ? "กำไรขั้นต้นไม่รวมค่าใช้จ่ายดำเนินงาน ภาษี หรือกระแสเงินสด · จำนวนขายเป็นสมมติฐาน ไม่ใช่การพยากรณ์"

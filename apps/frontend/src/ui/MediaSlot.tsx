@@ -93,7 +93,7 @@ export function MediaSlot({
     : tone === "dark"
       ? "border-dashed border-[var(--px-border-strong)] bg-[var(--px-surface)]/90 text-[var(--px-text)]"
       : tone === "transparent"
-        ? "border-dashed border-[var(--px-citron)]/35 bg-[var(--px-surface)]/55 text-[var(--px-ink)] backdrop-blur-[2px]"
+        ? "border-dashed border-[var(--px-active-border)] bg-[var(--px-surface)]/55 text-[var(--px-ink)] backdrop-blur-[2px]"
         : "border-dashed border-[var(--px-border-strong)] bg-[var(--px-surface-raised)]/80 text-[var(--px-text)]";
 
   return (

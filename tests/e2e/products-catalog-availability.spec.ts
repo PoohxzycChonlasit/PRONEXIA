@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { installApprovedOriginForwarding } from "./approved-origin";
 
-const BASE_URL = "http://127.0.0.1:3000";
+const BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? process.env.APP_ORIGIN ?? "http://127.0.0.1:3000";
+test.beforeEach(async ({ page }) => installApprovedOriginForwarding(page));
 
 test("an unavailable initial catalog read stays distinct from a successful empty catalog", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

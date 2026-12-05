@@ -45,20 +45,20 @@ export function buildHomeStudioComparisonOption(
       min: 0,
       max: 80_000,
       interval: 20_000,
-      axisLine: { lineStyle: { color: "#c9cfca" } },
+      axisLine: { lineStyle: { color: "var(--px-border-strong)" } },
       axisLabel: {
-        color: "#3b403d",
+        color: "var(--px-muted)",
         fontSize: compact ? 10 : 12,
         formatter: formatCompactThb,
       },
-      splitLine: { lineStyle: { color: "#dfe3df" } },
+      splitLine: { lineStyle: { color: "var(--px-border)" } },
     },
     yAxis: {
       type: "category",
       data: [isTh ? "โปรโมชัน" : "Promotion", isTh ? "ฐานเดิม" : "Baseline"],
       axisLine: { show: false },
       axisTick: { show: false },
-      axisLabel: { color: "#111312", fontSize: compact ? 11 : 14, fontWeight: 600 },
+      axisLabel: { color: "var(--px-ink)", fontSize: compact ? 11 : 14, fontWeight: 600 },
     },
     series: [
       {
@@ -67,13 +67,13 @@ export function buildHomeStudioComparisonOption(
         type: "bar",
         barWidth: compact ? 30 : 46,
         data: [
-          { value: promotionProfit, itemStyle: { color: HOME_FINANCIAL_COLORS.brand, borderRadius: [0, 8, 8, 0] } },
-          { value: baselineProfit, itemStyle: { color: "#aab2ac", borderRadius: [0, 8, 8, 0] } },
+          { value: promotionProfit, itemStyle: { color: HOME_FINANCIAL_COLORS.profit, borderRadius: [0, 8, 8, 0] } },
+          { value: baselineProfit, itemStyle: { color: "var(--px-border-strong)", borderRadius: [0, 8, 8, 0] } },
         ],
         label: {
           show: true,
           position: "right",
-          color: "#111312",
+          color: "var(--px-ink)",
           fontSize: compact ? 12 : 16,
           fontWeight: 700,
           formatter: (point: { value?: unknown }) => formatThb(Number(point.value ?? 0)),

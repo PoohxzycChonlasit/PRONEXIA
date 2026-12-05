@@ -1,8 +1,10 @@
 import { test, expect } from "@playwright/test";
+import { continueWithApprovedOrigin, installApprovedOriginForwarding } from "./approved-origin";
 
-const BASE_URL = process.env.APP_ORIGIN ?? "http://127.0.0.1:3000";
+const BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? process.env.APP_ORIGIN ?? "http://127.0.0.1:3000";
 const HOME_URL = BASE_URL;
 const DECISION_LAB_URL = `${BASE_URL}/decision-lab`;
+test.beforeEach(async ({ page }) => installApprovedOriginForwarding(page));
 
 test("Home remains database-independent and opens the Decision Lab route", async ({ page }) => {
   const blockedRequests: string[] = [];
@@ -61,7 +63,7 @@ test("Home chart texture respects reduced motion and remains decorative", async 
   expect(
     await page.locator("#home-hero-stage").evaluate((stage) => stage.parentElement?.getAttribute("data-reduced-motion")),
   ).toBe("true");
-  await expect(page.locator("#home-hero-stage")).toHaveAttribute("data-ambient-running", "false");
+  await expect(page.locator("#home-hero-stage")).toHaveAttribute("data-ambient-visible", "false");
   await expect(page.locator("#home-hero-stage [data-hero-placeholder]")).toHaveAttribute("aria-hidden", "true");
 });
 
@@ -285,7 +287,7 @@ test.describe("Evaluation Lifecycle Regression (AC01-AC07)", () => {
         });
         return;
       }
-      await route.continue();
+      await continueWithApprovedOrigin(route);
     });
 
     await page.goto(DECISION_LAB_URL);
@@ -475,7 +477,7 @@ test("inverse pricing reference result is exact and edits clear current save eli
 test("F09 current reviewed mismatch clears its result while an older retry preserves a newer one", async ({ page }) => {
   const saveRequestIds: string[] = [];
   await page.route("**/api/v1/experiments", async (route) => {
-    if (route.request().method() !== "POST") return route.continue();
+    if (route.request().method() !== "POST") return continueWithApprovedOrigin(route);
     const intent = route.request().postDataJSON() as { saveRequestId: string };
     saveRequestIds.push(intent.saveRequestId);
     if (saveRequestIds.length === 2) {
@@ -571,7 +573,7 @@ test("F09 locks all five modes while saving and retries the frozen intent after 
   let nextGate: SaveGate | null = null;
 
   await page.route("**/api/v1/products**", async (route) => {
-    if (route.request().method() !== "GET") return route.continue();
+    if (route.request().method() !== "GET") return continueWithApprovedOrigin(route);
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [catalogProduct], nextCursor: null }) });
   });
 
@@ -580,7 +582,7 @@ test("F09 locks all five modes while saving and retries the frozen intent after 
     const url = new URL(request.url());
     if (request.method() === "GET") {
       const intent = saveIntents[0];
-      if (!intent) return route.continue();
+      if (!intent) return continueWithApprovedOrigin(route);
       const record = {
         id: reuseFixtureId,
         saveRequestId: intent.saveRequestId,
@@ -599,9 +601,9 @@ test("F09 locks all five modes while saving and retries the frozen intent after 
       if (url.pathname === `/api/v1/experiments/${reuseFixtureId}`) {
         return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(record) });
       }
-      return route.continue();
+      return continueWithApprovedOrigin(route);
     }
-    if (request.method() !== "POST") return route.continue();
+    if (request.method() !== "POST") return continueWithApprovedOrigin(route);
     const intent = route.request().postDataJSON() as SaveIntent;
     saveIntents.push(structuredClone(intent));
     if (nextGate) {

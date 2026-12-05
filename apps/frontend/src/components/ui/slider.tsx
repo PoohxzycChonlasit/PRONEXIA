@@ -20,10 +20,10 @@ const Slider = React.forwardRef<
     )}
     {...props}
   >
-    <SliderPrimitive.Track className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-[#303631]">
-      <SliderPrimitive.Range className="absolute h-full bg-[var(--px-citron)]" />
+    <SliderPrimitive.Track className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-[var(--px-control-border)]">
+      <SliderPrimitive.Range className="absolute h-full bg-[var(--px-active-fill)]" />
     </SliderPrimitive.Track>
-    <SliderPrimitive.Thumb className="block size-5 rounded-full border-2 border-[#141a0e] bg-[var(--px-citron)] shadow-md transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--px-focus)] disabled:pointer-events-none disabled:opacity-50" />
+      <SliderPrimitive.Thumb className="block size-5 rounded-full border-2 border-[var(--px-border-strong)] bg-[var(--px-active-fill)] shadow-md transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--px-focus)] disabled:pointer-events-none disabled:opacity-50" />
   </SliderPrimitive.Root>
 ));
 Slider.displayName = SliderPrimitive.Root.displayName;

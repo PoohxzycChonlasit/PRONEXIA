@@ -8,8 +8,6 @@ import { forwardRef } from "react";
 
 export type DsTone =
   | "neutral"
-  | "citron"
-  | "forest"
   | "revenue"
   | "profit"
   | "cost"
@@ -24,8 +22,6 @@ export type DsTone =
 
 const BADGE_TONES: Record<DsTone, string> = {
   neutral: "bg-[var(--px-surface-raised)] text-[var(--px-text)] border-[var(--px-border)]",
-  citron: "bg-[var(--px-citron)] text-[var(--px-graphite)] border-[var(--px-citron)]",
-  forest: "bg-[var(--px-forest)] text-[var(--px-on-forest)] border-[var(--px-forest)]",
   revenue: "bg-[var(--px-revenue-surface)] text-[var(--px-revenue-text)] border-[var(--px-revenue)]",
   blue: "bg-[var(--px-revenue-surface)] text-[var(--px-revenue-text)] border-[var(--px-revenue)]",
   profit: "bg-[var(--px-profit-surface)] text-[var(--px-profit-text)] border-[var(--px-profit)]",
@@ -74,15 +70,15 @@ export function DsNotice({
   );
 }
 
-type ButtonVariant = "primary" | "secondary" | "citron" | "ghost" | "danger";
+type ButtonVariant = "primary" | "selected" | "secondary" | "ghost" | "danger";
 type ButtonSize = "sm" | "md" | "lg";
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  primary: "bg-[var(--px-forest)] text-[var(--px-on-forest)] border-[var(--px-forest)] hover:bg-[var(--px-forest-hover)]",
-  secondary: "bg-[var(--px-surface-raised)] text-[var(--px-ink)] border-[var(--px-border)] hover:bg-[var(--px-border)]",
-  citron: "bg-[var(--px-citron)] text-[var(--px-graphite)] border-[var(--px-citron)] hover:bg-[var(--px-citron-hover)]",
+  primary: "bg-[var(--px-action)] text-[var(--px-on-action)] border-[var(--px-action)] hover:bg-[var(--px-brand-green-hover)]",
+  selected: "bg-[var(--px-active-fill)] text-[var(--px-on-active)] border-[var(--px-active-fill)] hover:bg-[var(--px-active-hover)]",
+  secondary: "bg-[var(--px-surface-raised)] text-[var(--px-ink)] border-[var(--px-control-border)] hover:bg-[var(--px-surface)]",
   ghost: "bg-transparent text-[var(--px-text)] border-transparent hover:bg-[var(--px-surface-raised)]",
-  danger: "bg-[var(--px-negative)] text-[var(--px-on-negative)] border-[var(--px-negative)] hover:bg-[var(--px-negative-text)]",
+  danger: "bg-[var(--px-danger-surface)] text-[var(--px-negative-text)] border-[var(--px-negative)] hover:bg-[var(--px-negative-soft)]",
 };
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
@@ -181,9 +177,9 @@ export function DsInput({
         aria-describedby={describedBy}
         {...props}
         className={
-          "w-full rounded border bg-[var(--px-surface)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] transition-colors placeholder:text-[var(--px-muted)] focus-visible:border-[var(--px-focus)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--px-focus)] disabled:cursor-not-allowed disabled:bg-[var(--px-surface-raised)] disabled:text-[var(--px-muted)] md:h-8 md:py-1 " +
-          (density === "comfortable" ? "mt-1 min-h-11 rounded-lg bg-[var(--px-surface-raised)] py-2.5 " : "") +
-          (error ? "border-[var(--px-negative)]" : "border-[var(--px-border)]") +
+          "w-full rounded border bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] transition-colors placeholder:text-[var(--px-muted)] focus-visible:border-[var(--px-focus)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--px-focus)] disabled:cursor-not-allowed disabled:bg-[var(--px-surface)] disabled:text-[var(--px-muted)] md:h-8 md:py-1 " +
+          (density === "comfortable" ? "mt-1 min-h-11 rounded-lg py-2.5 " : "") +
+          (error ? "border-[var(--px-negative)]" : "border-[var(--px-control-border)]") +
           " " +
           className
         }
@@ -222,7 +218,7 @@ export function DsSelect({
         id={id}
         {...props}
         className={
-          "w-full rounded-md border border-[var(--px-border)] bg-[var(--px-surface)] px-3 py-2 text-sm text-[var(--px-ink)] focus-visible:border-[var(--px-focus)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--px-focus)] disabled:cursor-not-allowed disabled:bg-[var(--px-surface-raised)] disabled:text-[var(--px-muted)] " +
+          "w-full rounded-md border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] px-3 py-2 text-sm text-[var(--px-ink)] focus-visible:border-[var(--px-focus)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--px-focus)] disabled:cursor-not-allowed disabled:bg-[var(--px-surface)] disabled:text-[var(--px-muted)] " +
           className
         }
       >

@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { continueWithApprovedOrigin, installApprovedOriginForwarding } from "./approved-origin";
+
+test.beforeEach(async ({ page }) => installApprovedOriginForwarding(page));
 
 test.use({ baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000" });
 
@@ -267,7 +270,7 @@ test.describe("Design System Workbench (/design-system)", () => {
 
     await page.route("**/api/v1/experiments", async (route) => {
       if (route.request().method() !== "POST") {
-        await route.continue();
+        await continueWithApprovedOrigin(route);
         return;
       }
       const body = route.request().postDataJSON();

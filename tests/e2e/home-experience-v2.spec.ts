@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { installApprovedOriginForwarding } from "./approved-origin";
 
-const BASE_URL = process.env.APP_ORIGIN ?? "http://127.0.0.1:3000";
+const BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? process.env.APP_ORIGIN ?? "http://127.0.0.1:3000";
+test.beforeEach(async ({ page }) => installApprovedOriginForwarding(page));
 
 test.describe("Home Experience V2", () => {
   test("one inline evaluator uses explicit API results and preserves its draft", async ({ page }, testInfo) => {
@@ -37,7 +39,7 @@ test.describe("Home Experience V2", () => {
       const style = getComputedStyle(element);
       return { background: style.backgroundColor, color: style.color, shadow: style.boxShadow };
     });
-    expect(selectedModeStyle).toMatchObject({ background: "rgb(46, 92, 71)", color: "rgb(255, 255, 255)" });
+    expect(selectedModeStyle).toMatchObject({ background: "rgba(46, 92, 71, 0.08)", color: "rgb(46, 92, 71)" });
     expect(selectedModeStyle.shadow).not.toBe("none");
     await page.keyboard.press("Tab");
     await selectedMode.focus();
@@ -461,11 +463,17 @@ test.describe("Home Experience V2", () => {
     await page.screenshot({ path: testInfo.outputPath("home-evaluator-short-desktop-1280x540.png"), fullPage: false });
   });
 
-  test("honors the operating system reduced-motion preference", async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
+  test("keeps H01 ambient lighting static and honors the operating system reduced-motion preference", async ({ page }) => {
     await page.goto(`${BASE_URL}/`, { waitUntil: "networkidle" });
-    await expect(page.locator("#home-hero-stage")).toHaveAttribute("data-ambient-running", "false");
+    const ambient = page.getByTestId("home-hero-ambient");
+    const ambientAnimation = () => ambient.evaluate((element) =>
+      ["::before", "::after"].map((pseudo) => getComputedStyle(element, pseudo).animationName),
+    );
+    expect(await ambientAnimation()).toEqual(["none", "none"]);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(page.locator("#home-hero-stage")).toHaveAttribute("data-ambient-visible", "false");
     await expect(page.locator("#home-hero-stage").locator("xpath=..")).toHaveAttribute("data-reduced-motion", "true");
+    expect(await ambientAnimation()).toEqual(["none", "none"]);
   });
 
   test("cycles and selects all 10 living intelligence scenarios with exact semantics and frame timing", async ({ page }) => {
@@ -526,19 +534,26 @@ test.describe("Home Experience V2", () => {
     console.log("FRAME_TIMING_10_TO_01=" + JSON.stringify(timing));
   });
 
-  test("global Home pause disables material indicator transitions and restores them on resume", async ({ page }) => {
+  test("H02 pause control stops only automatic scenario changes", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${BASE_URL}/`, { waitUntil: "networkidle" });
-    const toggle = page.locator('[data-hero-motion-toggle="desktop"]');
     const intel = page.locator("#intelligence");
+    await intel.scrollIntoViewIfNeeded();
+    const toggle = intel.locator('[data-h02-pause="true"]');
+    const carousel = intel.locator('[data-h02-carousel="true"]');
+    await expect(page.locator('[data-h02-pause="true"]')).toHaveCount(1);
+    await expect(page.locator("[data-hero-motion-toggle]")).toHaveCount(0);
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    const initialScenario = await carousel.getAttribute("data-h02-active");
+    expect(initialScenario).not.toBeNull();
+    await expect.poll(() => carousel.getAttribute("data-h02-active"), { timeout: 6000 }).not.toBe(initialScenario);
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
-    await intel.locator('[data-h02-dot="negative-profit"]').click();
+    const pausedScenario = await carousel.getAttribute("data-h02-active");
+    await page.waitForTimeout(4500);
+    await expect(carousel).toHaveAttribute("data-h02-active", pausedScenario!);
     const properties = () => intel.locator('[class*="transition-all"]').evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).transitionProperty));
-    expect((await properties()).every((property) => property === "none")).toBe(true);
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-pressed", "false");
     expect((await properties()).some((property) => property !== "none")).toBe(true);
   });
 

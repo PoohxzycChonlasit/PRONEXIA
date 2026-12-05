@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { ThemePreferenceControl } from "../../../components/ThemePreferenceControl";
 import { useHomeHeroLocale } from "./home-hero-locale";
 import { useHomeMotion } from "./home-motion-context";
 import styles from "./home-hero.module.css";
 
 export function HomeHeader() {
   const { locale, setLocale, t } = useHomeHeroLocale();
-  const { paused, effectiveReduced, togglePaused } = useHomeMotion();
+  const { effectiveReduced } = useHomeMotion();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const toggleBtnRef = useRef<HTMLButtonElement | null>(null);
 
@@ -65,6 +66,11 @@ export function HomeHeader() {
           </nav>
 
           <div className={styles.navControls}>
+            <ThemePreferenceControl
+              id="home-theme-desktop"
+              testId="home-theme-select-desktop"
+              className={`${styles.themeSelect} ${styles.desktopOnly}`}
+            />
             <div className={styles.langSwitch} role="group" aria-label={t.nav.langSwitchAria}>
               <button
                 type="button"
@@ -87,21 +93,12 @@ export function HomeHeader() {
             </div>
 
             <button
-              type="button"
-              className={`${styles.motionBtn} ${styles.desktopOnly}`}
-              data-hero-motion-toggle="desktop"
-              aria-pressed={paused}
-              onClick={togglePaused}
-            >
-              {paused ? t.nav.resumeMotion : t.nav.pauseMotion}
-            </button>
-
-            <button
               ref={toggleBtnRef}
               type="button"
               className={styles.menuToggle}
               aria-expanded={drawerOpen}
               aria-controls="home-hero-mobile-drawer"
+              data-testid="home-menu-toggle"
               aria-label={t.nav.menuToggleAria}
               onClick={() => setDrawerOpen((prev) => !prev)}
             >
@@ -152,15 +149,12 @@ export function HomeHeader() {
             >
               {t.nav.reports}
             </Link>
-            <button
-              type="button"
-              className={styles.motionBtn}
-              data-hero-motion-toggle="mobile"
-              aria-pressed={paused}
-              onClick={togglePaused}
-            >
-              {paused ? t.nav.resumeMotion : t.nav.pauseMotion}
-            </button>
+            <label className={styles.themeControlLabel} htmlFor="home-theme-mobile">ธีมเว็บไซต์</label>
+            <ThemePreferenceControl
+              id="home-theme-mobile"
+              testId="home-theme-select-mobile"
+              className={styles.themeSelectMobile}
+            />
           </div>
         )}
       </div>

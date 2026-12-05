@@ -314,7 +314,7 @@ export function ProductsPageClient() {
           >
             {analyticsOpen ? "ซ่อน Catalog Analytics" : "Catalog Analytics (หน้าปัจจุบัน)"}
           </DsButton>
-          <DsButton type="button" variant="citron" size="sm" onClick={openCreate} className="min-h-11 md:min-h-7">
+          <DsButton type="button" variant="primary" size="sm" onClick={openCreate} className="min-h-11 md:min-h-7">
             เพิ่มสินค้าใหม่
           </DsButton>
         </div>
@@ -378,7 +378,7 @@ export function ProductsPageClient() {
           data-testid="product-inspector"
           className="min-w-0 rounded-xl border border-[var(--px-border)] bg-[var(--px-surface)] p-4 [@media(min-width:1280px)_and_(min-height:680px)]:sticky [@media(min-width:1280px)_and_(min-height:680px)]:top-4"
         >
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--px-forest)]">PRODUCT INSPECTOR</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--px-brand-text)]">PRODUCT INSPECTOR</p>
           <h2 className="mt-0.5 text-sm font-semibold text-[var(--px-ink)]">รายละเอียดสินค้าที่เลือก</h2>
           {items.length === 0 ? (
             <p className="mt-3 text-xs leading-5 text-[var(--px-muted)]">
@@ -449,7 +449,7 @@ export function ProductsPageClient() {
                     </label>
                     <DsButton
                       type="button"
-                      variant="citron"
+                      variant="primary"
                       size="sm"
                       onClick={() => requestTransfer(activeProduct)}
                       className="min-h-11 w-full justify-center md:min-h-7"

@@ -1,7 +1,9 @@
 import { test, expect } from "@playwright/test";
+import { continueWithApprovedOrigin, installApprovedOriginForwarding } from "./approved-origin";
 
-const BASE_URL = process.env.APP_ORIGIN ?? "http://127.0.0.1:3000";
+const BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? process.env.APP_ORIGIN ?? "http://127.0.0.1:3000";
 const DECISION_LAB_URL = `${BASE_URL}/decision-lab`;
+test.beforeEach(async ({ page }) => installApprovedOriginForwarding(page));
 
 test("Reports fail closed without database; evaluation stays available and save retries keep the same intent", async ({ page }) => {
   const saveRequestIds: string[] = [];
@@ -12,7 +14,7 @@ test("Reports fail closed without database; evaluation stays available and save 
       const body = route.request().postDataJSON() as { saveRequestId: string };
       saveRequestIds.push(body.saveRequestId);
     } else if (route.request().method() === "GET") historyRequests += 1;
-    return route.continue();
+    return continueWithApprovedOrigin(route);
   });
 
   await page.goto(DECISION_LAB_URL);

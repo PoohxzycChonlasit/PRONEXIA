@@ -11,7 +11,7 @@ export default function ReportsPage() {
         actions={
           <Link
             href="/decision-lab"
-            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-[var(--px-forest)] px-4 py-2 text-sm font-semibold text-[var(--px-on-forest)] transition-colors hover:bg-[var(--px-forest-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]"
+            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[var(--px-action)] bg-[var(--px-action)] px-4 py-2 text-sm font-semibold text-[var(--px-on-action)] transition-colors hover:bg-[var(--px-brand-green-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]"
           >
             ไปที่พื้นที่วิเคราะห์
           </Link>

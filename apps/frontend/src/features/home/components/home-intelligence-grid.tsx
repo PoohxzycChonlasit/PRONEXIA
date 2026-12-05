@@ -24,7 +24,7 @@ export function HomeIntelligenceGrid() {
   const dragDeltaXRef = useRef(0);
 
   const { locale } = useHomeHeroLocale();
-  const { paused, effectiveReduced, togglePaused } = useHomeMotion();
+  const { effectiveReduced } = useHomeMotion();
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [manualPaused, setManualPaused] = useState(false);
@@ -68,16 +68,7 @@ export function HomeIntelligenceGrid() {
   const handlePrev = useCallback(() => goToIndex(activeIndex - 1, true), [activeIndex, goToIndex]);
   const handleNext = useCallback(() => goToIndex(activeIndex + 1, true), [activeIndex, goToIndex]);
 
-  const handleTogglePlayPause = () => {
-    if (paused) {
-      togglePaused();
-      setManualPaused(false);
-    } else if (manualPaused) {
-      setManualPaused(false);
-    } else {
-      togglePaused();
-    }
-  };
+  const handleTogglePlayPause = () => setManualPaused((current) => !current);
 
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest("button, a, input")) return;
@@ -105,7 +96,7 @@ export function HomeIntelligenceGrid() {
     else if (dx >= SWIPE_THRESHOLD_PX) goToIndex(activeIndex - 1, true);
   };
 
-  const isPausedDisplay = paused || manualPaused;
+  const isPausedDisplay = manualPaused;
   const gpColor =
     scenario.grossProfitStatus === "NEGATIVE"
       ? SEMANTIC.negative
@@ -137,8 +128,8 @@ export function HomeIntelligenceGrid() {
         min: 0,
         max: 300000,
         axisLine: { show: false },
-        splitLine: { lineStyle: { color: "rgba(17,19,18,0.06)" } },
-        axisLabel: { color: "#52525b", fontSize: 10, formatter: (v: number) => `${v / 1000}k` },
+        splitLine: { lineStyle: { color: "var(--px-border)" } },
+        axisLabel: { color: "var(--px-muted)", fontSize: 10, formatter: (v: number) => `${v / 1000}k` },
       },
       yAxis: { type: "category", data: [""], show: false },
       series: [
@@ -147,7 +138,7 @@ export function HomeIntelligenceGrid() {
           type: "bar",
           barWidth: 18,
           showBackground: true,
-          backgroundStyle: { color: "rgba(17,19,18,0.06)", borderRadius: 9 },
+          backgroundStyle: { color: "var(--px-surface-raised)", borderRadius: 9 },
           data: [{ value: scenario.revenueThb, itemStyle: { color: SEMANTIC.revenue, borderRadius: 9 } }],
         },
       ],
@@ -167,8 +158,8 @@ export function HomeIntelligenceGrid() {
         min: 0,
         max: 300000,
         axisLine: { show: false },
-        splitLine: { lineStyle: { color: "rgba(17,19,18,0.06)" } },
-        axisLabel: { color: "#52525b", fontSize: 10, formatter: (v: number) => `${v / 1000}k` },
+        splitLine: { lineStyle: { color: "var(--px-border)" } },
+        axisLabel: { color: "var(--px-muted)", fontSize: 10, formatter: (v: number) => `${v / 1000}k` },
       },
       yAxis: { type: "category", data: [""], show: false },
       series: [
@@ -177,7 +168,7 @@ export function HomeIntelligenceGrid() {
           type: "bar",
           barWidth: 18,
           showBackground: true,
-          backgroundStyle: { color: "rgba(17,19,18,0.06)", borderRadius: 9 },
+          backgroundStyle: { color: "var(--px-surface-raised)", borderRadius: 9 },
           data: [{ value: scenario.cogsThb, itemStyle: { color: SEMANTIC.cost, borderRadius: 9 } }],
         },
       ],
@@ -196,9 +187,9 @@ export function HomeIntelligenceGrid() {
         type: "value",
         min: -30000,
         max: 120000,
-        axisLine: { show: true, lineStyle: { color: "#111312" } },
-        splitLine: { lineStyle: { color: "rgba(17,19,18,0.06)" } },
-        axisLabel: { color: "#52525b", fontSize: 10, formatter: (v: number) => (v === 0 ? "0" : `${v / 1000}k`) },
+        axisLine: { show: true, lineStyle: { color: "var(--px-ink)" } },
+        splitLine: { lineStyle: { color: "var(--px-border)" } },
+        axisLabel: { color: "var(--px-muted)", fontSize: 10, formatter: (v: number) => (v === 0 ? "0" : `${v / 1000}k`) },
       },
       yAxis: { type: "category", data: [""], show: false },
       series: [
@@ -210,7 +201,7 @@ export function HomeIntelligenceGrid() {
           markLine: {
             symbol: "none",
             silent: true,
-            label: { formatter: isTh ? "เป้า 70k" : "70k", color: "#111312", fontSize: 10, fontWeight: 600 },
+            label: { formatter: isTh ? "เป้า 70k" : "70k", color: "var(--px-text)", fontSize: 10, fontWeight: 600 },
             lineStyle: { color: SEMANTIC.profit, type: "dashed", width: 1.5 },
             data: [{ xAxis: LIVING_FIXED_PARAMS.targetProfitThb }],
           },
@@ -241,13 +232,13 @@ export function HomeIntelligenceGrid() {
       id="intelligence"
       aria-labelledby="h02-living-title"
       lang={locale}
-      className="pxMaterialScope relative w-full border-b border-black/10 bg-[#eae8e3] py-10 text-[#111312]"
+      className="pxMaterialScope relative w-full border-b border-[var(--px-border)] bg-[var(--px-canvas)] py-10 text-[var(--px-ink)]"
     >
       <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-5 px-[clamp(16px,4vw,44px)]">
         {/* Compact Header + Merged Scenario Controls */}
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-col gap-1">
-            <span className="inline-flex w-fit items-center rounded-full border border-black/10 bg-white px-3 py-0.5 text-xs font-bold text-[#3b403d]">
+            <span className="inline-flex w-fit items-center rounded-full border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-3 py-0.5 text-xs font-bold text-[var(--px-text)]">
               {isTh
                 ? "Living Intelligence · 10 สถานการณ์สังเคราะห์"
                 : "Living Intelligence · 10 Canonical Scenarios"}
@@ -255,11 +246,11 @@ export function HomeIntelligenceGrid() {
             <div className="flex flex-wrap items-baseline gap-2.5">
               <h2
                 id="h02-living-title"
-                className="text-[clamp(1.45rem,2.4vw,2.05rem)] font-semibold leading-[1.18] tracking-[-0.02em] text-[#111312]"
+                className="text-[clamp(1.45rem,2.4vw,2.05rem)] font-semibold leading-[1.18] tracking-[-0.02em] text-[var(--px-ink)]"
               >
                 {scenario.indexLabel} {isTh ? scenario.titleTh : scenario.titleEn}
               </h2>
-              <span className="text-xs font-medium tabular-nums text-[#52525b]">
+              <span className="text-xs font-medium tabular-nums text-[var(--px-muted)]">
                 {formatUnsignedThb(scenario.unitPriceThb)} × {scenario.salesQuantity}{" "}
                 {isTh ? "ชิ้น" : "units"}
               </span>
@@ -272,7 +263,7 @@ export function HomeIntelligenceGrid() {
               data-h02-prev="true"
               aria-label={isTh ? "สถานการณ์ก่อนหน้า" : "Previous scenario"}
               onClick={handlePrev}
-              className="grid size-9 place-items-center rounded-full border border-black/15 bg-white text-sm font-bold text-[#111312] transition hover:bg-[#f3f2ee]"
+              className="grid size-9 place-items-center rounded-full border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] text-sm font-bold text-[var(--px-ink)] transition hover:bg-[var(--px-surface)]"
             >
               ‹
             </button>
@@ -281,16 +272,19 @@ export function HomeIntelligenceGrid() {
               data-h02-next="true"
               aria-label={isTh ? "สถานการณ์ถัดไป" : "Next scenario"}
               onClick={handleNext}
-              className="grid size-9 place-items-center rounded-full border border-black/15 bg-white text-sm font-bold text-[#111312] transition hover:bg-[#f3f2ee]"
+              className="grid size-9 place-items-center rounded-full border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] text-sm font-bold text-[var(--px-ink)] transition hover:bg-[var(--px-surface)]"
             >
               ›
             </button>
             <button
               type="button"
               data-h02-pause="true"
+              aria-label={isPausedDisplay
+                ? (isTh ? "เล่นการเปลี่ยนสถานการณ์อัตโนมัติ" : "Resume automatic scenario changes")
+                : (isTh ? "พักการเปลี่ยนสถานการณ์อัตโนมัติ" : "Pause automatic scenario changes")}
               aria-pressed={isPausedDisplay}
               onClick={handleTogglePlayPause}
-              className="min-h-[36px] rounded-full border border-black/15 bg-white px-3.5 text-xs font-bold text-[#111312] transition hover:bg-[#f3f2ee]"
+              className="min-h-[36px] rounded-full border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] px-3.5 text-xs font-bold text-[var(--px-ink)] transition hover:bg-[var(--px-surface)]"
             >
               {isPausedDisplay ? (isTh ? "เล่น" : "Play") : isTh ? "พัก" : "Pause"}
             </button>
@@ -315,7 +309,7 @@ export function HomeIntelligenceGrid() {
           {/* Tile 01: Revenue (A: Satin Ceramic) */}
           <MaterialSurface variant="satin-ceramic" radius="md" className="flex flex-col justify-between gap-2 p-5">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-semibold text-[#52525b]">{isTh ? "01 รายได้รวม" : "01 Revenue"}</span>
+              <span className="text-xs font-semibold text-[var(--px-muted)]">{isTh ? "01 รายได้รวม" : "01 Revenue"}</span>
               <span
                 data-h02-kpi="revenue"
                 className="text-xl font-bold tabular-nums"
@@ -332,7 +326,7 @@ export function HomeIntelligenceGrid() {
           {/* Tile 02: Cost / COGS (A: Satin Ceramic) */}
           <MaterialSurface variant="satin-ceramic" radius="md" className="flex flex-col justify-between gap-2 p-5">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-semibold text-[#52525b]">{isTh ? "02 ต้นทุนขาย" : "02 COGS"}</span>
+              <span className="text-xs font-semibold text-[var(--px-muted)]">{isTh ? "02 ต้นทุนขาย" : "02 COGS"}</span>
               <span
                 data-h02-kpi="cogs"
                 className="text-xl font-bold tabular-nums"
@@ -349,7 +343,7 @@ export function HomeIntelligenceGrid() {
           {/* Tile 03: Gross Profit — Featured Tile (D: Clear Coated Glass) */}
           <MaterialSurface variant="clear-glass" radius="md" className="flex flex-col justify-between gap-2 p-5">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-semibold text-[#52525b]">{isTh ? "03 กำไรขั้นต้น" : "03 Gross profit"}</span>
+              <span className="text-xs font-semibold text-[var(--px-muted)]">{isTh ? "03 กำไรขั้นต้น" : "03 Gross profit"}</span>
               <span
                 data-h02-kpi="gp"
                 className="text-xl font-bold tabular-nums"
@@ -366,7 +360,7 @@ export function HomeIntelligenceGrid() {
           {/* Tile 04: Gross Margin & Baseline Delta (E: Pearl Ceramic) */}
           <MaterialSurface variant="pearl-ceramic" radius="md" className="flex flex-col justify-between gap-3 p-5">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-semibold text-[#52525b]">{isTh ? "04 อัตรากำไร & ส่วนต่าง" : "04 Margin & Delta"}</span>
+              <span className="text-xs font-semibold text-[var(--px-muted)]">{isTh ? "04 อัตรากำไร & ส่วนต่าง" : "04 Margin & Delta"}</span>
               <span
                 data-h02-kpi="margin"
                 className="text-xl font-bold tabular-nums"
@@ -393,7 +387,7 @@ export function HomeIntelligenceGrid() {
                   }}
                 />
               </div>
-              <div className="flex items-center justify-between text-xs tabular-nums text-[#52525b]">
+              <div className="flex items-center justify-between text-xs tabular-nums text-[var(--px-muted)]">
                 <span>{isTh ? "ส่วนต่างจากกรณีฐาน" : "Delta vs baseline"}</span>
                 <span className="font-bold" style={{ color: deltaTextColor }}>
                   {scenario.profitDeltaStatus === "ZERO" ? "฿0" : formatSignedThb(scenario.profitDeltaVsBaselineThb)}
@@ -405,7 +399,7 @@ export function HomeIntelligenceGrid() {
           {/* Tile 05: Feasible Quantity Bounds (A: Satin Ceramic) */}
           <MaterialSurface variant="satin-ceramic" radius="md" className="flex flex-col justify-between gap-3 p-5">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-semibold text-[#52525b]">{isTh ? "05 ขอบเขตจำนวนขาย" : "05 Feasibility"}</span>
+              <span className="text-xs font-semibold text-[var(--px-muted)]">{isTh ? "05 ขอบเขตจำนวนขาย" : "05 Feasibility"}</span>
               <span
                 data-h02-feas={scenario.feasibility.status}
                 className="text-base font-bold tabular-nums"
@@ -422,17 +416,17 @@ export function HomeIntelligenceGrid() {
               <div className="relative h-3 w-full rounded-full bg-black/10" aria-hidden="true">
                 {scenario.feasibility.status === "FEASIBLE" && (
                   <div
-                    className="absolute inset-y-0 rounded-full bg-[#7127F1] transition-all duration-300 motion-reduce:transition-none"
+                    className="absolute inset-y-0 rounded-full bg-[var(--px-inventory)] transition-all duration-300 motion-reduce:transition-none"
                     style={{ left: `${feasLeftPct.toFixed(2)}%`, width: `${feasWidthPct.toFixed(2)}%`, transition: effectiveReduced ? "none" : undefined }}
                   />
                 )}
                 <div
                   data-h02-marker="true"
-                  className="absolute -inset-y-1 w-1 -translate-x-1/2 rounded-full bg-[#111312] transition-all duration-300 motion-reduce:transition-none"
+                  className="absolute -inset-y-1 w-1 -translate-x-1/2 rounded-full bg-[var(--px-ink)] transition-all duration-300 motion-reduce:transition-none"
                   style={{ left: `${markerLeftPct.toFixed(2)}%`, transition: effectiveReduced ? "none" : undefined }}
                 />
               </div>
-              <div className="flex items-center justify-between text-xs tabular-nums text-[#52525b]">
+              <div className="flex items-center justify-between text-xs tabular-nums text-[var(--px-muted)]">
                 <span>0</span>
                 <span className="font-semibold" style={{ color: "var(--mat-inventory-text)" }}>
                   {scenario.salesQuantity} {isTh ? "ชิ้น" : "units"}
@@ -445,10 +439,10 @@ export function HomeIntelligenceGrid() {
           {/* Tile 06: Min Price & Price Sensitivity (A: Satin Ceramic) */}
           <MaterialSurface variant="satin-ceramic" radius="md" className="flex flex-col justify-between gap-3 p-5">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-semibold text-[#52525b]">{isTh ? "06 ราคาขั้นต่ำ & ความอ่อนไหว" : "06 Min Price & Sensitivity"}</span>
+              <span className="text-xs font-semibold text-[var(--px-muted)]">{isTh ? "06 ราคาขั้นต่ำ & ความอ่อนไหว" : "06 Min Price & Sensitivity"}</span>
               <span
                 data-h02-minprice="true"
-                className="text-lg font-bold tabular-nums text-[#111312]"
+                className="text-lg font-bold tabular-nums text-[var(--px-ink)]"
                 style={{ textShadow: GLYPH_SHADOW }}
               >
                 {scenario.requiredPrice.status === "FEASIBLE"
@@ -459,13 +453,13 @@ export function HomeIntelligenceGrid() {
             <div className="flex flex-col gap-2">
               <div className="h-3 w-full overflow-hidden rounded-full bg-black/10" aria-hidden="true">
                 <div
-                  className="h-full rounded-full bg-[#1FB8F9] transition-all duration-300 motion-reduce:transition-none"
+                  className="h-full rounded-full bg-[var(--px-revenue)] transition-all duration-300 motion-reduce:transition-none"
                   style={{ width: `${sensBarPct.toFixed(1)}%`, transition: effectiveReduced ? "none" : undefined }}
                 />
               </div>
-              <div className="flex items-center justify-between text-xs tabular-nums text-[#52525b]">
+              <div className="flex items-center justify-between text-xs tabular-nums text-[var(--px-muted)]">
                 <span>{isTh ? "ความอ่อนไหว / ฿100" : "Sensitivity / ฿100"}</span>
-                <span className="font-bold text-[#111312]">{scenario.sensitivityLabel}</span>
+                <span className="font-bold text-[var(--px-ink)]">{scenario.sensitivityLabel}</span>
               </div>
             </div>
           </MaterialSurface>
@@ -495,15 +489,15 @@ export function HomeIntelligenceGrid() {
                     style={{ transition: effectiveReduced ? "none" : undefined }}
                     className={
                       selected
-                        ? "h-2 w-5 rounded-full bg-[#111312] transition-all duration-300 motion-reduce:transition-none"
-                        : "size-2 rounded-full bg-black/25 transition-all duration-300 motion-reduce:transition-none hover:bg-black/50"
+                        ? "h-2 w-5 rounded-full bg-[var(--px-ink)] transition-all duration-300 motion-reduce:transition-none"
+                        : "size-2 rounded-full bg-[var(--px-muted)] transition-all duration-300 motion-reduce:transition-none hover:bg-[var(--px-ink)]"
                     }
                   />
                 </button>
               );
             })}
           </div>
-          <span className="text-xs text-[#52525b]">
+          <span className="text-xs text-[var(--px-muted)]">
             {isTh
               ? "สลับอัตโนมัติทุก 4 วินาที · ข้อมูลสาธิตแบบสังเคราะห์ ไม่ใช่การพยากรณ์ยอดขาย"
               : "Auto-advances every 4s · Synthetic demonstration, not a sales forecast"}

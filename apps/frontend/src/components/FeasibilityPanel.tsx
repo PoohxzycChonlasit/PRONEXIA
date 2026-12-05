@@ -211,7 +211,7 @@ export function FeasibilityPanel({ initialInput, active = true }: { initialInput
           <h2 className="text-sm font-semibold">เงื่อนไขและเป้าหมาย</h2>
           <div className="grid grid-cols-2 gap-2">
             <Field id="feasPrice" label="ราคาขาย (บาท)" value={unitPrice} onChange={(value) => { setUnitPrice(value); invalidatePending(); }} />
-            <div><div className="flex items-center justify-between gap-1"><label htmlFor="feasCost" className="text-xs text-[var(--px-text)]">ต้นทุน (บาท)</label><label className="flex items-center gap-1 text-[11px] text-[var(--px-muted)]"><input type="checkbox" checked={costUnknown} onChange={(event) => { setCostUnknown(event.target.checked); invalidatePending(); }} />ไม่ทราบ</label></div><input id="feasCost" type="text" inputMode="decimal" disabled={costUnknown} value={costUnknown ? "" : unitCost} onChange={(event) => { setUnitCost(event.target.value); invalidatePending(); }} className="mt-0.5 w-full rounded-md border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)] disabled:cursor-not-allowed disabled:opacity-55" /></div>
+            <div><div className="flex items-center justify-between gap-1"><label htmlFor="feasCost" className="text-xs text-[var(--px-text)]">ต้นทุน (บาท)</label><label className="flex items-center gap-1 text-[11px] text-[var(--px-muted)]"><input type="checkbox" checked={costUnknown} onChange={(event) => { setCostUnknown(event.target.checked); invalidatePending(); }} />ไม่ทราบ</label></div><input id="feasCost" type="text" inputMode="decimal" disabled={costUnknown} value={costUnknown ? "" : unitCost} onChange={(event) => { setUnitCost(event.target.value); invalidatePending(); }} className="mt-0.5 w-full rounded-md border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)] disabled:cursor-not-allowed disabled:opacity-55" /></div>
           </div>
           <label className="flex items-center gap-1.5 text-xs text-[var(--px-text)]">
             <input type="checkbox" checked={stockNotApplicable} onChange={(event) => { setStockNotApplicable(event.target.checked); invalidatePending(); }} />
@@ -236,7 +236,7 @@ export function FeasibilityPanel({ initialInput, active = true }: { initialInput
             </div>
           </details>
           {errorMessage && <p role="alert" className="rounded-md bg-[var(--px-danger-surface)] p-2.5 text-xs text-[var(--px-negative-text)]">{errorMessage}</p>}
-          <DsButton type="submit" variant="citron" disabled={loading || saveInFlight} aria-busy={loading} className="min-h-10 w-full rounded-lg px-4 py-2 text-sm font-bold">{loading ? "กำลังคำนวณ…" : "คำนวณช่วงจำนวน"}</DsButton>
+          <DsButton type="submit" variant="primary" disabled={loading || saveInFlight} aria-busy={loading} className="min-h-10 w-full rounded-lg px-4 py-2 text-sm font-bold">{loading ? "กำลังคำนวณ…" : "คำนวณช่วงจำนวน"}</DsButton>
           </fieldset>
         </form>
         <div className="min-w-0 space-y-2.5 lg:order-1">

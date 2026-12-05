@@ -1,54 +1,66 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  /* Dark monochrome material system (Canvas -> Surface -> Elevated). */
-  --px-graphite: #0b0b0c;
+  /* Shared Light palette for Home and Workspace. */
+  --px-graphite: #111312;
+  --px-on-graphite: #f4f5ef;
+  /* Retained for readable labels on dark media overlays; actions use active/action roles. */
   --px-citron: #d8f675;
-  --px-citron-hover: #cef230;
-  --px-on-forest: #052e16;
-  --px-forest-hover: #16a34a;
+  --px-citron-hover: #c8e85d;
+  --px-brand-green: #2e5c47;
+  --px-brand-green-hover: #214a37;
+  --px-action: var(--px-brand-green);
+  --px-on-action: #ffffff;
   --px-on-negative: #ffffff;
-  --px-backdrop: rgb(0 0 0 / 0.68);
-  --px-canvas: #0b0b0c;
-  --px-surface: #111113;
-  --px-surface-raised: #19191d;
-  --px-border: #29292e;
-  --px-border-strong: #71717a;
-  --px-control-border: #71717a;
-  --px-ink: #f5f5f5;
-  --px-text: #e4e4e7;
-  --px-muted: #a1a1aa;
-  --px-forest: #22c55e;
-  --px-focus: #d8f675;
+  --px-backdrop: rgb(17 19 18 / 0.56);
+  --px-canvas: #eae8e3;
+  --px-surface: #f3f2ee;
+  --px-surface-raised: #ffffff;
+  --px-border: rgb(82 82 91 / 0.22);
+  --px-border-strong: #52525b;
+  --px-control-border: #52525b;
+  --px-ink: #111312;
+  --px-text: #3b403d;
+  --px-muted: #52525b;
+  --px-brand-text: var(--px-active-text);
+  --px-focus: #145d7c;
+  --px-active-fill: var(--px-brand-green);
+  --px-active-hover: var(--px-brand-green-hover);
+  --px-on-active: #ffffff;
+  --px-active-border: rgb(46 92 71 / 0.32);
+  --px-active-surface: rgb(46 92 71 / 0.08);
+  --px-active-text: #2e5c47;
+  --px-negative-soft: rgb(159 38 50 / 0.1);
 
   /* Liquid Glass & elevation tokens (opaque fallback + progressive blur). */
-  --px-glass-bg: rgba(17, 17, 19, 0.94);
-  --px-glass-bg-blur: rgba(17, 17, 19, 0.68);
-  --px-glass-border: rgba(245, 245, 245, 0.14);
-  --px-glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --px-glass-bg: rgb(243 242 238 / 0.96);
+  --px-glass-bg-blur: rgb(243 242 238 / 0.78);
+  --px-glass-border: rgb(17 19 18 / 0.18);
+  --px-glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.88);
 
-  /* Financial semantic tokens tuned for WCAG AA+ contrast on dark surfaces. */
-  --px-revenue: #60a5fa;
-  --px-revenue-text: #93c5fd;
-  --px-revenue-surface: rgba(59, 130, 246, 0.14);
-  --px-profit: #1e8e4a;
-  --px-profit-text: #86efac;
-  --px-profit-surface: rgba(34, 197, 94, 0.14);
-  --px-cost: #fbbf24;
-  --px-cost-text: #fcd34d;
-  --px-cost-surface: rgba(245, 158, 11, 0.14);
-  --px-inventory: #a78bfa;
-  --px-inventory-text: #c4b5fd;
-  --px-inventory-surface: rgba(139, 92, 246, 0.14);
-  --px-negative: #f87171;
-  --px-negative-text: #fca5a5;
-  --px-negative-surface: rgba(239, 68, 68, 0.16);
-  --px-danger-surface: rgba(239, 68, 68, 0.16);
-  --px-unknown: #94a3b8;
-  --px-unknown-text: #cbd5e1;
-  --px-unknown-surface: rgba(148, 163, 184, 0.14);
+  /* Approved marks with the existing light contrast variants for text. */
+  --px-revenue: #1fb8f9;
+  --px-revenue-text: #145984;
+  --px-revenue-surface: rgb(31 184 249 / 0.12);
+  --px-profit: #22c55e;
+  --px-profit-text: #176038;
+  --px-profit-surface: rgb(34 197 94 / 0.12);
+  --px-profit-soft: rgb(23 96 56 / 0.1);
+  --px-cost: #f9851f;
+  --px-cost-text: #84450a;
+  --px-cost-surface: rgb(249 133 31 / 0.12);
+  --px-inventory: #7127f1;
+  --px-inventory-text: #56407d;
+  --px-inventory-surface: rgb(113 39 241 / 0.1);
+  --px-negative: #f42547;
+  --px-negative-text: #9f2632;
+  --px-negative-surface: rgb(244 37 71 / 0.1);
+  --px-danger-surface: rgb(244 37 71 / 0.1);
+  --px-unknown: #52525b;
+  --px-unknown-text: #52525b;
+  --px-unknown-surface: rgb(82 82 91 / 0.1);
 
   /* Layout and interaction grammar shared by the Home and workspaces. */
   --px-content-wide: 90rem;
@@ -74,66 +86,16 @@
   --px-type-metric: clamp(1.85rem, 3.2vw, 2.75rem);
 }
 
-/* Workspace defaults to the existing A/D/E light material neutrals. Home keeps its scoped palette. */
-.px-ws-shell {
-  color-scheme: light;
-  --px-graphite: #111312;
-  --px-citron: #d8f675;
-  --px-citron-hover: #c8e85d;
-  --px-on-forest: #ffffff;
-  --px-forest-hover: #214a37;
-  --px-on-negative: #ffffff;
-  --px-backdrop: rgb(17 19 18 / 0.56);
-  --px-canvas: #eae8e3;
-  --px-surface: #f3f2ee;
-  --px-surface-raised: #ffffff;
-  --px-border: rgb(82 82 91 / 0.22);
-  --px-border-strong: #52525b;
-  --px-control-border: #52525b;
-  --px-ink: #111312;
-  --px-text: #3b403d;
-  --px-muted: #52525b;
-  --px-forest: #2e5c47;
-  --px-focus: #145d7c;
-  --px-active-border: rgb(46 92 71 / 0.32);
-  --px-active-surface: rgb(46 92 71 / 0.08);
-  --px-active-text: #2e5c47;
-  --px-glass-bg: rgb(243 242 238 / 0.96);
-  --px-glass-bg-blur: rgb(243 242 238 / 0.78);
-  --px-glass-border: rgb(17 19 18 / 0.18);
-  --px-glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.88);
-
-  /* Approved series colors remain marks; these darker variants carry text. */
-  --px-revenue: #1fb8f9;
-  --px-revenue-text: #145984;
-  --px-revenue-surface: rgb(31 184 249 / 0.12);
-  --px-profit: #22c55e;
-  --px-profit-text: #176038;
-  --px-profit-surface: rgb(34 197 94 / 0.12);
-  --px-profit-soft: rgb(23 96 56 / 0.1);
-  --px-cost: #f9851f;
-  --px-cost-text: #84450a;
-  --px-cost-surface: rgb(249 133 31 / 0.12);
-  --px-inventory: #7127f1;
-  --px-inventory-text: #56407d;
-  --px-inventory-surface: rgb(113 39 241 / 0.1);
-  --px-negative: #f42547;
-  --px-negative-text: #9f2632;
-  --px-negative-surface: rgb(244 37 71 / 0.1);
-  --px-negative-soft: rgb(159 38 50 / 0.1);
-  --px-danger-surface: rgb(244 37 71 / 0.1);
-  --px-unknown: #52525b;
-  --px-unknown-text: #52525b;
-  --px-unknown-surface: rgb(82 82 91 / 0.1);
-}
-
-html[data-workspace-theme="dark"] .px-ws-shell {
+html[data-workspace-theme="dark"] {
   color-scheme: dark;
   --px-graphite: #0b0b0c;
   --px-citron: #d8f675;
   --px-citron-hover: #cef230;
-  --px-on-forest: #052e16;
-  --px-forest-hover: #16a34a;
+  --px-brand-green: #2e5c47;
+  --px-brand-green-hover: #214a37;
+  --px-action: var(--px-brand-green);
+  --px-on-action: #ffffff;
+  --px-brand-text: var(--px-active-text);
   --px-on-negative: #ffffff;
   --px-backdrop: rgb(0 0 0 / 0.68);
   --px-canvas: #0b0b0c;
@@ -145,16 +107,19 @@ html[data-workspace-theme="dark"] .px-ws-shell {
   --px-ink: #f5f5f5;
   --px-text: #e4e4e7;
   --px-muted: #a1a1aa;
-  --px-forest: #22c55e;
   --px-focus: #d8f675;
+  /* Existing high-contrast treatment for selected controls in the dark theme. */
+  --px-active-fill: var(--px-citron);
+  --px-active-hover: var(--px-citron-hover);
+  --px-on-active: var(--px-graphite);
   --px-active-border: rgb(216 246 117 / 0.24);
   --px-active-surface: rgb(216 246 117 / 0.08);
   --px-active-text: #d8f675;
+  --px-negative-soft: rgb(244 37 71 / 0.16);
   --px-glass-bg: rgb(17 17 19 / 0.94);
   --px-glass-bg-blur: rgb(17 17 19 / 0.72);
   --px-glass-border: rgb(245 245 245 / 0.14);
   --px-glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.12);
-
   --px-revenue: #1fb8f9;
   --px-revenue-text: #93c5fd;
   --px-revenue-surface: rgb(31 184 249 / 0.16);
@@ -171,12 +136,14 @@ html[data-workspace-theme="dark"] .px-ws-shell {
   --px-negative: #f42547;
   --px-negative-text: #fda4af;
   --px-negative-surface: rgb(244 37 71 / 0.16);
-  --px-negative-soft: rgb(244 37 71 / 0.16);
   --px-danger-surface: rgb(244 37 71 / 0.16);
   --px-unknown: #94a3b8;
   --px-unknown-text: #cbd5e1;
   --px-unknown-surface: rgb(148 163 184 / 0.14);
 }
+
+/* Workspace inherits the shared root tokens; A/D/E materials stay scoped below. */
+.px-ws-shell { color-scheme: inherit; }
 
 .px-ws-shell .pxMaterialScope {
   --mat-canvas: var(--px-canvas);
@@ -193,36 +160,10 @@ html[data-workspace-theme="dark"] .px-ws-shell {
   --mat-negative: var(--px-negative);
 }
 
-/* Home inherits the unified dark monochrome palette. */
+/* Home inherits the same selected theme as Workspace. */
 .home-world {
-  color-scheme: dark;
-  --px-canvas: #0b0b0c;
-  --px-surface: #111113;
-  --px-surface-raised: #19191d;
-  --px-border: #29292e;
-  --px-border-strong: #71717a;
-  --px-control-border: #71717a;
-  --px-ink: #f5f5f5;
-  --px-text: #e4e4e7;
-  --px-muted: #a1a1aa;
-  --px-glass-bg: rgba(23, 29, 25, 0.92);
-  --px-glass-bg-blur: rgba(23, 29, 25, 0.62);
-  --px-glass-border: rgba(241, 242, 238, 0.18);
-  --px-glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  --px-focus: #d8f675;
-  --px-revenue-text: #bfdbfe;
-  --px-revenue-surface: #1e293b;
-  --px-profit-text: #86efac;
-  --px-profit-surface: #173b2a;
-  --px-cost-text: #fdba74;
-  --px-cost-surface: #4a2c14;
-  --px-inventory-text: #c4b5fd;
-  --px-inventory-surface: #39265f;
-  --px-negative-text: #fda4af;
-  --px-negative-surface: #4c2026;
-  --px-danger-surface: #4c2026;
-  --px-unknown-text: #cbd5e1;
-  --px-unknown-surface: #313a43;
+  color-scheme: inherit;
+  background: var(--px-canvas);
 }
 
 .px-glass-nav {
@@ -293,8 +234,6 @@ html[data-workspace-theme="dark"] .px-ws-shell {
   }
 }
 
-html { color-scheme: light; }
-
 body {
   min-height: 100vh;
   background: var(--px-canvas);
@@ -312,22 +251,21 @@ body {
 /* Kinetic Retail Futurism — Home-scoped materials (CREATIVE-UI-HOME-001) */
 .home-world .px-home-ambient-light {
   background:
-    radial-gradient(60% 45% at 18% 8%, rgba(213, 255, 64, 0.07) 0%, rgba(213, 255, 64, 0) 70%),
+    radial-gradient(60% 45% at 18% 8%, rgb(46 92 71 / 0.08) 0%, rgb(46 92 71 / 0) 70%),
     radial-gradient(48% 42% at 82% 24%, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0) 72%);
 }
 
 .home-world .px-home-glass-nav {
-  background-color: rgba(17, 17, 19, 0.94);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background-color: var(--px-glass-bg);
+  border: 1px solid var(--px-glass-border);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.04),
-    0 12px 32px rgba(0, 0, 0, 0.42);
+    var(--px-glass-highlight),
+    0 12px 32px rgb(17 19 18 / 0.18);
 }
 
 @supports (backdrop-filter: blur(1px)) {
   .home-world .px-home-glass-nav {
-    background-color: rgba(17, 17, 19, 0.66);
+    background-color: var(--px-glass-bg-blur);
     backdrop-filter: blur(18px) saturate(145%);
     -webkit-backdrop-filter: blur(18px) saturate(145%);
   }
@@ -336,7 +274,7 @@ body {
 .home-world .px-home-cta-primary {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.55),
-    0 8px 24px rgba(213, 255, 64, 0.16);
+    0 8px 24px rgb(46 92 71 / 0.16);
   transition: transform 160ms var(--px-ease-standard), background-color 160ms var(--px-ease-standard), box-shadow 160ms var(--px-ease-standard);
 }
 
@@ -344,7 +282,7 @@ body {
   transform: translateY(-1px);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.7),
-    0 12px 28px rgba(213, 255, 64, 0.24);
+    0 12px 28px rgb(46 92 71 / 0.24);
 }
 
 .home-world .px-home-cta-primary:active {
@@ -352,15 +290,16 @@ body {
 }
 
 .home-world .px-home-cta-secondary {
-  background-color: rgba(25, 25, 29, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  background-color: var(--px-surface-raised);
+  border: 1px solid var(--px-border-strong);
+  color: var(--px-ink);
+  box-shadow: var(--px-glass-highlight);
   transition: transform 160ms var(--px-ease-standard), background-color 160ms var(--px-ease-standard), border-color 160ms var(--px-ease-standard);
 }
 
 .home-world .px-home-cta-secondary:hover {
-  background-color: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.42);
+  background-color: var(--px-surface);
+  border-color: var(--px-brand-green);
   transform: translateY(-1px);
 }
 
@@ -451,7 +390,7 @@ body {
 /* Shared Desktop Application Shell (WORKSPACE-001 / UX-V3 Compact) */
 .px-ws-rail {
   background:
-    radial-gradient(120% 40% at 0% 0%, rgba(213, 255, 64, 0.045) 0%, rgba(17, 17, 19, 0) 65%),
+    radial-gradient(120% 40% at 0% 0%, rgb(46 92 71 / 0.045) 0%, transparent 65%),
     var(--px-surface);
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.06);
 }
@@ -459,6 +398,23 @@ body {
 .px-ws-toolbar {
   background-color: var(--px-surface);
   box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.px-theme-control {
+  min-height: 2.75rem;
+  border: 1px solid var(--px-control-border);
+  border-radius: var(--px-radius-control);
+  background: var(--px-surface-raised);
+  padding: 0 0.5rem;
+  color: var(--px-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+}
+
+.px-theme-control:focus-visible {
+  outline: 2px solid var(--px-focus);
+  outline-offset: 2px;
 }
 
 @media (min-width: 768px) {
@@ -476,7 +432,7 @@ body {
 }
 
 .home-eyebrow {
-  color: var(--px-citron);
+  color: var(--px-brand-text);
   font-family: var(--px-font-mono);
   font-size: 0.72rem;
   font-weight: 650;
@@ -496,12 +452,12 @@ main :where(button, a).border {
 
 input[type="checkbox"],
 input[type="radio"] {
-  accent-color: var(--px-forest);
+  accent-color: var(--px-brand-green);
 }
 
 .home-world input[type="checkbox"],
 .home-world input[type="radio"] {
-  accent-color: var(--px-citron);
+  accent-color: var(--px-brand-green);
 }
 
 :focus-visible {

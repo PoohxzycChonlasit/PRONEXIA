@@ -260,7 +260,7 @@ export function AnalysisPanel({
                   invalidateDraft();
                 }}
                 placeholder="เช่น เสื้อยืดผ้าฝ้าย"
-                className="mt-0.5 min-h-11 w-full rounded-md border border-[var(--px-border)] md:min-h-0 bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
+                className="mt-0.5 min-h-11 w-full rounded-md border border-[var(--px-control-border)] md:min-h-0 bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
               />
             </div>
 
@@ -280,7 +280,7 @@ export function AnalysisPanel({
                     invalidateDraft();
                   }}
                   placeholder="2000"
-                  className="mt-0.5 min-h-11 w-full rounded-md border border-[var(--px-border)] md:min-h-0 bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
+                  className="mt-0.5 min-h-11 w-full rounded-md border border-[var(--px-control-border)] md:min-h-0 bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
                 />
               </div>
 
@@ -314,7 +314,7 @@ export function AnalysisPanel({
                     invalidateDraft();
                   }}
                   placeholder={costUnknown ? "ไม่ทราบต้นทุน" : "1300"}
-                  className="mt-0.5 min-h-11 w-full rounded-md border border-[var(--px-border)] md:min-h-0 bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)] disabled:cursor-not-allowed disabled:opacity-55"
+                  className="mt-0.5 min-h-11 w-full rounded-md border border-[var(--px-control-border)] md:min-h-0 bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)] disabled:cursor-not-allowed disabled:opacity-55"
                 />
               </div>
             </div>
@@ -335,7 +335,7 @@ export function AnalysisPanel({
                     invalidateDraft();
                   }}
                   placeholder="100"
-                  className="mt-0.5 min-h-11 w-full rounded-md border border-[var(--px-border)] md:min-h-0 bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
+                  className="mt-0.5 min-h-11 w-full rounded-md border border-[var(--px-control-border)] md:min-h-0 bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
                 />
               </div>
 
@@ -355,7 +355,7 @@ export function AnalysisPanel({
                     invalidateDraft();
                   }}
                   placeholder="150"
-                  className="mt-0.5 min-h-11 w-full rounded-md border border-[var(--px-border)] md:min-h-0 bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
+                  className="mt-0.5 min-h-11 w-full rounded-md border border-[var(--px-control-border)] md:min-h-0 bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
                 />
               </div>
             </div>
@@ -392,7 +392,7 @@ export function AnalysisPanel({
                     setSource("MANUAL");
                     invalidateDraft();
                   }}
-                  className="mt-1 w-full rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-3 py-2.5 text-sm text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
+                  className="mt-1 w-full rounded-lg border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] px-3 py-2.5 text-sm text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
                 />
               </div>
             </div>
@@ -409,7 +409,7 @@ export function AnalysisPanel({
                   setSource("MANUAL");
                   invalidateDraft();
                 }}
-                className="mt-1 w-full rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-3 py-2.5 text-sm text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
+                className="mt-1 w-full rounded-lg border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] px-3 py-2.5 text-sm text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
               >
                 <option value="ASSUMPTION">สมมติฐานเพื่อจำลอง</option>
                 <option value="REPORTED_OBSERVATION">ข้อมูลย้อนหลังที่ผู้ใช้รายงาน</option>
@@ -425,7 +425,7 @@ export function AnalysisPanel({
             <DsButton
               type="submit"
               disabled={loading}
-              variant="citron"
+              variant="primary"
               aria-busy={loading}
               className="min-h-12 w-full rounded-lg px-4 py-3 text-sm font-bold"
             >
@@ -444,7 +444,7 @@ export function AnalysisPanel({
               ผลที่คำนวณได้
             </h2>
             {analysisInputSnapshot?.context.source === "DEMO" && (
-              <span className="rounded-full border border-[var(--px-border)] px-2 py-0.5 text-[11px] text-[var(--px-forest)]">
+              <span className="rounded-full border border-[var(--px-border)] px-2 py-0.5 text-[11px] text-[var(--px-brand-text)]">
                 ข้อมูลสังเคราะห์
               </span>
             )}
@@ -482,7 +482,7 @@ export function AnalysisPanel({
                     {analysisResult.grossProfitSatang !== null ? formatSatangToThb(analysisResult.grossProfitSatang) : "ไม่ทราบ"}
                   </p>
                 </article>
-                <article className="min-w-0 rounded-lg border border-[var(--px-border)] border-t-2 border-t-[var(--px-citron)] bg-[var(--px-surface-raised)] p-2.5">
+                <article className="min-w-0 rounded-lg border border-[var(--px-border)] border-t-2 border-t-[var(--px-active-fill)] bg-[var(--px-surface-raised)] p-2.5">
                   <p className="text-[11px] font-medium text-[var(--px-muted)]">อัตรากำไรขั้นต้น</p>
                   <p
                     className="mt-0.5 break-words text-lg font-bold tabular-nums tracking-tight text-[var(--px-ink)] sm:text-xl"

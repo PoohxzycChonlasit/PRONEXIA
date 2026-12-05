@@ -45,7 +45,6 @@ export function ComponentsSection() {
           <h2 className="text-lg font-semibold text-[var(--px-ink)]">ปุ่มและช่องกรอก (Buttons &amp; Controls)</h2>
           <div className="flex flex-wrap gap-2">
             <DsButton variant="primary">หลัก</DsButton>
-            <DsButton variant="citron">Citron</DsButton>
             <DsButton variant="secondary">รอง</DsButton>
             <DsButton variant="ghost">Ghost</DsButton>
             <DsButton variant="danger">อันตราย</DsButton>
@@ -73,7 +72,7 @@ export function ComponentsSection() {
         <div className="space-y-4 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-5">
           <h2 className="text-lg font-semibold text-[var(--px-ink)]">สถานะและการแจ้งเตือน (Feedback &amp; Badges)</h2>
           <div className="flex flex-wrap gap-2">
-            <DsBadge tone="forest">MANUAL</DsBadge>
+            <DsBadge tone="neutral">MANUAL</DsBadge>
             <DsBadge tone="neutral">DEMO</DsBadge>
             <DsBadge tone="revenue">Revenue</DsBadge>
             <DsBadge tone="profit">Profit</DsBadge>

@@ -127,7 +127,7 @@ export function MaterialsSection() {
           <p className="mt-1 text-xs text-[var(--px-muted)]">Inputs, nested KPI blocks, and chart frames.</p>
         </DsCard>
         <div className="px-glass-nav rounded-xl p-4">
-          <p className="text-xs font-mono text-[var(--px-citron)]">Liquid Glass · .px-glass-nav</p>
+          <p className="text-xs font-mono text-[var(--px-active-text)]">Liquid Glass · .px-glass-nav</p>
           <p className="mt-1 text-sm font-semibold text-[var(--px-ink)]">Opaque Fallback + Progressive Blur</p>
           <p className="mt-1 text-xs text-[var(--px-muted)]">Used on floating Home navigation over full-bleed media.</p>
         </div>
@@ -150,7 +150,7 @@ export function IconographySection() {
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-[var(--px-muted)]">Preview size:</span>
         {([16, 20, 24] as const).map((s) => (
-          <DsButton key={s} variant={size === s ? "citron" : "secondary"} className="min-h-9 px-3 py-1 text-xs" onClick={() => setSize(s)}>
+          <DsButton key={s} variant={size === s ? "selected" : "secondary"} className="min-h-9 px-3 py-1 text-xs" onClick={() => setSize(s)}>
             {s}px
           </DsButton>
         ))}
@@ -171,7 +171,7 @@ export function IconographySection() {
 }
 
 export function ExtendedControlsSection() {
-  const [btnVariant, setBtnVariant] = useState<"primary" | "secondary" | "citron" | "ghost" | "danger">("citron");
+  const [btnVariant, setBtnVariant] = useState<"primary" | "secondary" | "selected" | "ghost" | "danger">("selected");
   const [btnSize, setBtnSize] = useState<"sm" | "md" | "lg">("md");
   const [btnLoading, setBtnLoading] = useState(false);
   const [checked, setChecked] = useState(true);
@@ -197,7 +197,7 @@ export function ExtendedControlsSection() {
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {(["primary", "secondary", "citron", "ghost", "danger"] as const).map((v) => (
+          {(["primary", "secondary", "selected", "ghost", "danger"] as const).map((v) => (
             <DsChip key={v} label={v} active={btnVariant === v} onClick={() => setBtnVariant(v)} />
           ))}
           <DsSeparator />
@@ -339,7 +339,7 @@ export function LayoutSection() {
       <DsCard className="space-y-3">
         <p className="text-sm font-semibold text-[var(--px-ink)]">Full-Bleed Editorial Home (320–1920px)</p>
         <div className="overflow-hidden rounded-lg border border-[var(--px-border)] bg-[var(--px-canvas)] p-2.5 text-[10px] font-mono">
-          <div className="px-glass-nav mb-2 flex justify-between rounded-md px-2 py-1 text-[var(--px-citron)]">
+          <div className="px-glass-nav mb-2 flex justify-between rounded-md px-2 py-1 text-[var(--px-active-text)]">
             <span>PX · Glass Navbar (z-20)</span>
             <span>หน้าแรก / วิเคราะห์ / รายงาน</span>
           </div>
@@ -395,7 +395,7 @@ export function ProductComponentsSection() {
 export function InteractionStatesSection() {
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      <DsCard><p className="text-xs text-[var(--px-muted)]">Default / Hover / Focus</p><DsButton variant="citron" className="mt-2">คำนวณผล</DsButton></DsCard>
+      <DsCard><p className="text-xs text-[var(--px-muted)]">Default / Hover / Focus</p><DsButton variant="primary" className="mt-2">คำนวณผล</DsButton></DsCard>
       <DsCard><p className="text-xs text-[var(--px-muted)]">Disabled / Pending</p><DsButton variant="secondary" disabled className="mt-2">กำลังบันทึก…</DsButton></DsCard>
       <DsCard><DsInput id="ds-invalid-demo" label="Validation Input" defaultValue="-100" error="ราคาขายต้องไม่ติดลบ" /></DsCard>
       <DsNotice tone="success">Success: ยืนยันผลจากเซิร์ฟเวอร์แล้ว</DsNotice>
@@ -422,7 +422,7 @@ export function MotionSection() {
             <DsButton
               key={ms}
               size="sm"
-              variant={durationMs === ms ? "citron" : "secondary"}
+              variant={durationMs === ms ? "selected" : "secondary"}
               onClick={() => setDurationMs(ms)}
             >
               {ms}ms
@@ -431,7 +431,7 @@ export function MotionSection() {
           <DsButton size="sm" variant="secondary" onClick={() => setStaggerVisible((v) => !v)}>
             {staggerVisible ? "ซ่อน Stagger" : "แสดง Stagger"}
           </DsButton>
-          <DsButton size="sm" variant="citron" onClick={() => setReplayKey((k) => k + 1)}>
+          <DsButton size="sm" variant="primary" onClick={() => setReplayKey((k) => k + 1)}>
             เล่นซ้ำพาร์ติเคิล (Replay)
           </DsButton>
         </div>
@@ -449,7 +449,7 @@ export function MotionSection() {
           <div
             data-testid="motion-duration-indicator"
             style={{ transitionDuration: `${durationMs}ms` }}
-            className={`h-full w-24 rounded-md bg-[var(--px-citron)] transition-transform ease-[var(--px-ease-standard)] motion-reduce:transition-none ${
+            className={`h-full w-24 rounded-md bg-[var(--px-active-fill)] transition-transform ease-[var(--px-ease-standard)] motion-reduce:transition-none ${
               shifted ? "translate-x-40" : "translate-x-0"
             }`}
           />
@@ -489,7 +489,7 @@ export function LoadingSection() {
       <DsEmptyState
         title="ยังไม่มีรายงานที่บันทึก"
         description="คำนวณผลใน Decision Lab แล้วกดบันทึกเพื่อเก็บภาพการตัดสินใจย้อนหลัง"
-        action={<DsButton variant="citron" className="min-h-9 px-3 py-1.5 text-xs">ทดลองวิเคราะห์</DsButton>}
+        action={<DsButton variant="primary" className="min-h-9 px-3 py-1.5 text-xs">ทดลองวิเคราะห์</DsButton>}
       />
     </div>
   );
@@ -550,7 +550,7 @@ export function PerformanceUsageSection({ mode }: { mode: "performance" | "usage
   return (
     <DsCard className="space-y-2 text-xs leading-6 text-[var(--px-text)]">
       <p className="text-sm font-semibold text-[var(--px-ink)]">Canonical Import Entrypoint &amp; Readiness Model</p>
-      <p className="font-mono text-[var(--px-citron)]">import &#123; DsButton, DsDialog, DsProductThumbnail, MediaSlot &#125; from &quot;@/ui&quot;;</p>
+      <p className="font-mono text-[var(--px-active-text)]">import &#123; DsButton, DsDialog, DsProductThumbnail, MediaSlot &#125; from &quot;@/ui&quot;;</p>
       <p>• <strong>PRODUCTION:</strong> Used in live F01–F10 routes · <strong>READY_FOR_REUSE:</strong> Verified reusable primitives in `src/ui` · <strong>SPECIFIED:</strong> Deferred to M5 media or future scope.</p>
     </DsCard>
   );

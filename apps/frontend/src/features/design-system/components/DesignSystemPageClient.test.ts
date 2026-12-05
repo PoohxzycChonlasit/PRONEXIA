@@ -8,7 +8,7 @@ describe("Design System workbench claims", () => {
     const html = renderToStaticMarkup(createElement(DesignSystemPageClient));
 
     expect(html).toContain("Design System Workbench");
-    expect(html).toContain("Workspace Light · Workspace Dark · Semantic Finance · Anuphan");
+    expect(html).toContain("Website Light · Dark · System · Semantic Finance · Anuphan");
     expect(html).not.toContain("Complete Living Design System");
     expect(html).not.toContain("Dark Monochrome");
     for (const mark of ["#1FB8F9", "#F9851F", "#22C55E", "#7127F1", "#F42547"]) {

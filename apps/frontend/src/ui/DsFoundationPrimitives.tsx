@@ -62,7 +62,7 @@ export function DsSlider({
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-2 text-xs">
         <label htmlFor={id} className="font-medium text-[var(--px-ink)]">{label}</label>
-        <span className="font-mono tabular-nums text-[var(--px-citron)]">{value}{unit}</span>
+        <span className="font-mono tabular-nums text-[var(--px-active-text)]">{value}{unit}</span>
       </div>
       <input
         id={id}
@@ -72,7 +72,7 @@ export function DsSlider({
         step={step}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="h-2 w-full cursor-pointer accent-[var(--px-citron)]"
+        className="h-2 w-full cursor-pointer accent-[var(--px-active-text)]"
       />
     </div>
   );
@@ -203,7 +203,7 @@ export function DsToggleButton({
       onClick={() => onPressedChange(!pressed)}
       className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)] ${
         pressed
-          ? "border-[var(--px-citron)] bg-[var(--px-citron)] text-[var(--px-graphite)]"
+          ? "border-[var(--px-active-border)] bg-[var(--px-active-surface)] text-[var(--px-active-text)]"
           : "border-[var(--px-control-border)] bg-[var(--px-surface)] text-[var(--px-ink)] hover:bg-[var(--px-surface-raised)]"
       }`}
     >

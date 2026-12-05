@@ -12,5 +12,5 @@ export function resolveWorkspaceTheme(preference: WorkspaceThemePreference, syst
   return preference;
 }
 
-/** Runs in the root layout before hydration so saved preferences style the first Workspace paint. */
+/** Runs in the root layout before hydration so saved preferences style Home and Workspace at first paint. */
 export const WORKSPACE_THEME_BOOTSTRAP = `(()=>{const root=document.documentElement;let preference="light";try{const saved=localStorage.getItem("${WORKSPACE_THEME_STORAGE_KEY}");if(saved==="light"||saved==="dark"||saved==="system")preference=saved}catch{}const dark=window.matchMedia("(prefers-color-scheme: dark)").matches;root.dataset.workspaceThemePreference=preference;root.dataset.workspaceTheme=preference==="system"?(dark?"dark":"light"):preference})();`;

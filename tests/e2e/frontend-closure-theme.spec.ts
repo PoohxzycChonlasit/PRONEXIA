@@ -1,8 +1,9 @@
 import { Buffer } from "node:buffer";
 import { writeFile } from "node:fs/promises";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { continueWithApprovedOrigin, installApprovedOriginForwarding } from "./approved-origin";
 
-const BASE_URL = process.env.APP_ORIGIN ?? "http://127.0.0.1:3000";
+const BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? process.env.APP_ORIGIN ?? "http://127.0.0.1:3000";
 const REPORT_ID = "99999999-0000-4000-8000-000000000071";
 const SAVE_REQUEST_ID = "99999999-0000-4000-8000-000000000072";
 const PRODUCT_ID = "99999999-0000-4000-8000-000000000073";
@@ -22,13 +23,15 @@ const PRODUCT = {
   archivedAt: null,
 };
 
-type Theme = "light" | "dark";
+test.beforeEach(async ({ page }) => installApprovedOriginForwarding(page));
+
 type WorkspaceRoute = {
   key: string;
   path: string;
 };
 
 const ROUTES: WorkspaceRoute[] = [
+  { key: "home", path: "/" },
   { key: "products", path: "/products" },
   { key: "decision-lab", path: "/decision-lab" },
   { key: "reports", path: "/reports" },
@@ -40,7 +43,7 @@ async function installFixtures(page: Page) {
   let reportRecord: Record<string, unknown> | null = null;
 
   await page.route("**/api/v1/products**", async (route) => {
-    if (route.request().method() !== "GET") return route.continue();
+    if (route.request().method() !== "GET") return continueWithApprovedOrigin(route);
     return route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -49,7 +52,7 @@ async function installFixtures(page: Page) {
   });
 
   await page.route("**/api/v1/experiments**", async (route) => {
-    if (route.request().method() !== "GET") return route.continue();
+    if (route.request().method() !== "GET") return continueWithApprovedOrigin(route);
     const pathname = new URL(route.request().url()).pathname;
     if (pathname === "/api/v1/experiments") {
       const summary = reportRecord && {
@@ -80,10 +83,10 @@ async function installFixtures(page: Page) {
   };
 }
 
-async function contrastEvidence(page: Page) {
-  return page.evaluate(() => {
-    const shell = document.querySelector<HTMLElement>("[data-testid='workspace-shell']");
-    if (!shell) throw new Error("Workspace shell is not mounted");
+async function contrastEvidence(page: Page, home = false) {
+  return page.evaluate((isHome) => {
+    const shell = document.querySelector<HTMLElement>(isHome ? "[data-testid='home-world']" : "[data-testid='workspace-shell']");
+    if (!shell) throw new Error("Theme surface is not mounted");
     const styles = getComputedStyle(shell);
     type Color = [number, number, number, number];
     const parseColor = (value: string): Color => {
@@ -121,7 +124,9 @@ async function contrastEvidence(page: Page) {
       ["primary text / canvas", "--px-ink", "--px-canvas"],
       ["body text / surface", "--px-text", "--px-surface"],
       ["muted text / surface", "--px-muted", "--px-surface"],
-      ["brand text / surface", "--px-forest", "--px-surface"],
+      ["brand text / surface", "--px-brand-text", "--px-surface"],
+      ["primary action text / action", "--px-on-action", "--px-action"],
+      ["active fill text / active fill", "--px-on-active", "--px-active-fill"],
       ["active navigation / surface", "--px-active-text", "--px-surface"],
       ["focus / raised control", "--px-focus", "--px-surface-raised"],
     ];
@@ -142,9 +147,9 @@ async function contrastEvidence(page: Page) {
       documentWidth: document.documentElement.scrollWidth,
       viewportWidth: window.innerWidth,
       contrast,
-      themeTokens: Object.fromEntries(["--px-canvas", "--px-surface", "--px-ink", "--px-muted", "--px-focus", "--px-revenue", "--px-cost", "--px-profit", "--px-inventory", "--px-negative"].map((name) => [name, token(name)])),
+      themeTokens: Object.fromEntries(["--px-canvas", "--px-surface", "--px-ink", "--px-muted", "--px-focus", "--px-brand-green", "--px-brand-text", "--px-action", "--px-active-fill", "--px-on-active", "--px-revenue", "--px-cost", "--px-profit", "--px-inventory", "--px-negative"].map((name) => [name, token(name)])),
     };
-  });
+  }, home);
 }
 
 async function prepareReportFixture(page: Page, fixtures: Awaited<ReturnType<typeof installFixtures>>) {
@@ -176,8 +181,54 @@ async function prepareReportFixture(page: Page, fixtures: Awaited<ReturnType<typ
   });
 }
 
+async function resolveThemeTokenColor(page: Page, token: string) {
+  return page.evaluate((name) => {
+    const probe = document.createElement("span");
+    probe.style.color = `var(${name})`;
+    document.body.append(probe);
+    const value = getComputedStyle(probe).color;
+    probe.remove();
+    return value;
+  }, token);
+}
+
 async function verifyRouteContent(page: Page, route: WorkspaceRoute) {
-  if (route.key === "products") {
+  if (route.key === "home") {
+    await expect(page.getByTestId("home-world")).toBeVisible();
+    await expect(page.locator("#home-hero-stage")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.locator("[data-h02-pause='true']")).toHaveCount(1);
+    await expect(page.locator("[data-hero-motion-toggle]")).toHaveCount(0);
+    await expect(page.getByTestId("home-theme-select-desktop")).toHaveValue(/^(light|dark|system)$/);
+    const previewColors = await page.getByTestId("home-hero-decision-preview").evaluate((preview) => {
+      const eyebrow = preview.querySelector("div:first-child span:first-child");
+      const values = [...preview.querySelectorAll("dl dd span")];
+      if (!eyebrow || values.length !== 3) throw new Error("Home financial preview text is incomplete");
+      return {
+        eyebrow: getComputedStyle(eyebrow).color,
+        values: values.map((value) => getComputedStyle(value).color),
+      };
+    });
+    expect(previewColors.eyebrow).toBe(await resolveThemeTokenColor(page, "--px-brand-text"));
+    expect(previewColors.values).toEqual([
+      await resolveThemeTokenColor(page, "--px-profit-text"),
+      await resolveThemeTokenColor(page, "--px-profit-text"),
+      await resolveThemeTokenColor(page, "--px-negative-text"),
+    ]);
+
+    const pause = page.locator("[data-h02-pause='true']");
+    await pause.scrollIntoViewIfNeeded();
+    if (await pause.getAttribute("aria-pressed") !== "true") await pause.click();
+    const inactiveDot = page.locator('[data-h02-dot]:not([aria-pressed="true"])').first();
+    await inactiveDot.scrollIntoViewIfNeeded();
+    const dotMark = inactiveDot.locator("span");
+    await page.mouse.move(0, 0);
+    await expect.poll(() => dotMark.evaluate((mark) => getComputedStyle(mark).backgroundColor))
+      .toBe(await resolveThemeTokenColor(page, "--px-muted"));
+    await inactiveDot.hover();
+    await expect.poll(() => dotMark.evaluate((mark) => getComputedStyle(mark).backgroundColor))
+      .toBe(await resolveThemeTokenColor(page, "--px-ink"));
+  } else if (route.key === "products") {
     await expect(page.getByTestId("products-list-region").getByRole("button", {
       name: `ตรวจสอบสินค้า ${PRODUCT.name}`,
       exact: true,
@@ -208,9 +259,13 @@ async function verifyRouteContent(page: Page, route: WorkspaceRoute) {
       await button.click();
       await expect(button).toHaveAttribute("aria-pressed", "true");
     }
+    await page.locator("#sensitivity-target").fill("123456789.12");
     await page.locator("#sensitivity-sweep").fill("1600, 1800, 2000");
     await page.getByRole("button", { name: "คำนวณความอ่อนไหว" }).click();
     await expect(page.getByRole("img", { name: /กราฟความอ่อนไหว/ })).toBeVisible();
+    await expect(page.getByTestId("sensitivity-result-content")).toContainText("123,456,789.12");
+    // Capture after the shared ECharts update animation (800 ms) settles so the target line and its annotation are reviewed in their final geometry.
+    await page.waitForTimeout(850);
   } else if (route.key === "reports") {
     await expect(page.getByRole("link", { name: "รายงานตัวอย่างสำหรับตรวจธีม" })).toBeVisible();
   } else if (route.key === "report-detail") {
@@ -222,7 +277,7 @@ async function verifyRouteContent(page: Page, route: WorkspaceRoute) {
   }
 }
 
-test("Workspace routes retain Light and Dark themes across responsive widths with readable financial data", async ({ page }, testInfo: TestInfo) => {
+test("All six routes retain Light and Dark themes across responsive widths with readable financial data", async ({ page }, testInfo: TestInfo) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "light" });
@@ -251,20 +306,34 @@ test("Workspace routes retain Light and Dark themes across responsive widths wit
     for (const route of ROUTES) {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(`${BASE_URL}${route.path}`);
-      await expect(page.getByTestId("workspace-shell")).toBeVisible();
-      await expect(page.getByTestId("workspace-theme-select")).toHaveValue(theme);
+      if (route.key === "home") {
+        await expect(page.getByTestId("home-world")).toBeVisible();
+        await expect(page.getByTestId("home-theme-select-desktop")).toHaveValue(theme);
+      } else {
+        await expect(page.getByTestId("workspace-shell")).toBeVisible();
+        await expect(page.getByTestId("workspace-theme-select")).toHaveValue(theme);
+      }
       await verifyRouteContent(page, route);
 
-      const measured = await contrastEvidence(page);
+      const measured = await contrastEvidence(page, route.key === "home");
       expect(measured.theme).toBe(theme);
       expect(measured.colorScheme).toBe(theme);
       expect(measured.documentWidth).toBeLessThanOrEqual(measured.viewportWidth);
+      expect(measured.themeTokens["--px-brand-green"]).toBe("#2e5c47");
+      expect(measured.themeTokens["--px-action"]).toBe("#2e5c47");
+      expect(measured.themeTokens["--px-active-fill"]).toBe(theme === "dark" ? "#d8f675" : "#2e5c47");
+      expect(measured.themeTokens["--px-revenue"]).toBe("#1fb8f9");
+      expect(measured.themeTokens["--px-cost"]).toBe("#f9851f");
+      expect(measured.themeTokens["--px-profit"]).toBe("#22c55e");
+      expect(measured.themeTokens["--px-inventory"]).toBe("#7127f1");
+      expect(measured.themeTokens["--px-negative"]).toBe("#f42547");
       for (const [label, value] of Object.entries(measured.contrast)) {
         expect(value, `${theme} ${route.key}: ${label}`).toBeGreaterThanOrEqual(4.5);
       }
       evidence.push({ route: route.path, ...measured });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
       await page.screenshot({ path: testInfo.outputPath(`workspace-${theme}-${route.key}-390.png`), fullPage: true });
-
       for (const width of WIDTHS) {
         await page.setViewportSize({ width, height: 900 });
         await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
@@ -302,7 +371,9 @@ test("Workspace routes retain Light and Dark themes across responsive widths wit
             contentType: "application/json",
           });
         }
-        if ((route.key === "products" || route.key === "decision-lab") && (width === 320 || width === 1920)) {
+        if ((route.key === "home" || route.key === "products" || route.key === "decision-lab") && (width === 320 || width === 1920)) {
+          await page.evaluate(() => window.scrollTo(0, 0));
+          await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
           await page.screenshot({ path: testInfo.outputPath(`workspace-${theme}-${route.key}-${width}.png`), fullPage: true });
         }
         expect(
@@ -320,8 +391,8 @@ test("Workspace routes retain Light and Dark themes across responsive widths wit
   });
 });
 
-test("System preference applies before hydration, persists, follows OS changes, and leaves Home theme independent", async ({ page }, testInfo: TestInfo) => {
-  test.setTimeout(45_000);
+test("System preference applies before hydration and stays shared across Home and Workspace", async ({ page }, testInfo: TestInfo) => {
+  test.setTimeout(60_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "dark" });
   await installFixtures(page);
@@ -378,22 +449,78 @@ test("System preference applies before hydration, persists, follows OS changes, 
   await expect(page.locator("[data-testid='workspace-shell']")).toHaveCSS("color-scheme", "dark");
   await expect(catalogChart).toBeVisible();
 
-  const beforeHome = await page.locator("#home-hero-stage").count();
-  expect(beforeHome).toBe(0);
   await page.getByRole("link", { name: "หน้าแรก", exact: true }).click();
   await expect(page).toHaveURL(`${BASE_URL}/`);
-  const homeAppearance = await page.locator("#home-hero-stage").evaluate((stage) => ({
-    background: getComputedStyle(stage).backgroundColor,
-    pearl: getComputedStyle(stage).getPropertyValue("--h01-pearl").trim(),
-    workspaceTheme: document.documentElement.dataset.workspaceTheme,
-  }));
-  expect(homeAppearance).toMatchObject({ background: "rgb(247, 249, 248)", pearl: "#f7f9f8", workspaceTheme: "dark" });
-  await page.screenshot({ path: testInfo.outputPath("home-independent-under-workspace-dark-390.png"), fullPage: false });
+  await expect(page.getByTestId("home-world")).toBeVisible();
+  const homeTheme = page.getByTestId("home-theme-select-mobile");
+  await page.getByTestId("home-menu-toggle").click();
+  await expect(homeTheme).toHaveValue("system");
+  const homeAppearance = await page.evaluate(() => {
+    const stage = document.querySelector<HTMLElement>("#home-hero-stage");
+    const home = document.querySelector<HTMLElement>("[data-testid='home-world']");
+    if (!stage || !home) throw new Error("Home theme surface is missing");
+    return {
+      background: getComputedStyle(stage).backgroundColor,
+      canvasBackground: getComputedStyle(home).backgroundColor,
+      colorScheme: getComputedStyle(home).colorScheme,
+      preference: document.documentElement.dataset.workspaceThemePreference,
+      workspaceTheme: document.documentElement.dataset.workspaceTheme,
+    };
+  });
+  expect(homeAppearance).toMatchObject({ colorScheme: "dark", preference: "system", workspaceTheme: "dark" });
+  expect(homeAppearance.background).toBe(homeAppearance.canvasBackground);
+  await page.keyboard.press("Escape");
+  await page.screenshot({ path: testInfo.outputPath("home-system-dark-390.png"), fullPage: true });
 
-  const themeControl = page.getByTestId("workspace-theme-select");
-  await expect(themeControl).toHaveCount(0);
-  const systemEvidence = { firstAppliedTheme: firstThemeEvidence, persistedExplicitTheme: "light", systemChanged: ["light", "dark"], homeAppearance };
-  await writeFile(testInfo.outputPath("workspace-system-preference-evidence.json"), JSON.stringify(systemEvidence, null, 2), "utf8");
+  await page.getByTestId("home-menu-toggle").click();
+  await homeTheme.selectOption("light");
+  await expect(page.locator("html")).toHaveAttribute("data-workspace-theme", "light");
+  expect(await page.evaluate((storageKey) => localStorage.getItem(storageKey), THEME_KEY)).toBe("light");
+  const explicitHomeLight = await page.evaluate(() => {
+    const stage = document.querySelector<HTMLElement>("#home-hero-stage");
+    const home = document.querySelector<HTMLElement>("[data-testid='home-world']");
+    if (!stage || !home) throw new Error("Home theme surface is missing");
+    return {
+      background: getComputedStyle(stage).backgroundColor,
+      canvasBackground: getComputedStyle(home).backgroundColor,
+      preference: document.documentElement.dataset.workspaceThemePreference,
+      workspaceTheme: document.documentElement.dataset.workspaceTheme,
+    };
+  });
+  expect(explicitHomeLight.background).toBe(explicitHomeLight.canvasBackground);
+  expect(explicitHomeLight).toMatchObject({ preference: "light", workspaceTheme: "light" });
+  await page.keyboard.press("Escape");
+  await page.screenshot({ path: testInfo.outputPath("home-explicit-light-390.png"), fullPage: true });
+
+  await page.getByTestId("home-menu-toggle").click();
+  await homeTheme.selectOption("system");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(page.locator("html")).toHaveAttribute("data-workspace-theme", "light");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("html")).toHaveAttribute("data-workspace-theme", "dark");
+  await expect(homeTheme).toHaveValue("system");
+  await page.keyboard.press("Escape");
+  const systemHomeEvidence = await page.evaluate(() => ({
+    colorScheme: getComputedStyle(document.querySelector<HTMLElement>("[data-testid='home-world']")!).colorScheme,
+    workspaceTheme: document.documentElement.dataset.workspaceTheme,
+    preference: document.documentElement.dataset.workspaceThemePreference,
+  }));
+  expect(systemHomeEvidence).toMatchObject({ colorScheme: "dark", workspaceTheme: "dark", preference: "system" });
+  await page.screenshot({ path: testInfo.outputPath("home-system-followed-os-dark-390.png"), fullPage: true });
+
+  await page.goto(`${BASE_URL}/products`);
+  await expect(page.getByTestId("workspace-theme-select")).toHaveValue("system");
+  await expect(page.locator("[data-testid='workspace-shell']")).toHaveCSS("color-scheme", "dark");
+
+  const systemEvidence = {
+    firstAppliedTheme: firstThemeEvidence,
+    explicitLightPersistedFromWorkspace: true,
+    explicitLightPersistedFromHome: true,
+    systemChangedOnWorkspace: ["light", "dark"],
+    systemChangedOnHome: ["light", "dark"],
+    homeSystemDark: systemHomeEvidence,
+  };
+  await writeFile(testInfo.outputPath("shared-system-preference-evidence.json"), JSON.stringify(systemEvidence, null, 2), "utf8");
   await testInfo.attach("workspace-system-preference-evidence", {
     body: Buffer.from(JSON.stringify(systemEvidence, null, 2)),
     contentType: "application/json",

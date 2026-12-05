@@ -19,7 +19,7 @@ const CATEGORY_COLORS = [
   "var(--px-cost)",
   "var(--px-inventory)",
   "var(--px-profit)",
-  "var(--px-citron)",
+  "var(--px-active-fill)",
 ];
 
 function formatNumericTick(value: number, decimals = 2) {
@@ -254,7 +254,7 @@ export function CatalogAnalyticsPanel({
           name: `${pair.product.sku} · ${pair.product.name}`,
           value: [scatterScale.toCoordinate(pair.cost), scatterScale.toCoordinate(pair.price)],
           itemStyle: {
-            color: isSelected ? "var(--px-citron)" : toneColor,
+            color: isSelected ? "var(--px-active-fill)" : toneColor,
             borderColor: isSelected ? "var(--px-ink)" : "var(--px-surface)",
             borderWidth: isSelected ? 2 : 1,
           },
@@ -263,8 +263,8 @@ export function CatalogAnalyticsPanel({
       markLine: {
         silent: true,
         symbol: ["none", "none"],
-        lineStyle: { color: "var(--px-citron)", type: "dashed", opacity: 0.8 },
-        label: { formatter: "ราคา = ต้นทุน", color: "var(--px-citron)" },
+        lineStyle: { color: "var(--px-active-text)", type: "dashed", opacity: 0.8 },
+        label: { formatter: "ราคา = ต้นทุน", color: "var(--px-active-text)" },
         data: [[{ coord: [0, 0] }, { coord: [axisMaxCoordinate, axisMaxCoordinate] }]],
       },
     }],
@@ -279,7 +279,7 @@ export function CatalogAnalyticsPanel({
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--px-border)] pb-3">
         <div>
           <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--px-ink)]">
-            <span className="inline-block size-2.5 rounded-full bg-[var(--px-citron)] shadow-[0_0_8px_var(--px-citron)]" />
+            <span className="inline-block size-2.5 rounded-full bg-[var(--px-active-fill)] shadow-[0_0_8px_var(--px-active-fill)]" />
             Catalog Analytics — หน้าปัจจุบัน (หน้า {pageNumber})
           </h2>
           <p className="mt-0.5 text-xs text-[var(--px-muted)]" data-testid="catalog-analytics-scope">
@@ -428,7 +428,7 @@ export function CatalogAnalyticsPanel({
                     id="catalog-scatter-product"
                     value={activeProduct?.id ?? ""}
                     onChange={(event) => setSelectedId(event.currentTarget.value)}
-                    className="min-w-0 flex-1 rounded-md border border-[var(--px-border)] bg-[var(--px-canvas)] px-2 py-1.5 text-[var(--px-ink)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
+                    className="min-w-0 flex-1 rounded-md border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] px-2 py-1.5 text-[var(--px-ink)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
                   >
                     {scatterPairs.map((pair) => <option key={pair.product.id} value={pair.product.id}>{pair.product.sku} · {pair.product.name}</option>)}
                   </select>

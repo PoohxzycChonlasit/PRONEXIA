@@ -2,16 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { DecisionStudio } from "./DecisionStudio";
 import { useDraftTransfer } from "./DraftTransfer";
+import { ThemePreferenceControl } from "./ThemePreferenceControl";
 import { MaterialSurface } from "./material";
-import {
-  isWorkspaceThemePreference,
-  resolveWorkspaceTheme,
-  WORKSPACE_THEME_STORAGE_KEY,
-  type WorkspaceThemePreference,
-} from "../lib/workspace-theme";
 import { IconHome, IconLab, IconProducts, IconReports } from "../ui";
 
 const areas = [
@@ -27,68 +22,10 @@ function isActiveArea(href: string, pathname: string) {
   return pathname === href;
 }
 
-const WORKSPACE_THEME_CHANGE_EVENT = "pronexia-workspace-theme-change";
-
-function getWorkspaceThemePreferenceSnapshot(): WorkspaceThemePreference {
-  const preference = document.documentElement.dataset.workspaceThemePreference;
-  return isWorkspaceThemePreference(preference) ? preference : "light";
-}
-
-function getServerWorkspaceThemePreference(): WorkspaceThemePreference {
-  return "light";
-}
-
-function subscribeWorkspaceThemePreference(onStoreChange: () => void) {
-  const root = document.documentElement;
-  const media = window.matchMedia("(prefers-color-scheme: dark)");
-  const syncSystemTheme = () => {
-    if (root.dataset.workspaceThemePreference === "system") {
-      root.dataset.workspaceTheme = resolveWorkspaceTheme("system", media.matches);
-    }
-  };
-  const syncStoredPreference = (event: StorageEvent) => {
-    if (event.key !== WORKSPACE_THEME_STORAGE_KEY) return;
-    const storedPreference = event.newValue ?? undefined;
-    const preference: WorkspaceThemePreference = isWorkspaceThemePreference(storedPreference) ? storedPreference : "light";
-    root.dataset.workspaceThemePreference = preference;
-    root.dataset.workspaceTheme = resolveWorkspaceTheme(preference, media.matches);
-    onStoreChange();
-  };
-
-  media.addEventListener("change", syncSystemTheme);
-  window.addEventListener("storage", syncStoredPreference);
-  window.addEventListener(WORKSPACE_THEME_CHANGE_EVENT, onStoreChange);
-  return () => {
-    media.removeEventListener("change", syncSystemTheme);
-    window.removeEventListener("storage", syncStoredPreference);
-    window.removeEventListener(WORKSPACE_THEME_CHANGE_EVENT, onStoreChange);
-  };
-}
-
 export function WorkspaceShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
-  const themePreference = useSyncExternalStore(
-    subscribeWorkspaceThemePreference,
-    getWorkspaceThemePreferenceSnapshot,
-    getServerWorkspaceThemePreference,
-  );
   const { transferRevision } = useDraftTransfer();
-
-  function changeThemePreference(nextPreference: WorkspaceThemePreference) {
-    const root = document.documentElement;
-    root.dataset.workspaceThemePreference = nextPreference;
-    root.dataset.workspaceTheme = resolveWorkspaceTheme(
-      nextPreference,
-      window.matchMedia("(prefers-color-scheme: dark)").matches,
-    );
-    try {
-      window.localStorage.setItem(WORKSPACE_THEME_STORAGE_KEY, nextPreference);
-    } catch {
-      // The live preference still applies if browser storage is unavailable.
-    }
-    window.dispatchEvent(new Event(WORKSPACE_THEME_CHANGE_EVENT));
-  }
 
   const activeArea = pathname === "/design-system"
     ? { href: "/design-system", title: "ระบบออกแบบ", productName: "Design System", description: "คลังคอมโพเนนต์และโทเคน" }
@@ -112,7 +49,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
     >
       <a
         href="#workspace-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-[var(--px-citron)] focus:px-4 focus:py-3 focus:font-semibold focus:text-[var(--px-graphite)]"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-[var(--px-active-fill)] focus:px-4 focus:py-3 focus:font-semibold focus:text-[var(--px-on-active)]"
       >
         ข้ามไปยังเนื้อหาหลัก
       </a>
@@ -126,10 +63,10 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
       >
         <div className={`flex h-9 shrink-0 items-center border-b border-[var(--px-border)] ${sidebarExpanded ? "justify-between px-2" : "justify-center gap-1 px-1"}`}>
           <Link href="/" aria-label="กลับไปยังหน้าแรก PRONEXIA" className="flex min-w-0 items-center gap-1.5 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]">
-            <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded bg-[var(--px-citron)] text-xs font-bold text-[var(--px-graphite)]">P</span>
+            <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded bg-[var(--px-active-fill)] text-xs font-bold text-[var(--px-on-active)]">P</span>
             {sidebarExpanded && (
               <span className="hidden min-w-0 lg:block">
-                <span className="block truncate text-[11px] font-bold tracking-[0.1em] text-[var(--px-forest)]">PRONEXIA</span>
+                <span className="block truncate text-[11px] font-bold tracking-[0.1em] text-[var(--px-brand-text)]">PRONEXIA</span>
               </span>
             )}
           </Link>
@@ -182,7 +119,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
 
         {sidebarExpanded && (
           <p className="mt-auto hidden shrink-0 border-t border-[var(--px-border)] px-2 py-1.5 text-[10px] leading-3.5 text-[var(--px-muted)] lg:block">
-            <span aria-hidden="true" className="mr-1 inline-block size-1.5 rounded-full bg-[var(--px-profit)]" />
+            <span aria-hidden="true" className="mr-1 inline-block size-1.5 rounded-full bg-[var(--px-brand-green)]" />
             จำลองทางเลือกในเครื่อง
           </p>
         )}
@@ -195,31 +132,16 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
         >
           <MaterialSurface variant="clear-glass" radius="sm" className="pxMaterialScope !rounded-none p-0">
             <div className="flex min-h-11 items-center justify-between gap-2 px-3 sm:px-4">
-              <Link href="/" aria-label="กลับไปยังหน้าแรก PRONEXIA" className="rounded-sm text-xs font-bold tracking-[0.12em] text-[var(--px-forest)] md:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]">
+              <Link href="/" aria-label="กลับไปยังหน้าแรก PRONEXIA" className="rounded-sm text-xs font-bold tracking-[0.12em] text-[var(--px-brand-text)] md:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]">
                 PRONEXIA
               </Link>
               <p className="hidden min-w-0 items-baseline gap-2 text-xs font-semibold md:flex">
                 <span className="truncate">{activeArea.title}</span>
                 <span className="truncate text-[11px] font-normal text-[var(--px-muted)]">{activeArea.productName}</span>
               </p>
-              <label htmlFor="workspace-theme" className="sr-only">ธีมพื้นที่ทำงาน</label>
-              <select
-                id="workspace-theme"
-                name="workspace-theme"
-                data-testid="workspace-theme-select"
-                aria-label="ธีมพื้นที่ทำงาน"
-                value={themePreference}
-                onChange={(event) => {
-                  if (isWorkspaceThemePreference(event.target.value)) changeThemePreference(event.target.value);
-                }}
-                className="ml-auto min-h-11 w-[112px] shrink-0 rounded-md border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] px-2 text-xs font-medium text-[var(--px-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]"
-              >
-                <option value="light">สว่าง</option>
-                <option value="dark">มืด</option>
-                <option value="system">ตามอุปกรณ์</option>
-              </select>
-              <span className="hidden items-center gap-1.5 rounded-full border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-2 py-0.5 text-[10px] font-medium text-[var(--px-forest)] lg:inline-flex">
-                <span aria-hidden="true" className="size-1.5 rounded-full bg-[var(--px-citron)]" />
+              <ThemePreferenceControl id="workspace-theme" className="ml-auto min-h-11 w-[112px] shrink-0" />
+              <span className="hidden items-center gap-1.5 rounded-full border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-2 py-0.5 text-[10px] font-medium text-[var(--px-brand-text)] lg:inline-flex">
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-[var(--px-active-fill)]" />
                 พื้นที่ทำงานในเครื่อง
               </span>
             </div>

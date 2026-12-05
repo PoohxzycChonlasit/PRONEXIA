@@ -560,12 +560,12 @@ export function ComparisonVarianceChart({
     >
       <figcaption className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-2 text-sm font-semibold text-[var(--px-ink)]">
-          <span className="inline-block size-2.5 rounded-full bg-[var(--px-citron)]" />
+          <span className="inline-block size-2.5 rounded-full bg-[var(--px-profit)]" />
           {grossProfitOnly ? "กำไรขั้นต้น · ฐานเทียบทางเลือก" : "เปรียบเทียบฐานกับทางเลือก (Baseline vs Scenario)"}
         </span>
         {!grossProfitOnly && result.delta.grossMarginPercentagePoints && (
           <span
-            className="rounded-full border border-[var(--px-border)] bg-[var(--px-canvas)] px-2.5 py-0.5 font-mono text-xs tabular-nums text-[var(--px-citron)]"
+            className="rounded-full border border-[var(--px-profit)] bg-[var(--px-profit-surface)] px-2.5 py-0.5 font-mono text-xs tabular-nums text-[var(--px-profit-text)]"
             title={formatExactPercentagePoints(result.delta.grossMarginPercentagePoints)}
           >
             Δ มาร์จิน: {formatPercentagePoints(result.delta.grossMarginPercentagePoints)}
@@ -689,7 +689,7 @@ export function QuantityBoundsVisualizer({
                 strokeWidth="8"
                 strokeLinecap="round"
               />
-              <circle cx={xScale(minBig)} cy="30" r="5" fill="var(--px-citron)" stroke="var(--px-surface)" strokeWidth="1.5" />
+              <circle cx={xScale(minBig)} cy="30" r="5" fill="var(--px-profit)" stroke="var(--px-surface)" strokeWidth="1.5" />
               <circle cx={xScale(maxBig)} cy="30" r="5" fill="var(--px-profit)" stroke="var(--px-surface)" strokeWidth="1.5" />
             </>
           )}
@@ -704,8 +704,8 @@ export function QuantityBoundsVisualizer({
                 strokeWidth="8"
                 strokeLinecap="round"
               />
-              <circle cx={xScale(minBig)} cy="30" r="5" fill="var(--px-citron)" stroke="var(--px-surface)" strokeWidth="1.5" />
-              <text x={xScale(minBig)} y="15" textAnchor="middle" fill="var(--px-citron)" fontSize="10" fontFamily="monospace">
+              <circle cx={xScale(minBig)} cy="30" r="5" fill="var(--px-profit)" stroke="var(--px-surface)" strokeWidth="1.5" />
+              <text x={xScale(minBig)} y="15" textAnchor="middle" fill="var(--px-profit-text)" fontSize="10" fontFamily="monospace">
                 ≥ {formatExactQty(minBig)}
               </text>
               <text x="488" y="54" textAnchor="end" fill="var(--px-profit-text)" fontSize="11" fontFamily="monospace">→ ∞</text>
@@ -844,8 +844,8 @@ export function PriceIntervalVisualizer({
           {/* Required price vertical marker */}
           {reqX !== null && (
             <>
-              <line x1={reqX} y1="10" x2={reqX} y2="68" stroke="var(--px-citron)" strokeWidth="2" strokeDasharray="3 3" />
-              <circle cx={reqX} cy="39" r="4.5" fill="var(--px-citron)" stroke="var(--px-surface)" strokeWidth="1.5" />
+              <line x1={reqX} y1="10" x2={reqX} y2="68" stroke="var(--px-profit)" strokeWidth="2" strokeDasharray="3 3" />
+              <circle cx={reqX} cy="39" r="4.5" fill="var(--px-profit)" stroke="var(--px-surface)" strokeWidth="1.5" />
             </>
           )}
 
@@ -872,8 +872,8 @@ export function PriceIntervalVisualizer({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--px-citron)]/30 bg-[var(--px-surface)] px-3 py-2 font-mono text-[11px] tabular-nums">
-          <span className="text-[var(--px-citron)]">● ราคาขั้นต่ำจากเป้ากำไร: {requiredLabel}</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--px-profit)]/30 bg-[var(--px-profit-surface)] px-3 py-2 font-mono text-[11px] tabular-nums">
+          <span className="text-[var(--px-profit-text)]">● ราคาขั้นต่ำจากเป้ากำไร: {requiredLabel}</span>
           <span className="font-semibold text-[var(--px-profit-text)]">
             แนะนำขั้นต่ำ:{" "}
             {result.recommendedUnitPriceSatang === null ? "ไม่มีราคาที่ระบบแสดงได้" : formatSatangToThb(result.recommendedUnitPriceSatang)}
@@ -928,20 +928,20 @@ export function SensitivityNumericChart({
     yAxis: number;
     name: string;
     lineStyle?: { color: string; type?: "solid" | "dashed"; width?: number };
-    label?: { formatter: string; color: string };
+    label?: { formatter: string; color: string; position?: "insideStartTop" | "insideEndTop" };
   }> = [{
     yAxis: 0,
     name: "0 THB",
     lineStyle: { color: "var(--px-border-strong)", type: "dashed" },
-    label: { formatter: "0 THB", color: "var(--px-muted)" },
+    label: { formatter: "0 THB", color: "var(--px-muted)", position: "insideStartTop" },
   }];
   if (targetCoordinate !== null) {
     const targetLabel = `เป้า ${formatSatangToThb(result.minimumGrossProfitSatang!)}`;
     markLines.push({
       yAxis: targetCoordinate,
       name: targetLabel,
-      lineStyle: { color: "var(--px-citron)", type: "dashed", width: 2 },
-      label: { formatter: targetLabel, color: "var(--px-citron)" },
+      lineStyle: { color: "var(--px-profit)", type: "dashed", width: 2 },
+      label: { formatter: targetLabel, color: "var(--px-profit-text)", position: "insideEndTop" },
     });
   }
   const option: PronexiaEChartsOption = {
@@ -984,7 +984,7 @@ export function SensitivityNumericChart({
         value: [x, y],
         itemStyle: {
           color: coordinateToneColor(tone, "var(--px-profit)"),
-          borderColor: point.isBaseline ? "var(--px-citron)" : "var(--px-surface)",
+          borderColor: point.isBaseline ? "var(--px-active-fill)" : "var(--px-surface)",
           borderWidth: point.isBaseline ? 2 : 1,
         },
       })),
@@ -1041,7 +1041,7 @@ export function SensitivityNumericChart({
               id={`${testId}-point-select`}
               value={activeIdx}
               onChange={(event) => setSelectedIdx(Number(event.currentTarget.value))}
-              className="max-w-full rounded-md border border-[var(--px-border)] bg-[var(--px-canvas)] px-2 py-1.5 text-xs text-[var(--px-ink)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
+              className="max-w-full rounded-md border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] px-2 py-1.5 text-xs text-[var(--px-ink)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
             >
               {result.points.map((point, index) => (
                 <option key={`${String(point.axisValue)}-${index}`} value={index}>

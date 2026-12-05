@@ -1,4 +1,4 @@
-/** Approved light Home/material colors. The dark workspace has separate tokens. */
+/** Exact approved semantic marks; text contrast variants live in shared theme tokens. */
 export const HOME_FINANCIAL_COLORS = {
   revenue: "#1FB8F9",
   cost: "#F9851F",

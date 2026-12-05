@@ -26,7 +26,7 @@ function PriceIntervalRow({ interval }: {
     return (
       <div aria-hidden="true" className="flex min-w-0 items-center gap-2 text-xs">
         <span className="min-w-0 break-words rounded-md border border-[var(--px-border)] bg-[var(--px-surface)] px-2 py-2 font-semibold tabular-nums text-[var(--px-ink)]">{formatSatangToThb(interval.minimum.satang)}</span>
-        <span className="h-px min-w-3 flex-1 border-t-2 border-[var(--px-forest)]" />
+        <span className="h-px min-w-3 flex-1 border-t-2 border-[var(--px-active-fill)]" />
         <span className="min-w-0 break-words rounded-md border border-[var(--px-border)] bg-[var(--px-surface)] px-2 py-2 font-semibold tabular-nums text-[var(--px-ink)]">{formatSatangToThb(interval.maximum.satang)}</span>
       </div>
     );
@@ -35,8 +35,8 @@ function PriceIntervalRow({ interval }: {
     return (
       <div aria-hidden="true" className="flex min-w-0 items-center gap-2 text-xs">
         <span className="min-w-0 break-words rounded-md border border-[var(--px-border)] bg-[var(--px-surface)] px-2 py-2 font-semibold tabular-nums text-[var(--px-ink)]">เริ่ม {formatSatangToThb(interval.minimum.satang)}</span>
-        <span className="h-px min-w-3 flex-1 border-t-2 border-dashed border-[var(--px-forest)]" />
-        <span className="shrink-0 font-semibold text-[var(--px-forest)]">ไม่มีเพดาน →</span>
+        <span className="h-px min-w-3 flex-1 border-t-2 border-dashed border-[var(--px-active-fill)]" />
+        <span className="shrink-0 font-semibold text-[var(--px-brand-text)]">ไม่มีเพดาน →</span>
       </div>
     );
   }
@@ -369,7 +369,7 @@ export function InversePricingPanel({
           </div>
         </details>
         {errorMessage && <p role="alert" className="rounded-md border border-[var(--px-negative)] bg-[var(--px-danger-surface)] p-2.5 text-xs text-[var(--px-negative-text)]">{errorMessage}</p>}
-        <DsButton type="submit" variant="citron" disabled={loading || saveInFlight} aria-busy={loading} className="min-h-10 w-full rounded-lg px-4 py-2 text-sm font-bold">
+        <DsButton type="submit" variant="primary" disabled={loading || saveInFlight} aria-busy={loading} className="min-h-10 w-full rounded-lg px-4 py-2 text-sm font-bold">
           {loading ? "กำลังคำนวณ…" : "คำนวณราคาตามเป้ากำไร"}
         </DsButton>
         </fieldset>
@@ -393,7 +393,7 @@ export function InversePricingPanel({
 
             {/* Compact 4-KPI summary: Min Price (Primary), Mathematical Min, Surplus, Shortfall */}
             <dl className="grid min-w-0 grid-cols-2 gap-2 xl:grid-cols-4">
-              <div className="min-w-0 rounded-lg border border-[var(--px-border)] border-t-2 border-t-[var(--px-citron)] bg-[var(--px-surface-raised)] p-2.5">
+              <div className="min-w-0 rounded-lg border border-[var(--px-border)] border-t-2 border-t-[var(--px-active-fill)] bg-[var(--px-surface-raised)] p-2.5">
                 <dt className="text-[11px] text-[var(--px-muted)]">ราคาขั้นต่ำที่ระบบรองรับ</dt>
                 <dd data-testid="inverse-pricing-recommended-price" className="mt-0.5 break-words text-base font-bold tabular-nums text-[var(--px-ink)] sm:text-lg">
                   {inverseInput.salesQuantity === 0 && inverseResult.status === "FEASIBLE" && inverseResult.supportedPriceInterval.kind === "FINITE"

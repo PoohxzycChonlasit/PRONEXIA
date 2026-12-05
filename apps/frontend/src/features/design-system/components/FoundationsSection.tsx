@@ -1,7 +1,6 @@
 "use client";
 
 import { DsBadge, type DsTone } from "../../../ui";
-import { HOME_FINANCIAL_COLORS } from "../../../components/material/financial-colors";
 
 const FOUNDATION_SWATCHES: Array<{ name: string; token?: string; color?: string; value: string; role: string }> = [
   { name: "Canvas", token: "--px-canvas", value: "ตามธีม", role: "พื้นหลังหลักของ Workspace (Light / Dark)" },
@@ -10,8 +9,8 @@ const FOUNDATION_SWATCHES: Array<{ name: string; token?: string; color?: string;
   { name: "Border", token: "--px-border", value: "ตามธีม", role: "เส้นแบ่งโครงสร้างหลัก" },
   { name: "Ink", token: "--px-ink", value: "ตามธีม", role: "ข้อความหลักและหัวข้อ" },
   { name: "Muted", token: "--px-muted", value: "ตามธีม", role: "คำอธิบายและเมตาดาทา" },
-  { name: "Citron", token: "--px-citron", value: "#D8F675", role: "สีเน้นร่วม ใช้ข้อความที่ผ่านคอนทราสต์ตามธีม" },
-  { name: "Home Green", color: HOME_FINANCIAL_COLORS.brand, value: HOME_FINANCIAL_COLORS.brand, role: "สีแบรนด์ของ Home แยกจากสีสถานะกำไร" },
+  { name: "Brand / Primary", token: "--px-brand-green", value: "#2E5C47", role: "สีแบรนด์และปุ่มหลักร่วมของ Home และ Workspace" },
+  { name: "Dark contrast accent", token: "--px-citron", value: "#D8F675", role: "สีโฟกัสและสถานะที่เลือกในธีมมืด รวมถึงข้อความบน media overlay มืด ไม่ใช่สีการเงินหรือสีปุ่มหลัก" },
 ];
 
 const SEMANTIC_PAIRS: Array<{

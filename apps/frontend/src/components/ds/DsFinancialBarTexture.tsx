@@ -72,7 +72,7 @@ export function DsFinancialBarTexture({
 
       const styles = getComputedStyle(canvas);
       const ink = styles.getPropertyValue("--px-ink").trim() || "#f4f6f0";
-      const accent = styles.getPropertyValue("--px-citron").trim() || "#d8f675";
+      const accent = styles.getPropertyValue("--px-active-fill").trim() || "#2e5c47";
       const costEnd = Math.min(width, width * safeCostShare / 100);
       const profitEnd = Math.min(width, costEnd + width * safeProfitShare / 100);
       const patternOpacity = 0.28 * opacity;

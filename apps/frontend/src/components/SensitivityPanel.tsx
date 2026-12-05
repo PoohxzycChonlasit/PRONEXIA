@@ -337,7 +337,7 @@ export function SensitivityPanel({
               value={axis}
               disabled={saveInFlight}
               onChange={(e) => { setAxis(e.target.value as SensitivityAxis); markEdited(); }}
-              className="mt-1 w-full rounded-lg border border-[var(--px-border-strong)] bg-[var(--px-surface)] px-3 py-2 text-sm text-[var(--px-ink)]"
+              className="mt-1 w-full rounded-lg border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] px-3 py-2 text-sm text-[var(--px-ink)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
             >
               <option value="UNIT_PRICE">ราคาขายต่อชิ้น (UNIT_PRICE)</option>
               <option value="UNIT_COST">ต้นทุนต่อชิ้น (UNIT_COST)</option>
@@ -388,7 +388,7 @@ export function SensitivityPanel({
                 <h3 className="text-sm font-semibold text-[var(--px-ink)]">ผลวิเคราะห์ความอ่อนไหว</h3>
                 <DsBadge tone="neutral">{AXIS_LABELS[result.axis]} · {result.points.length} จุด</DsBadge>
               </div>
-              <dl className="mt-2 grid grid-cols-3 gap-2">
+              <dl className="mt-2 grid grid-cols-1 gap-2 min-[380px]:grid-cols-3">
                 <div className="rounded-md border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-2">
                   <dt className="text-[11px] text-[var(--px-muted)]">กำไรขั้นต้นฐาน</dt>
                   <dd className="mt-0.5 text-sm font-semibold tabular-nums text-[var(--px-ink)]" data-testid="sensitivity-baseline-gp">
@@ -418,13 +418,13 @@ export function SensitivityPanel({
               {/* Mobile responsive labelled sweep rows (zero horizontal scroll) */}
               <div className="mt-2 space-y-1.5 md:hidden" aria-label="ผลความอ่อนไหวทุกจุดทดสอบสำหรับหน้าจอแคบ">
                 {result.points.map((pt, idx) => (
-                  <div key={idx} className={`rounded-md border p-2 text-xs ${pt.isBaseline ? "border-[var(--px-forest)]/50 bg-[var(--px-surface-raised)]" : "border-[var(--px-border)] bg-[var(--px-surface-raised)]/50"}`}>
+                  <div key={idx} className={`rounded-md border p-2 text-xs ${pt.isBaseline ? "border-[var(--px-active-border)] bg-[var(--px-active-surface)]" : "border-[var(--px-border)] bg-[var(--px-surface-raised)]/50"}`}>
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold tabular-nums text-[var(--px-ink)]">
                         {formatAxisPoint(result.axis, pt.axisValue)}
-                        {pt.isBaseline && <span className="ml-1 text-[var(--px-forest)]">(ฐาน)</span>}
+                        {pt.isBaseline && <span className="ml-1 text-[var(--px-active-text)]">(ฐาน)</span>}
                       </span>
-                      <DsBadge tone={pt.targetStatus === "MET" ? "forest" : pt.targetStatus === "NOT_MET" ? "negative" : "neutral"}>
+                      <DsBadge tone={pt.targetStatus === "MET" ? "profit" : pt.targetStatus === "NOT_MET" ? "negative" : "neutral"}>
                         {TARGET_STATUS_LABELS[pt.targetStatus]}
                       </DsBadge>
                     </div>
@@ -461,7 +461,7 @@ export function SensitivityPanel({
                       <tr key={idx} className={`border-b border-[var(--px-border)] ${pt.isBaseline ? "bg-[var(--px-surface-raised)] font-semibold" : ""}`}>
                         <td className="py-1.5 pr-2.5 tabular-nums">
                           {formatAxisPoint(result.axis, pt.axisValue)}
-                          {pt.isBaseline && <span className="ml-1 text-[var(--px-forest)]">(ฐาน)</span>}
+                          {pt.isBaseline && <span className="ml-1 text-[var(--px-active-text)]">(ฐาน)</span>}
                         </td>
                         <td className="py-1.5 pr-2.5 tabular-nums">{formatSatangToThb(pt.result.grossProfitSatang ?? "0")}</td>
                         <td className="py-1.5 pr-2.5 tabular-nums">
@@ -473,7 +473,7 @@ export function SensitivityPanel({
                           {pt.targetHeadroomSatang === null ? "—" : formatSatangToThb(pt.targetHeadroomSatang)}
                         </td>
                         <td className="py-1.5">
-                          <DsBadge tone={pt.targetStatus === "MET" ? "forest" : pt.targetStatus === "NOT_MET" ? "negative" : "neutral"}>
+                          <DsBadge tone={pt.targetStatus === "MET" ? "profit" : pt.targetStatus === "NOT_MET" ? "negative" : "neutral"}>
                             {TARGET_STATUS_LABELS[pt.targetStatus]}
                           </DsBadge>
                         </td>

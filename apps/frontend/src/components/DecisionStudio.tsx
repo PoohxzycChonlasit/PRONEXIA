@@ -43,7 +43,7 @@ export function DecisionStudio() {
                 type="button"
                 size="sm"
                 disabled={saveInFlight}
-                variant={mode === key ? "citron" : "secondary"}
+                variant={mode === key ? "selected" : "secondary"}
                 aria-pressed={mode === key}
                 onClick={() => {
                   if (mode !== key) {

@@ -1,6 +1,12 @@
 # PRONEXIA — Project knowledge entrypoint
 
-## Current work — PRONEXIA-FRONTEND-CLOSURE-001 (2026-12-05)
+## Current work — PRONEXIA-FINAL-VISUAL-REPAIR (2026-12-05)
+
+The owner approved the bounded cross-site color and theme correction on `checkpoint/pronexia-current`, recovered at base `2d6c05409428a0b0eaaca0c6c00433ce4fdb37fe`. The candidate preserves F01–F10, H01–H06, the existing A/D/E materials, financial semantics, contracts, persistence and historical reports. One Light/Dark/System preference now applies to Home and Workspace; the approved Brand/Primary and financial color roles are consumed consistently, and redundant global motion controls are removed while H02 retains its required pause control.
+
+The final production build `.next-final-visual-repair` has ID `OH3hN3671aTTmhdmiJVai`; typecheck, unit, gateway and canonical DB-free E2E passed (50/50). The six-route Light/Dark matrix passed 72 checks across six widths with zero document-width overflow; 12 contrast records ranged from 5.79:1 upward. Matched 390px before/after screenshots and larger/smaller viewport captures are under `artifacts/pronexia-final-visual-repair/`; the Decision Lab chart screenshot waits for the 800ms update animation to settle. Source lint passed with generated output excluded; an unfiltered root lint traversed generated build bundles and failed, as detailed in [OPERATIONS §18](OPERATIONS.md#18-final-visual-repair-pronexia-final-visual-repair-2026-12-05). Mandatory independent review returned PASS and cleared the candidate for scoped publication under this grant. No database operation, merge or deployment occurred. Owner visual acceptance remains separate. See [DESIGN](DESIGN.md#authoritative-master-frontend-specification--fe-01-2026-12-04) for the active requirements.
+
+## Completed work — PRONEXIA-FRONTEND-CLOSURE-001 (2026-12-05)
 
 The owner authorized the final bounded frontend closure on `checkpoint/pronexia-current`, with remote base `12da5eeeef763729d3282ca5b89514975e78f716` and implementation baseline `b3b508e35c4ed1b1c45a62e77940e6ae3add2f0e`. It completes essential interaction, product-state, theme, chart, responsive and accessibility corrections while preserving F01–F10, H01–H06, routes, exact financial behavior, contracts, persistence and security boundaries. No database, dependency, deployment, merge, FE-03 or Competitive MVP work is in scope.
 

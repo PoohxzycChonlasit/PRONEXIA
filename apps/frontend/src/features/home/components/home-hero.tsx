@@ -8,7 +8,6 @@ import { useHomeMotion } from "./home-motion-context";
 import { HOME_STUDIO_REFERENCE } from "../model/home-studio-data";
 import { HomeFinancialValue } from "./home-financial-value";
 import { HomeStudioComparisonVisual } from "./home-studio-comparison-visual";
-import { HOME_FINANCIAL_COLORS } from "../../../components/material/financial-colors";
 import styles from "./home-hero.module.css";
 
 export function HomeHero() {
@@ -20,9 +19,9 @@ export function HomeHero() {
   const [demoWasOpened, setDemoWasOpened] = useState(false);
 
   const { locale, t } = useHomeHeroLocale();
-  const { paused, effectiveReduced, togglePaused } = useHomeMotion();
+  const { effectiveReduced } = useHomeMotion();
 
-  const ambientRunning = !effectiveReduced && !isOffscreen;
+  const ambientVisible = !effectiveReduced && !isOffscreen;
 
   const closeDemo = () => {
     setDemoOpen(false);
@@ -111,7 +110,7 @@ export function HomeHero() {
         ref={sectionRef}
         id="home-hero-stage"
         aria-labelledby="home-hero-title"
-        data-ambient-running={ambientRunning ? "true" : "false"}
+        data-ambient-visible={ambientVisible ? "true" : "false"}
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
         className={styles.heroStage}
@@ -119,8 +118,8 @@ export function HomeHero() {
         {/* Temporary original background pending artwork rights verification. */}
         <div className={styles.layerBg} data-hero-placeholder aria-hidden="true" />
 
-        {/* Layer 1b: Admissible H01-M CSS Ambient-Motion Study */}
-        <div className={styles.layerAmbient} aria-hidden="true" />
+        {/* Layer 1b: Static H01-M ambient lighting */}
+        <div className={styles.layerAmbient} data-testid="home-hero-ambient" aria-hidden="true" />
 
         {/* Layer 2: Subordinate Pointer-Responsive Directional Lighting */}
         <div className={styles.layerLight} aria-hidden="true" />
@@ -172,15 +171,15 @@ export function HomeHero() {
             <dl className={styles.heroPreviewMetrics}>
               <div>
                 <dt>{locale === "th" ? "กำไรฐาน" : "Baseline gross profit"}</dt>
-                <dd><HomeFinancialValue color={HOME_FINANCIAL_COLORS.profit}>{HOME_STUDIO_REFERENCE.proof.map.baseline.grossProfit}</HomeFinancialValue></dd>
+                <dd><HomeFinancialValue color="var(--px-profit-text)">{HOME_STUDIO_REFERENCE.proof.map.baseline.grossProfit}</HomeFinancialValue></dd>
               </div>
               <div>
                 <dt>{locale === "th" ? "กำไรโปรโมชัน" : "Promotion gross profit"}</dt>
-                <dd><HomeFinancialValue color={HOME_FINANCIAL_COLORS.profit}>{HOME_STUDIO_REFERENCE.proof.map.promotion.grossProfit}</HomeFinancialValue></dd>
+                <dd><HomeFinancialValue color="var(--px-profit-text)">{HOME_STUDIO_REFERENCE.proof.map.promotion.grossProfit}</HomeFinancialValue></dd>
               </div>
               <div>
                 <dt>{locale === "th" ? "ผลต่าง" : "Change"}</dt>
-                <dd><HomeFinancialValue color={HOME_FINANCIAL_COLORS.negative}>{HOME_STUDIO_REFERENCE.proof.map.delta.grossProfit}</HomeFinancialValue></dd>
+                <dd><HomeFinancialValue color="var(--px-negative-text)">{HOME_STUDIO_REFERENCE.proof.map.delta.grossProfit}</HomeFinancialValue></dd>
               </div>
             </dl>
             <HomeStudioComparisonVisual
@@ -206,15 +205,6 @@ export function HomeHero() {
 
           <div className={styles.heroFooterBar} data-testid="home-hero-footer-bar">
             <span className={styles.syntheticNote}>{t.hero.syntheticNote}</span>
-            <button
-              type="button"
-              className={styles.ambientToggle}
-              data-hero-ambient-pause="true"
-              aria-pressed={paused}
-              onClick={togglePaused}
-            >
-              {paused ? t.hero.playAmbient : t.hero.pauseAmbient}
-            </button>
           </div>
         </div>
       </section>

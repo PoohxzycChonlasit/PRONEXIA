@@ -259,7 +259,7 @@ export function ProductTable({
                 <article
                   key={item.id}
                   data-selected={isSelected ? "true" : "false"}
-                  className={`min-w-0 rounded-lg border p-2.5 text-xs ${isSelected ? "border-[#d8f67555] bg-[#d8f6750b]" : "border-[var(--px-border)] bg-[var(--px-surface-raised)]/60"}`}
+                  className={`min-w-0 rounded-lg border p-2.5 text-xs ${isSelected ? "border-[var(--px-active-border)] bg-[var(--px-active-surface)]" : "border-[var(--px-border)] bg-[var(--px-surface-raised)]/60"}`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <button
@@ -276,7 +276,7 @@ export function ProductTable({
                         {item.category && <div className="truncate text-[11px] text-[var(--px-muted)]">{item.category}</div>}
                       </div>
                     </button>
-                    <DsBadge tone={item.source === "DEMO" ? "neutral" : "forest"}>{item.source}</DsBadge>
+                    <DsBadge tone="neutral">{item.source}</DsBadge>
                   </div>
                   <dl className="mt-2 grid grid-cols-2 gap-2 border-t border-[var(--px-border)]/70 pt-2 tabular-nums">
                     <div>
@@ -289,7 +289,7 @@ export function ProductTable({
                     </div>
                   </dl>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-[var(--px-border)]/70 pt-2">
-                    <DsButton type="button" size="sm" variant="citron" onClick={() => onTransfer(item)} className="min-h-11 min-w-0 flex-1 justify-center md:min-h-7">
+                    <DsButton type="button" size="sm" variant="primary" onClick={() => onTransfer(item)} className="min-h-11 min-w-0 flex-1 justify-center md:min-h-7">
                       ส่งไปวิเคราะห์
                     </DsButton>
                     {!item.archivedAt && (
@@ -328,7 +328,7 @@ export function ProductTable({
                 <tr
                   key={item.id}
                   data-selected={isSelected ? "true" : "false"}
-                  className={`border-b border-[var(--px-border)]/80 transition-colors ${isSelected ? "bg-[#d8f6750b]" : "hover:bg-[var(--px-surface-raised)]/60"}`}
+                  className={`border-b border-[var(--px-border)]/80 transition-colors ${isSelected ? "bg-[var(--px-active-surface)]" : "hover:bg-[var(--px-surface-raised)]/60"}`}
                 >
                   <td className="whitespace-nowrap py-1 pr-2.5 font-mono font-semibold text-[var(--px-ink)]">{item.sku}</td>
                   <td className="py-1 pr-2.5">
@@ -357,12 +357,12 @@ export function ProductTable({
                     )}
                   </td>
                   <td className="whitespace-nowrap py-1 pr-2.5">
-                    <DsBadge tone={item.source === "DEMO" ? "neutral" : "forest"}>{item.source}</DsBadge>
+                    <DsBadge tone="neutral">{item.source}</DsBadge>
                     {item.archivedAt && <span className="ml-1 text-[var(--px-negative-text)]">(เก็บถาวร)</span>}
                   </td>
                   <td className="whitespace-nowrap py-1">
                     <div className="flex flex-nowrap items-center gap-1.5">
-                      <DsButton type="button" size="sm" variant="citron" onClick={() => onTransfer(item)}>
+                      <DsButton type="button" size="sm" variant="primary" onClick={() => onTransfer(item)}>
                         ส่งไปวิเคราะห์
                       </DsButton>
                       {!item.archivedAt && (

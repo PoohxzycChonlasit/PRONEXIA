@@ -104,7 +104,7 @@ export function ProductCatalogPicker({ activeMode, disabled = false }: ProductCa
               setSearch(nextSearch);
               void fetchActiveProducts(nextSearch);
             }}
-            className="min-h-9 w-44 rounded-lg border border-[var(--px-control-border)] bg-[var(--px-surface)] px-2.5 py-1.5 text-xs text-[var(--px-ink)]"
+            className="min-h-9 w-44 rounded-lg border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-xs text-[var(--px-ink)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
           />
           {loading ? (
             <span className="text-xs text-[var(--px-muted)]">กำลังโหลดคลังสินค้า...</span>
@@ -122,7 +122,7 @@ export function ProductCatalogPicker({ activeMode, disabled = false }: ProductCa
                 value={selectedId}
                 disabled={lockDraft}
                 onChange={(e) => setSelectedId(e.target.value)}
-                className="min-h-9 rounded-lg border border-[var(--px-control-border)] bg-[var(--px-surface)] px-2.5 py-1.5 text-xs text-[var(--px-ink)]"
+                className="min-h-9 rounded-lg border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-xs text-[var(--px-ink)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
               >
                 {items.map((item) => (
                   <option key={item.id} value={item.id}>

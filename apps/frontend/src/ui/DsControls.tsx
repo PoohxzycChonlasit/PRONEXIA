@@ -75,7 +75,7 @@ export function DsCheckbox({
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
-        className="size-4 accent-[var(--px-citron)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]"
+        className="size-4 accent-[var(--px-brand-green)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]"
       />
       <span>{label}</span>
     </label>
@@ -103,7 +103,7 @@ export function DsRadioGroup<T extends string>({
             value={opt.value}
             checked={value === opt.value}
             onChange={() => onChange(opt.value)}
-            className="size-4 accent-[var(--px-citron)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]"
+            className="size-4 accent-[var(--px-brand-green)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]"
           />
           <span>{opt.label}</span>
         </label>
@@ -135,12 +135,12 @@ export function DsSwitch({
       <span
         aria-hidden="true"
         className={`relative inline-flex h-6 w-11 items-center rounded-full border transition-colors ${
-          checked ? "border-[var(--px-citron)] bg-[var(--px-citron)]" : "border-[var(--px-control-border)] bg-[var(--px-surface-raised)]"
+          checked ? "border-[var(--px-active-text)] bg-[var(--px-active-surface)]" : "border-[var(--px-control-border)] bg-[var(--px-surface-raised)]"
         }`}
       >
         <span
           className={`inline-block size-4 rounded-full transition-transform ${
-            checked ? "translate-x-5 bg-[var(--px-graphite)]" : "translate-x-1 bg-[var(--px-muted)]"
+            checked ? "translate-x-5 bg-[var(--px-active-text)]" : "translate-x-1 bg-[var(--px-muted)]"
           }`}
         />
       </span>
@@ -188,7 +188,7 @@ export function DsTabs<T extends string>({
             }}
             className={`min-h-9 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--px-focus)] ${
               active
-                ? "bg-[var(--px-citron)] text-[var(--px-graphite)]"
+                ? "bg-[var(--px-active-surface)] text-[var(--px-active-text)]"
                 : "text-[var(--px-text)] hover:bg-[var(--px-surface-raised)]"
             }`}
           >

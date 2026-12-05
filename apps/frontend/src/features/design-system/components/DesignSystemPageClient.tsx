@@ -56,12 +56,12 @@ export function DesignSystemPageClient() {
       <header className="border-b border-[var(--px-border)] bg-[var(--px-surface)]">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <div className="flex items-center gap-3">
-            <span className="inline-flex size-9 items-center justify-center rounded-lg bg-[var(--px-citron)] text-xs font-bold text-[var(--px-graphite)]">
+            <span className="inline-flex size-9 items-center justify-center rounded-lg bg-[var(--px-active-fill)] text-xs font-bold text-[var(--px-on-active)]">
               PX
             </span>
             <div>
               <h1 className="text-base font-semibold tracking-tight">PRONEXIA · Design System Workbench</h1>
-              <p className="text-xs text-[var(--px-muted)]">15 Categories · Workspace Light · Workspace Dark · Semantic Finance · Anuphan</p>
+              <p className="text-xs text-[var(--px-muted)]">15 Categories · Website Light · Dark · System · Semantic Finance · Anuphan</p>
             </div>
           </div>
           <DsBadge tone={statusTone(active.status)}>{active.status}</DsBadge>
@@ -81,7 +81,7 @@ export function DesignSystemPageClient() {
                   onClick={() => setActiveId(cat.id)}
                   className={`flex shrink-0 items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)] ${
                     selected
-                      ? "bg-[var(--px-citron)] font-bold text-[var(--px-graphite)]"
+                      ? "bg-[var(--px-active-fill)] font-bold text-[var(--px-on-active)]"
                       : "border border-[var(--px-border)] bg-[var(--px-surface)] text-[var(--px-text)] hover:bg-[var(--px-surface-raised)] lg:border-transparent lg:bg-transparent"
                   }`}
                 >
@@ -98,7 +98,7 @@ export function DesignSystemPageClient() {
         <main className="min-w-0 space-y-6">
           <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--px-border)] pb-4">
             <div>
-              <p className="font-mono text-xs text-[var(--px-citron)]">CATEGORY {active.id} / 15</p>
+              <p className="font-mono text-xs text-[var(--px-active-text)]">CATEGORY {active.id} / 15</p>
               <h2 className="mt-1 text-2xl font-bold tracking-tight text-[var(--px-ink)]">{active.title}</h2>
               <p className="mt-1 text-sm text-[var(--px-muted)]">{active.th}</p>
             </div>

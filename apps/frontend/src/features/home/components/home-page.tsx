@@ -14,10 +14,10 @@ export function HomePage() {
   return (
     <HomeMotionProvider>
       <HomeHeroLocaleProvider>
-        <div className="home-world min-h-screen bg-[#0b0c0c] text-[#f4f5ef]">
+        <div data-testid="home-world" className="home-world min-h-screen bg-[var(--px-canvas)] text-[var(--px-ink)]">
           <a
             href="#home-main"
-            className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-[var(--px-citron)] focus:px-4 focus:py-3 focus:font-semibold focus:text-[#141a0e]"
+            className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-[var(--px-brand-green)] focus:px-4 focus:py-3 focus:font-semibold focus:text-[var(--px-on-action)]"
           >
             ข้ามไปยังเนื้อหาหลัก
           </a>

@@ -42,7 +42,7 @@ function Metric({ label, value, valueClassName }: { label: string; value: string
 
 function LeadMetric({ label, value, valueClassName }: { label: string; value: string; valueClassName?: string }) {
   return (
-    <div className="min-w-0 rounded-lg border border-[var(--px-border)] border-t-2 border-t-[var(--px-forest)] bg-[var(--px-surface-raised)] p-2.5 sm:p-3">
+    <div className="min-w-0 rounded-lg border border-[var(--px-border)] border-t-2 border-t-[var(--px-active-fill)] bg-[var(--px-surface-raised)] p-2.5 sm:p-3">
       <dt className="text-xs text-[var(--px-muted)]">{label}</dt>
       <dd className={`mt-1 whitespace-nowrap text-lg font-semibold tabular-nums sm:text-xl ${valueClassName ?? "text-[var(--px-ink)]"}`}>{value}</dd>
     </div>
@@ -51,7 +51,7 @@ function LeadMetric({ label, value, valueClassName }: { label: string; value: st
 
 function profitTone(value: string | null) {
   if (value === null) return "text-[var(--px-muted)]";
-  return BigInt(value) < 0n ? "text-[var(--px-negative-text)]" : "text-[var(--px-forest)]";
+  return BigInt(value) < 0n ? "text-[var(--px-negative-text)]" : "text-[var(--px-profit-text)]";
 }
 
 import {
@@ -132,7 +132,7 @@ export function ReportDetail({ reportId, embedded = false }: { reportId?: string
   if (status === "ERROR" || !record) {
     const errorContent = (
       <div className={embedded ? "py-2" : "mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8"}>
-        {!embedded && <Link href="/reports" className="inline-flex min-h-11 items-center font-medium text-[var(--px-forest)] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--px-focus)]">กลับไปหน้ารายงาน</Link>}
+        {!embedded && <Link href="/reports" className="inline-flex min-h-11 items-center font-medium text-[var(--px-brand-text)] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--px-focus)]">กลับไปหน้ารายงาน</Link>}
         <section className={`${embedded ? "" : "mt-4 "}max-w-3xl rounded-xl border border-[var(--px-border)] bg-[var(--px-surface)] p-5 sm:p-6`}>
           <p className="text-sm font-semibold text-[var(--px-negative-text)]">รายงานไม่พร้อมใช้งาน</p>
           <h2 className="mt-1 text-xl font-semibold">เปิดรายงานไม่ได้</h2>
@@ -177,7 +177,7 @@ export function ReportDetail({ reportId, embedded = false }: { reportId?: string
 
   const modeAccent = {
     ANALYSIS: { border: "border-t-[var(--px-revenue)]", badge: "border-[var(--px-revenue)]/30 bg-[var(--px-revenue)]/15 text-[var(--px-revenue-text)]" },
-    COMPARISON: { border: "border-t-[var(--px-citron)]", badge: "border-[var(--px-citron)]/30 bg-[var(--px-citron)]/15 text-[var(--px-citron)]" },
+    COMPARISON: { border: "border-t-[var(--px-active-fill)]", badge: "border-[var(--px-active-border)] bg-[var(--px-active-surface)] text-[var(--px-active-text)]" },
     FEASIBILITY: { border: "border-t-[var(--px-profit)]", badge: "border-[var(--px-profit)]/30 bg-[var(--px-profit-soft)] text-[var(--px-profit-text)]" },
     INVERSE_PRICING: { border: "border-t-[var(--px-inventory)]", badge: "border-[var(--px-inventory)]/30 bg-[var(--px-inventory)]/15 text-[var(--px-inventory-text)]" },
     SENSITIVITY: { border: "border-t-[var(--px-cost)]", badge: "border-[var(--px-cost)]/30 bg-[var(--px-cost)]/15 text-[var(--px-cost-text)]" },
@@ -187,9 +187,9 @@ export function ReportDetail({ reportId, embedded = false }: { reportId?: string
       <div className={embedded ? "min-w-0" : "mx-auto w-full max-w-6xl min-w-0 px-3 py-3 sm:px-5 lg:px-6"}>
         <div className="mb-2.5 flex min-w-0 flex-wrap items-center justify-between gap-2">
           {embedded ? (
-            <Link href={`/reports/${id}`} className="inline-flex min-h-8 items-center text-xs font-medium text-[var(--px-forest)] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--px-focus)]">เปิดหน้าเต็ม →</Link>
+            <Link href={`/reports/${id}`} className="inline-flex min-h-8 items-center text-xs font-medium text-[var(--px-brand-text)] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--px-focus)]">เปิดหน้าเต็ม →</Link>
           ) : (
-            <Link href="/reports" className="inline-flex min-h-8 items-center text-xs font-medium text-[var(--px-forest)] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--px-focus)]">← กลับไปหน้ารายงาน</Link>
+            <Link href="/reports" className="inline-flex min-h-8 items-center text-xs font-medium text-[var(--px-brand-text)] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--px-focus)]">← กลับไปหน้ารายงาน</Link>
           )}
           <DsButton ref={reuseButtonRef} type="button" variant="primary" size="sm" disabled={saveInFlight} onClick={reuse} className="min-h-8 rounded-md px-3 py-1 text-xs">ใช้ข้อมูลนี้เป็นร่างใหม่</DsButton>
           {saveInFlight && <p role="status" className="text-xs text-[var(--px-muted)]">กำลังบันทึกรายงาน จึงยังใช้ข้อมูลรายงานอื่นเป็นร่างใหม่ไม่ได้</p>}
@@ -246,7 +246,7 @@ export function ReportDetail({ reportId, embedded = false }: { reportId?: string
               <div className="mt-4">
                 <ComparisonVarianceChart result={result} testId="report-comparison-chart" />
               </div>
-              <p className="mt-4 flex items-center gap-2 rounded-md bg-[var(--px-surface-raised)] px-3 py-2 text-xs leading-5 text-[var(--px-muted)] xl:hidden"><span aria-hidden="true" className="text-base font-semibold text-[var(--px-forest)]">↔</span>เลื่อนตารางในแนวนอนเพื่อดูทุกคอลัมน์</p>
+              <p className="mt-4 flex items-center gap-2 rounded-md bg-[var(--px-surface-raised)] px-3 py-2 text-xs leading-5 text-[var(--px-muted)] xl:hidden"><span aria-hidden="true" className="text-base font-semibold text-[var(--px-brand-text)]">↔</span>เลื่อนตารางในแนวนอนเพื่อดูทุกคอลัมน์</p>
               <div className="mt-2 overflow-x-auto rounded-lg border border-[var(--px-border)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--px-focus)]" role="region" aria-label="ตารางผลการเงิน เลื่อนในแนวนอนได้" tabIndex={0} onKeyDown={(event) => {
                 if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
                   event.currentTarget.scrollLeft += event.key === "ArrowLeft" ? -48 : 48;
@@ -275,7 +275,7 @@ export function ReportDetail({ reportId, embedded = false }: { reportId?: string
                 <Metric label="สต็อกคงเหลือทางเลือก" value={result.scenario.remainingStock === null ? "ไม่ทราบ" : `${result.scenario.remainingStock.toLocaleString("th-TH")} ชิ้น`} />
                 <Metric label="ผลต่างสต็อกคงเหลือ" value={result.delta.remainingStock === null ? "ไม่ทราบ" : `${result.delta.remainingStock.toLocaleString("th-TH")} ชิ้น`} />
               </dl>
-              {BigInt(result.delta.revenueSatang) > 0n && result.delta.grossProfitSatang !== null && BigInt(result.delta.grossProfitSatang) < 0n && <p className="mt-4 rounded-lg border-l-4 border-[var(--px-citron)] bg-[var(--px-surface-raised)] p-4 text-sm leading-6">รายได้เพิ่มขึ้นแต่กำไรขั้นต้นลดลง เพราะต้นทุนขายเพิ่มขึ้นมากกว่ารายได้ที่เพิ่ม</p>}
+              {BigInt(result.delta.revenueSatang) > 0n && result.delta.grossProfitSatang !== null && BigInt(result.delta.grossProfitSatang) < 0n && <p className="mt-4 rounded-lg border-l-4 border-[var(--px-negative)] bg-[var(--px-negative-surface)] p-4 text-sm leading-6">รายได้เพิ่มขึ้นแต่กำไรขั้นต้นลดลง เพราะต้นทุนขายเพิ่มขึ้นมากกว่ารายได้ที่เพิ่ม</p>}
             </>}
 
             {result.analysisType === "FEASIBILITY" && input.analysisType === "FEASIBILITY" && <>
@@ -299,7 +299,7 @@ export function ReportDetail({ reportId, embedded = false }: { reportId?: string
 
             {result.analysisType === "INVERSE_PRICING" && input.analysisType === "INVERSE_PRICING" && <>
               <dl className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
-                <LeadMetric label="สถานะตามเงื่อนไข" value={savedInverseStatus(result)} valueClassName={result.status === "INFEASIBLE" ? "text-[var(--px-negative-text)]" : result.status === "PARTIAL" ? "text-[var(--px-unknown-text)]" : "text-[var(--px-forest)]"} />
+                <LeadMetric label="สถานะตามเงื่อนไข" value={savedInverseStatus(result)} valueClassName={result.status === "INFEASIBLE" ? "text-[var(--px-negative-text)]" : result.status === "PARTIAL" ? "text-[var(--px-unknown-text)]" : "text-[var(--px-profit-text)]"} />
                 <LeadMetric label="ราคาขั้นต่ำที่ระบบรองรับ" value={input.salesQuantity === 0 && result.status === "FEASIBLE" && result.supportedPriceInterval.kind === "FINITE" ? "ไม่ต้องเลือกราคาเมื่อจำนวนขายเป็นศูนย์" : result.recommendedUnitPriceSatang === null ? "ไม่มีราคาที่ระบบแสดงได้" : formatSatangToThb(result.recommendedUnitPriceSatang)} />
               </dl>
               <div className="mt-4">
@@ -322,7 +322,7 @@ export function ReportDetail({ reportId, embedded = false }: { reportId?: string
                 </>}
                 {result.limitations.map((limitation) => <Metric key={limitation} label="ข้อจำกัด" value={formatInverseLimitation(limitation)} />)}
               </dl>
-              <p className="mt-4 rounded-lg border-l-2 border-[var(--px-citron)] bg-[var(--px-surface-raised)] p-4 text-sm leading-6">จำนวนขายในภาพบันทึกเป็นสมมติฐานคงที่ ผลนี้ไม่จำลองการตอบสนองของลูกค้าต่อราคา และไม่ใช่การพยากรณ์หรือข้อสรุปเชิงสาเหตุ</p>
+              <p className="mt-4 rounded-lg border-l-2 border-[var(--px-border-strong)] bg-[var(--px-surface-raised)] p-4 text-sm leading-6">จำนวนขายในภาพบันทึกเป็นสมมติฐานคงที่ ผลนี้ไม่จำลองการตอบสนองของลูกค้าต่อราคา และไม่ใช่การพยากรณ์หรือข้อสรุปเชิงสาเหตุ</p>
             </>}
 
             {result.analysisType === "SENSITIVITY" && input.analysisType === "SENSITIVITY" && <>
@@ -360,7 +360,7 @@ export function ReportDetail({ reportId, embedded = false }: { reportId?: string
                   </tbody>
                 </table>
               </div>
-              <p className="mt-4 rounded-lg border-l-2 border-[var(--px-citron)] bg-[var(--px-surface-raised)] p-4 text-sm leading-6">
+              <p className="mt-4 rounded-lg border-l-2 border-[var(--px-border-strong)] bg-[var(--px-surface-raised)] p-4 text-sm leading-6">
                 การวิเคราะห์ความอ่อนไหวปรับเปลี่ยนทีละ 1 ตัวแปรโดยคงสมมติฐานอื่นไว้คงที่ ไม่จำลองความยืดหยุ่นของอุปสงค์และไม่ใช่การพยากรณ์
               </p>
             </>}
@@ -430,7 +430,7 @@ export function ReportDetail({ reportId, embedded = false }: { reportId?: string
 
       <dialog ref={dialogRef} onCancel={(event) => { event.preventDefault(); closeReplaceDialog(); }} className="fixed inset-0 m-auto w-[min(92vw,28rem)] rounded-xl border border-[var(--px-border)] bg-[var(--px-surface)] p-0 text-[var(--px-ink)] shadow-2xl backdrop:bg-[var(--px-backdrop)]" aria-labelledby="replace-draft-title">
         <div className="p-5 sm:p-6">
-          <p className="text-sm font-semibold text-[var(--px-forest)]">ใช้ข้อมูลจากภาพบันทึกเดิม</p>
+          <p className="text-sm font-semibold text-[var(--px-brand-text)]">ใช้ข้อมูลจากภาพบันทึกเดิม</p>
           <h2 id="replace-draft-title" className="mt-1 text-lg font-semibold">แทนที่แบบร่างปัจจุบันหรือไม่</h2>
           <p className="mt-2 text-sm leading-6 text-[var(--px-muted)]">การใช้ข้อมูลจากรายงานนี้จะแทนที่แบบร่างที่กำลังแก้ไขอยู่ และจะต้องคำนวณผลใหม่</p>
           <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

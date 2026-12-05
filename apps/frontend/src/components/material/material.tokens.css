@@ -4,29 +4,29 @@
  */
 
 .pxMaterialScope {
-  --mat-canvas: #eae8e3;
-  --mat-canvas-light: #f3f2ee;
-  --mat-ink: #111312;
-  --mat-ink-secondary: #3b403d;
-  --mat-ink-muted: #52525b;
-  --mat-focus-ring: #145d7c;
-  --mat-contrast-bg: #111312;
+  --mat-canvas: var(--px-canvas);
+  --mat-canvas-light: var(--px-surface);
+  --mat-ink: var(--px-ink);
+  --mat-ink-secondary: var(--px-text);
+  --mat-ink-muted: var(--px-muted);
+  --mat-focus-ring: var(--px-focus);
+  --mat-contrast-bg: var(--px-graphite);
 
-  /* Exact Owner-Approved Solid Semantic Colors (Zero Gradients) */
-  --mat-revenue: #1fb8f9;
-  --mat-cost: #f9851f;
-  --mat-profit: #22c55e;
-  --mat-inventory: #7127f1;
-  --mat-negative: #f42547;
-  --mat-neutral: #52525b;
+  /* Financial marks inherit the approved theme-independent series colors. */
+  --mat-revenue: var(--px-revenue);
+  --mat-cost: var(--px-cost);
+  --mat-profit: var(--px-profit);
+  --mat-inventory: var(--px-inventory);
+  --mat-negative: var(--px-negative);
+  --mat-neutral: var(--px-muted);
 
-  /* Existing light showcase foregrounds, separate from chart/mark colors. */
-  --mat-revenue-text: #145984;
-  --mat-cost-text: #84450a;
-  --mat-profit-text: #176038;
-  --mat-inventory-text: #56407d;
-  --mat-negative-text: #9f2632;
-  --mat-neutral-text: #52525b;
+  /* Existing theme-specific contrast variants remain separate from marks. */
+  --mat-revenue-text: var(--px-revenue-text);
+  --mat-cost-text: var(--px-cost-text);
+  --mat-profit-text: var(--px-profit-text);
+  --mat-inventory-text: var(--px-inventory-text);
+  --mat-negative-text: var(--px-negative-text);
+  --mat-neutral-text: var(--px-muted);
 
   --mat-radius-sm: 14px;
   --mat-radius-md: 22px;

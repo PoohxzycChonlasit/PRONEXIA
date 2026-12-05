@@ -159,10 +159,10 @@ export function ReportsWorkspace() {
             </div>
           ) : items.length === 0 ? (
             <div className="px-5 py-10 sm:px-8 sm:py-14">
-              <p className="text-sm font-semibold text-[var(--px-forest)]">รายงานจะปรากฏที่นี่หลังจากบันทึกผล</p>
+              <p className="text-sm font-semibold text-[var(--px-brand-text)]">รายงานจะปรากฏที่นี่หลังจากบันทึกผล</p>
               <h3 className="mt-2 text-xl font-semibold">ยังไม่มีรายงานที่บันทึกไว้</h3>
               <p className="mt-2 max-w-xl text-sm leading-6 text-[var(--px-muted)]">คำนวณผลในหน้าวิเคราะห์ แล้วเลือก “บันทึกรายงาน” เพื่อเก็บข้อมูลและผล ณ เวลานั้น</p>
-              <Link href="/decision-lab" className="mt-5 inline-flex min-h-11 items-center rounded-lg border border-[var(--px-forest)] bg-[var(--px-forest)] px-4 text-sm font-semibold text-[var(--px-on-forest)] transition-colors hover:bg-[var(--px-forest-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]">ไปที่หน้าวิเคราะห์</Link>
+              <Link href="/decision-lab" className="mt-5 inline-flex min-h-11 items-center rounded-lg border border-[var(--px-action)] bg-[var(--px-action)] px-4 text-sm font-semibold text-[var(--px-on-action)] transition-colors hover:bg-[var(--px-brand-green-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]">ไปที่หน้าวิเคราะห์</Link>
             </div>
           ) : (
             <>
@@ -172,7 +172,7 @@ export function ReportsWorkspace() {
                   <li key={item.id} className="p-3 text-xs">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
-                        <Link href={`/reports/${item.id}`} className="block break-words text-sm font-semibold text-[var(--px-forest)] underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]">
+                        <Link href={`/reports/${item.id}`} className="block break-words text-sm font-semibold text-[var(--px-brand-text)] underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]">
                           {item.title || "รายงานไม่มีชื่อ"}
                         </Link>
                         <p className="mt-0.5 text-[11px] font-medium text-[var(--px-ink)]">{MODE_LABELS[item.analysisType]}</p>
@@ -215,11 +215,11 @@ export function ReportsWorkspace() {
                     {items.map((item) => {
                       const isSelected = (items.find((i) => i.id === selectedReportId) ?? items[0])?.id === item.id;
                       return (
-                      <tr key={item.id} data-selected={isSelected ? "true" : "false"} className={`align-middle transition-colors ${isSelected ? "bg-[#d8f6750b]" : "hover:bg-[var(--px-surface-raised)]"}`}>
+                      <tr key={item.id} data-selected={isSelected ? "true" : "false"} className={`align-middle transition-colors ${isSelected ? "bg-[var(--px-active-surface)]" : "hover:bg-[var(--px-surface-raised)]"}`}>
                       <th scope="row" className="min-w-0 px-3 py-2.5 font-medium">
                         <div className="flex items-start gap-1.5">
                           <div className="min-w-0 flex-1">
-                            <Link href={`/reports/${item.id}`} className="block break-words text-[13px] text-[var(--px-forest)] underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]">{item.title || "รายงานไม่มีชื่อ"}</Link>
+                            <Link href={`/reports/${item.id}`} className="block break-words text-[13px] text-[var(--px-brand-text)] underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]">{item.title || "รายงานไม่มีชื่อ"}</Link>
                             <span className="mt-0.5 block text-[11px] font-normal text-[var(--px-muted)] tabular-nums">
                               {dateFormat.format(new Date(item.createdAt))} · v{item.modelVersion}
                             </span>
