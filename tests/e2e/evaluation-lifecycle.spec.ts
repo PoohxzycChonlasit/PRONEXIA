@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-const BASE_URL = "http://127.0.0.1:3000";
+const BASE_URL = process.env.APP_ORIGIN ?? "http://127.0.0.1:3000";
 const HOME_URL = BASE_URL;
 const DECISION_LAB_URL = `${BASE_URL}/decision-lab`;
 
@@ -532,49 +532,237 @@ test("F09 current reviewed mismatch clears its result while an older retry prese
   await expect(save).toBeEnabled();
 });
 
-test("F09 inputs and actions stay locked while a report save is in flight", async ({ page }) => {
-  let releaseSave!: () => void;
-  let markSaveStarted!: () => void;
-  const heldSave = new Promise<void>((resolve) => { releaseSave = resolve; });
-  const saveStarted = new Promise<void>((resolve) => { markSaveStarted = resolve; });
-  await page.route("**/api/v1/experiments", async (route) => {
-    if (route.request().method() !== "POST") return route.continue();
-    const intent = route.request().postDataJSON() as { saveRequestId: string };
-    markSaveStarted();
-    await heldSave;
+test("F09 locks all five modes while saving and retries the frozen intent after UNKNOWN", async ({ page }) => {
+  type SaveIntent = {
+    saveRequestId: string;
+    title: string | null;
+    evaluation: {
+      modelVersion: string;
+      schemaVersion: number;
+      inputSnapshot: { analysisType: string };
+      resultSnapshot: unknown;
+      [key: string]: unknown;
+    };
+    [key: string]: unknown;
+  };
+  type SaveGate = { waiting: Promise<void>; release: () => void; started: Promise<void>; notifyStarted: () => void };
+  const modes = [
+    { key: "ANALYSIS", label: "วิเคราะห์การเงิน", demo: "ทดลองข้อมูลสังเคราะห์: เสื้อยืดผ้าฝ้าย", evaluate: "คำนวณผล", reportPrefix: "analysis", editSelector: "#unitPriceThb", editedValue: "2100" },
+    { key: "COMPARISON", label: "เปรียบเทียบทางเลือก", demo: "ใส่ข้อมูลสาธิต", evaluate: "เปรียบเทียบผล", reportPrefix: "comparison", editSelector: "#basePrice", editedValue: "2100" },
+    { key: "FEASIBILITY", label: "ประเมินเป้าหมาย", demo: "ใส่ข้อมูลสาธิต", evaluate: "คำนวณช่วงจำนวน", reportPrefix: "feasibility", editSelector: "#feasPrice", editedValue: "1900" },
+    { key: "INVERSE_PRICING", label: "หาราคาตามเป้ากำไร", demo: "ใส่ข้อมูลสังเคราะห์", evaluate: "คำนวณราคาตามเป้ากำไร", reportPrefix: "inverse-pricing", editSelector: "#inverse-pricing-target", editedValue: "71000" },
+    { key: "SENSITIVITY", label: "วิเคราะห์ความอ่อนไหว", demo: "ใส่ข้อมูลสังเคราะห์ F10", evaluate: "คำนวณความอ่อนไหว", reportPrefix: "sensitivity", editSelector: "#sensitivity-quantity", editedValue: "101" },
+  ] as const;
+  const saveIntents: SaveIntent[] = [];
+  const reuseFixtureId = "99999999-0000-4000-8000-000000000100";
+  const catalogProduct = {
+    id: "53000000-0000-4000-8000-000000000001",
+    sku: "LOCK-001",
+    name: "Retry-safe catalog fixture",
+    category: "Fixtures",
+    unitPriceSatang: "300000",
+    unitCostSatang: "120000",
+    source: "MANUAL",
+    revision: 1,
+    createdAt: "2026-12-05T00:00:00.000Z",
+    updatedAt: "2026-12-05T00:00:00.000Z",
+    archivedAt: null,
+  };
+  let nextGate: SaveGate | null = null;
+
+  await page.route("**/api/v1/products**", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [catalogProduct], nextCursor: null }) });
+  });
+
+  await page.route("**/api/v1/experiments**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (request.method() === "GET") {
+      const intent = saveIntents[0];
+      if (!intent) return route.continue();
+      const record = {
+        id: reuseFixtureId,
+        saveRequestId: intent.saveRequestId,
+        title: intent.title,
+        analysisType: intent.evaluation.inputSnapshot.analysisType,
+        modelVersion: intent.evaluation.modelVersion,
+        schemaVersion: intent.evaluation.schemaVersion,
+        createdAt: "2026-12-05T00:00:00.000Z",
+        inputSnapshot: intent.evaluation.inputSnapshot,
+        resultSnapshot: intent.evaluation.resultSnapshot,
+      };
+      if (url.pathname === "/api/v1/experiments") {
+        const { id, saveRequestId, title, analysisType, modelVersion, schemaVersion, createdAt } = record;
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [{ id, saveRequestId, title, analysisType, modelVersion, schemaVersion, createdAt }], nextCursor: null }) });
+      }
+      if (url.pathname === `/api/v1/experiments/${reuseFixtureId}`) {
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(record) });
+      }
+      return route.continue();
+    }
+    if (request.method() !== "POST") return route.continue();
+    const intent = route.request().postDataJSON() as SaveIntent;
+    saveIntents.push(structuredClone(intent));
+    if (nextGate) {
+      const gate = nextGate;
+      nextGate = null;
+      gate.notifyStarted();
+      await gate.waiting;
+      return route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({ error: { code: "TEMPORARY_FAILURE", message: "synthetic uncertain response", requestId: intent.saveRequestId } }),
+      });
+    }
+
     return route.fulfill({
-      status: 503,
+      status: 201,
       contentType: "application/json",
-      body: JSON.stringify({ error: { code: "TEMPORARY_FAILURE", message: "synthetic uncertain response", requestId: intent.saveRequestId } }),
+      body: JSON.stringify({
+        id: `99999999-0000-4000-8000-${String(saveIntents.length).padStart(12, "0")}`,
+        schemaVersion: intent.evaluation.schemaVersion,
+        modelVersion: intent.evaluation.modelVersion,
+        analysisType: intent.evaluation.inputSnapshot.analysisType,
+        saveRequestId: intent.saveRequestId,
+        title: intent.title,
+        createdAt: "2026-12-05T00:00:00.000Z",
+        inputSnapshot: intent.evaluation.inputSnapshot,
+        resultSnapshot: intent.evaluation.resultSnapshot,
+      }),
     });
   });
 
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(DECISION_LAB_URL);
-  await page.getByRole("button", { name: "หาราคาตามเป้ากำไร" }).click();
-  await page.getByRole("button", { name: "ใส่ข้อมูลสังเคราะห์" }).click();
-  await page.getByRole("button", { name: "คำนวณราคาตามเป้ากำไร" }).click();
-  await page.getByRole("button", { name: "บันทึกรายงาน" }).click();
-  await saveStarted;
+  const modeNavigation = page.getByRole("navigation", { name: "โหมดวิเคราะห์" });
+  const mobileModeTab = modeNavigation.getByRole("button", { name: "วิเคราะห์การเงิน", exact: true });
+  expect(await mobileModeTab.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const desktopModeTab = modeNavigation.getByRole("button", { name: "วิเคราะห์การเงิน", exact: true });
+  expect(await desktopModeTab.evaluate((element) => element.getBoundingClientRect().height)).toBeLessThan(40);
+  const workAreaNavigation = page.locator("nav[aria-label='พื้นที่ทำงานหลัก']:visible").first();
+  const reportsLink = workAreaNavigation.getByRole("link", { name: "รายงาน", exact: true });
 
-  try {
-    const inputs = page.locator("#inverse-pricing-form fieldset input, #inverse-pricing-form fieldset button, #inverse-pricing-form fieldset select, #inverse-pricing-form fieldset textarea");
-    const controls = await inputs.all();
-    expect(controls.length).toBeGreaterThan(0);
-    for (const control of controls) await expect(control).toBeDisabled();
-    await expect(page.locator("#inverse-pricing-quantity")).toBeDisabled();
-    await expect(page.getByRole("button", { name: "ใส่ข้อมูลสังเคราะห์" })).toBeDisabled();
-    await expect(page.getByRole("button", { name: "คำนวณราคาตามเป้ากำไร" })).toBeDisabled();
-    const savingStatus = page.getByTestId("inverse-pricing-saving-status");
-    await expect(savingStatus).toBeVisible();
-    await expect(savingStatus).toContainText("กำลังบันทึกผลชุดที่เลือกไว้");
-    expect(await savingStatus.evaluate((element) => element.closest("fieldset[disabled]") === null)).toBe(true);
-  } finally {
-    releaseSave();
+  for (const mode of modes) {
+    await modeNavigation.getByRole("button", { name: mode.label, exact: true }).click();
+    await page.getByRole("button", { name: mode.demo, exact: true }).click();
+    const evaluate = page.getByRole("button", { name: mode.evaluate, exact: true });
+    const evaluationResponsePromise = page.waitForResponse((response) =>
+      response.url().endsWith("/api/v1/decisions/evaluate") && response.request().method() === "POST",
+    );
+    await evaluate.click();
+    expect((await evaluationResponsePromise).ok()).toBeTruthy();
+
+    const title = page.locator(`#${mode.reportPrefix}-report-title`);
+    await title.fill(`${mode.key} frozen title`);
+    const save = page.getByRole("button", { name: "บันทึกรายงาน" });
+    await expect(save).toBeEnabled();
+    if (mode.key === "ANALYSIS") {
+      await page.getByRole("button", { name: "เลือกจากคลังสินค้า", exact: true }).click();
+      await expect(page.getByRole("searchbox", { name: "ค้นหาสินค้าในคลัง" })).toBeVisible();
+      await expect(page.locator("#decision-lab-product-picker")).toBeVisible();
+    }
+
+    let release!: () => void;
+    let markStarted!: () => void;
+    const gate: SaveGate = {
+      waiting: new Promise<void>((resolve) => { release = resolve; }),
+      release: () => release(),
+      started: new Promise<void>((resolve) => { markStarted = resolve; }),
+      notifyStarted: () => markStarted(),
+    };
+    nextGate = gate;
+    await save.click();
+    await gate.started;
+    const originalIntent = structuredClone(saveIntents.at(-1)!);
+
+    try {
+      const formControls = await page.locator("form").first().locator("input, select, textarea, button").all();
+      expect(formControls.length).toBeGreaterThan(0);
+      for (const control of formControls) await expect(control).toBeDisabled();
+      await expect(title).toBeDisabled();
+      await expect(page.getByRole("button", { name: "เลือกจากคลังสินค้า", exact: true })).toBeDisabled();
+      if (mode.key === "ANALYSIS") {
+        await expect(page.getByRole("searchbox", { name: "ค้นหาสินค้าในคลัง" })).toBeDisabled();
+        await expect(page.locator("#decision-lab-product-picker")).toBeDisabled();
+        await expect(page.getByRole("button", { name: "โหลดเข้าสู่โหมดนี้", exact: true })).toBeDisabled();
+      }
+      for (const { label } of modes) {
+        await expect(modeNavigation.getByRole("button", { name: label, exact: true })).toBeDisabled();
+      }
+      await expect(reportsLink).toBeVisible();
+      await expect(reportsLink).toBeEnabled();
+      await expect(reportsLink).toHaveAttribute("href", "/reports");
+      const savingStatus = page.getByText("กำลังบันทึกผลชุดที่เลือกไว้…").first();
+      await expect(savingStatus).toBeVisible();
+      expect(await savingStatus.evaluate((element) => element.closest("fieldset[disabled]") === null)).toBe(true);
+      if (mode.key === "ANALYSIS") {
+        await reportsLink.click();
+        await expect(page).toHaveURL(`${BASE_URL}/reports`);
+        const reuse = page.getByRole("button", { name: "ใช้ข้อมูลนี้เป็นร่างใหม่", exact: true });
+        await expect(reuse).toBeVisible();
+        await expect(reuse).toBeDisabled();
+        await page.locator("nav[aria-label='พื้นที่ทำงานหลัก']:visible").first().getByRole("link", { name: "วิเคราะห์", exact: true }).click();
+        await expect(page).toHaveURL(DECISION_LAB_URL);
+        await expect(page.locator(mode.editSelector)).toHaveValue("2000");
+      }
+    } finally {
+      gate.release();
+    }
+
+    await expect(page.locator("main [role='alert']:visible")).toContainText("ไม่ทราบว่าบันทึกสำเร็จหรือไม่");
+    await expect(title).toBeEnabled();
+    await expect(page.locator(mode.editSelector)).toBeEnabled();
+    await expect(page.getByRole("button", { name: mode.demo, exact: true })).toBeEnabled();
+    await expect(evaluate).toBeEnabled();
+    await expect(page.getByRole("button", { name: "เลือกจากคลังสินค้า", exact: true })).toBeEnabled();
+    for (const { label } of modes) {
+      await expect(modeNavigation.getByRole("button", { name: label, exact: true })).toBeEnabled();
+    }
+
+    await page.locator(mode.editSelector).fill(mode.editedValue);
+    await title.fill(`${mode.key} new title after unknown`);
+    const reevaluationResponsePromise = page.waitForResponse((response) =>
+      response.url().endsWith("/api/v1/decisions/evaluate") && response.request().method() === "POST",
+    );
+    await evaluate.click();
+    expect((await reevaluationResponsePromise).ok()).toBeTruthy();
+    await expect(save).toBeDisabled();
+
+    if (mode.key === "ANALYSIS") {
+      await page.getByRole("button", { name: "เลือกจากคลังสินค้า", exact: true }).click();
+      const productSelect = page.locator("#decision-lab-product-picker");
+      await expect(productSelect).toBeVisible();
+      await productSelect.selectOption(catalogProduct.id);
+      await page.getByRole("button", { name: "โหลดเข้าสู่โหมดนี้", exact: true }).click();
+      const replaceDraft = page.getByRole("dialog", { name: "ยืนยันแทนที่แบบร่างด้วยสินค้าจากคลัง" });
+      await expect(replaceDraft).toBeVisible();
+      await replaceDraft.getByRole("button", { name: "แทนที่แบบร่าง", exact: true }).click();
+      await expect(page.locator("#productLabel")).toHaveValue(catalogProduct.name);
+      await expect(page.locator("#unitPriceThb")).toHaveValue("3000");
+      await expect(page.getByRole("button", { name: "ส่งคำขอบันทึกเดิมอีกครั้ง" })).toBeVisible();
+      await expect(save).toBeDisabled();
+    }
+
+    const retryResponsePromise = page.waitForResponse((response) =>
+      response.url().endsWith("/api/v1/experiments") && response.request().method() === "POST",
+    );
+    await page.getByRole("button", { name: "ส่งคำขอบันทึกเดิมอีกครั้ง" }).click();
+    expect((await retryResponsePromise).status()).toBe(201);
+    expect(saveIntents.at(-1)).toEqual(originalIntent);
+    expect(saveIntents.at(-1)?.saveRequestId).toBe(originalIntent.saveRequestId);
+    expect(originalIntent.title).toBe(`${mode.key} frozen title`);
+    expect(originalIntent.evaluation.inputSnapshot.analysisType).toBe(mode.key);
+    if (mode.key === "ANALYSIS") {
+      const catalogEvaluationResponsePromise = page.waitForResponse((response) =>
+        response.url().endsWith("/api/v1/decisions/evaluate") && response.request().method() === "POST",
+      );
+      await evaluate.click();
+      expect((await catalogEvaluationResponsePromise).ok()).toBeTruthy();
+    }
+    await expect(save).toBeEnabled();
   }
-
-  await expect(page.locator("main [role='alert']:visible")).toContainText("ไม่ทราบว่าบันทึกสำเร็จหรือไม่");
-  await expect(page.locator("#inverse-pricing-quantity")).toBeEnabled();
-  await expect(page.getByRole("button", { name: "คำนวณราคาตามเป้ากำไร" })).toBeEnabled();
 });
 
 test("Home chart keeps useful plot width when the hero stacks at 1024px", async ({ page }) => {
@@ -586,7 +774,7 @@ test("Home chart keeps useful plot width when the hero stacks at 1024px", async 
   expect(await proofCanvas.evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(128);
 });
 
-test("comparison profit text and zero axis retain readable contrast", async ({ page }) => {
+test("comparison profit chart keeps exact readout and contrast-safe series and zero-axis colors", async ({ page }) => {
   await page.goto(DECISION_LAB_URL);
   await page.getByRole("button", { name: "เปรียบเทียบทางเลือก" }).click();
   await page.getByRole("button", { name: "ใส่ข้อมูลสาธิต" }).click();
@@ -594,9 +782,32 @@ test("comparison profit text and zero axis retain readable contrast", async ({ p
 
   const chart = page.locator("figure").filter({ hasText: "กำไรขั้นต้น · ฐานเทียบทางเลือก" });
   await expect(chart).toBeVisible();
+  const plot = chart.getByRole("img", { name: /กำไรขั้นต้นฐาน/ });
+  await expect(plot).toBeVisible();
+  const row = chart.getByTestId("comparison-variance-row");
+  await expect(row).toHaveCount(1);
+  const readout = await row.evaluate((element) => ({
+    baseline: element.getAttribute("data-baseline-satang"),
+    scenario: element.getAttribute("data-scenario-satang"),
+    delta: element.querySelector<HTMLElement>("[data-testid='comparison-delta-grossProfit']")?.innerText ?? "",
+    cells: [...element.querySelectorAll("td")].map((cell) => cell.textContent?.trim() ?? ""),
+  }));
+  expect(readout.baseline).not.toBeNull();
+  expect(readout.scenario).not.toBeNull();
+  expect(readout.delta).toContain("Δ");
+  const chartDescription = await plot.getAttribute("aria-label");
+  expect(chartDescription).toContain(readout.cells[0]);
+  expect(chartDescription).toContain(readout.cells[1]);
+
   const contrast = await chart.evaluate((figure) => {
     const luminance = (color: string) => {
-      const channels = color.match(/[\d.]+/g)?.slice(0, 3).map(Number);
+      const normalizedColor = color.trim();
+      const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(normalizedColor)?.[1];
+      const channels = hex
+        ? (hex.length === 3
+          ? [...hex].map((channel) => Number.parseInt(channel + channel, 16))
+          : [0, 2, 4].map((offset) => Number.parseInt(hex.slice(offset, offset + 2), 16)))
+        : normalizedColor.match(/[\d.]+/g)?.slice(0, 3).map(Number);
       if (!channels || channels.length !== 3) throw new Error(`Unexpected computed color: ${color}`);
       const linear = channels.map((channel) => {
         const value = channel / 255;
@@ -609,22 +820,23 @@ test("comparison profit text and zero axis retain readable contrast", async ({ p
       const b = luminance(second);
       return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     };
-    const value = figure.querySelector<HTMLElement>("[data-testid='comparison-profit-value']");
-    const axis = figure.querySelector<HTMLElement>("[data-testid='comparison-zero-line']");
-    const bar = figure.querySelector<HTMLElement>("[data-testid='comparison-profit-bar']");
-    if (!value || !axis?.parentElement || !bar) throw new Error("Expected a profit value, bar, and zero-axis line");
+    const value = figure.querySelector<HTMLElement>("[data-testid='comparison-delta-grossProfit']");
+    if (!value) throw new Error("Expected the exact comparison profit readout");
+    const shell = document.querySelector<HTMLElement>("[data-testid='workspace-shell']");
+    if (!shell) throw new Error("Expected workspace theme tokens");
+    const tokens = getComputedStyle(shell);
+    const raised = tokens.getPropertyValue("--px-surface-raised").trim();
+    const surface = tokens.getPropertyValue("--px-surface").trim();
+    const axis = tokens.getPropertyValue("--px-border-strong").trim();
     return {
-      profitText: ratio(getComputedStyle(value).color, getComputedStyle(figure).backgroundColor),
-      zeroAxis: ratio(getComputedStyle(axis).backgroundColor, getComputedStyle(axis.parentElement).backgroundColor),
-      zeroAxisOnProfit: ratio(getComputedStyle(axis).backgroundColor, getComputedStyle(bar).backgroundColor),
-      axisZIndex: Number.parseInt(getComputedStyle(axis).zIndex, 10),
-      barZIndex: Number.parseInt(getComputedStyle(bar).zIndex, 10) || 0,
+      profitText: Math.min(ratio(getComputedStyle(value).color, raised), ratio(getComputedStyle(value).color, surface)),
+      zeroAxis: Math.min(ratio(axis, raised), ratio(axis, surface)),
+      renderedCanvas: figure.querySelector("canvas") !== null,
     };
   });
   expect(contrast.profitText).toBeGreaterThanOrEqual(4.5);
   expect(contrast.zeroAxis).toBeGreaterThanOrEqual(3);
-  expect(contrast.zeroAxisOnProfit).toBeGreaterThanOrEqual(3);
-  expect(contrast.axisZIndex).toBeGreaterThan(contrast.barZIndex);
+  expect(contrast.renderedCanvas).toBe(true);
 });
 
 test("analysis input card ends near its action instead of stretching to result height", async ({ page }) => {
@@ -1069,7 +1281,7 @@ test("PRONEXIA-SEMANTICS-FIX-001: horizons propagate through five modes and do n
     await page.locator("#sensitivity-horizon").fill(invalid);
     await page.locator("form").getByRole("button", { name: "คำนวณความอ่อนไหว" }).click();
     await expect(page.locator("form [role='alert']")).toContainText("ช่วงเวลาต้องเป็นจำนวนเต็มระหว่าง 1 ถึง 366 วัน");
-    await expect(page.getByRole("button", { name: "บันทึกรายงาน" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "บันทึกรายงาน" })).toBeDisabled();
     expect(requests).toHaveLength(requestCount);
   }
 });

@@ -6,6 +6,7 @@ import { formatExactPercentagePoints, formatPercentagePoints, formatRatioPercent
 import { useEvaluationLifecycle } from "../hooks/useEvaluationLifecycle";
 import { ReportSaveControl } from "./ReportSaveControl";
 import { useDraftTransfer } from "./DraftTransfer";
+import { ComparisonVarianceChart } from "./ds/FinancialCharts";
 import { DsButton, DsInput } from "../ui";
 
 type Draft = {
@@ -27,62 +28,6 @@ function parseStock(value: string, compatible: boolean): { units: number; compat
   return Number.isSafeInteger(units) && units <= 1_000_000_000 ? { units, compatible } : undefined;
 }
 
-function grossProfitBarWidth(value: string | null, scale: string): number {
-  if (value === null || BigInt(scale) === 0n) return 0;
-  const signedValue = BigInt(value);
-  const absoluteValue = signedValue < 0n ? -signedValue : signedValue;
-  const scaled = (absoluteValue * 1_000_000n) / BigInt(scale);
-  return Math.min(50, Number(scaled) / 20_000);
-}
-
-function GrossProfitComparisonChart({ baseline, scenario, scale }: { baseline: string | null; scenario: string | null; scale: string }) {
-  const rows = [
-    { label: "ฐาน", value: baseline },
-    { label: "ทางเลือก", value: scenario },
-  ];
-  const accessibleSummary = rows
-    .map(({ label, value }) => `${label} ${value === null ? "ไม่ทราบ" : `${formatSatangToThb(value)} บาท`}`)
-    .join("; ");
-
-  return (
-    <figure className="rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-2.5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <figcaption className="text-xs font-semibold text-[var(--px-ink)]">กำไรขั้นต้น · ฐานเทียบทางเลือก</figcaption>
-        <span className="text-[11px] text-[var(--px-muted)]">แกนกลาง = 0 บาท</span>
-      </div>
-      <div role="img" aria-label={`กำไรขั้นต้น: ${accessibleSummary}. แนวกึ่งกลางแสดงศูนย์บาท`} className="mt-2 space-y-2">
-        {rows.map(({ label, value }) => {
-          const isNegative = value !== null && BigInt(value) < 0n;
-          const exactValue = value === null ? "ไม่ทราบ" : formatSatangToThb(value);
-          const width = grossProfitBarWidth(value, scale);
-
-          return (
-            <div key={label} aria-hidden="true" className="space-y-1">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs">
-                <span className="font-medium text-[var(--px-text)]">{label}</span>
-                <span data-testid={!isNegative && value !== null ? "comparison-profit-value" : undefined} className={`break-words text-right font-semibold tabular-nums ${value === null ? "text-[var(--px-unknown-text)]" : isNegative ? "text-[var(--px-negative-text)]" : "text-[var(--px-profit-text)]"}`}>
-                  {exactValue}
-                </span>
-              </div>
-              <div className="relative h-2.5 overflow-hidden rounded-full bg-[var(--px-canvas)]">
-                <span data-testid="comparison-zero-line" className="absolute left-1/2 top-0 z-10 h-full w-px bg-[var(--px-ink)]" />
-                {value !== null && width > 0 && (
-                  <span
-                    data-testid="comparison-profit-bar"
-                    className={`absolute top-0 h-full ${isNegative ? "right-1/2 rounded-l-full bg-[var(--px-negative)]" : "left-1/2 rounded-r-full bg-[var(--px-profit)]"}`}
-                    style={{ width: `${width}%` }}
-                  />
-                )}
-                {value === null && <span className="absolute inset-0 border-y border-dashed border-[var(--px-unknown)]" />}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </figure>
-  );
-}
-
 interface RetainedComparisonState {
   draft: Draft;
   baseStockCompatible: boolean;
@@ -97,7 +42,8 @@ interface RetainedComparisonState {
 }
 
 export function ComparisonPanel({ initialInput, active = true }: { initialInput?: ComparisonInput; active?: boolean }) {
-  const { setDraftDirty, transferRevision, getRetainedPanel, setRetainedPanel } = useDraftTransfer();
+  const { setDraftDirty, pendingSave, transferRevision, getRetainedPanel, setRetainedPanel } = useDraftTransfer();
+  const saveInFlight = pendingSave?.status === "SAVING";
   const retained = getRetainedPanel<RetainedComparisonState>("COMPARISON");
   const mountRevisionRef = useRef(transferRevision);
 
@@ -137,6 +83,7 @@ export function ComparisonPanel({ initialInput, active = true }: { initialInput?
   useEffect(() => { if (!active) invalidateEvaluation(); }, [active, invalidateEvaluation]);
 
   function loadSsdComparisonDemo() {
+    if (saveInFlight) return;
     invalidatePending();
     setSource("DEMO");
     setProductLabel("เสื้อยืดผ้าฝ้าย — ข้อมูลสาธิต");
@@ -151,6 +98,7 @@ export function ComparisonPanel({ initialInput, active = true }: { initialInput?
 
   async function handleCompare(event: React.FormEvent) {
     event.preventDefault();
+    if (saveInFlight) return;
     setDraftDirty(true);
     const basePrice = parseThbToSatangString(draft.basePrice);
     const baseCost = draft.baseCost.trim() === "" ? null : parseThbToSatangString(draft.baseCost);
@@ -189,13 +137,6 @@ export function ComparisonPanel({ initialInput, active = true }: { initialInput?
   }
 
   const comp = envelope?.resultSnapshot.analysisType === "COMPARISON" ? envelope.resultSnapshot : null;
-  const grossProfitScale = comp
-    ? [comp.baseline.grossProfitSatang, comp.scenario.grossProfitSatang].reduce((largest, value) => {
-        if (value === null) return largest;
-        const absolute = BigInt(value) < 0n ? -BigInt(value) : BigInt(value);
-        return absolute > largest ? absolute : largest;
-      }, 0n).toString()
-    : "0";
   const edit = (key: keyof Draft, value: string) => {
     setDraft((current) => ({ ...current, [key]: value }));
     if (value.trim() === "" && key === "baseStock") setBaseStockCompatible(false);
@@ -205,9 +146,11 @@ export function ComparisonPanel({ initialInput, active = true }: { initialInput?
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-[var(--px-muted)]">ล็อกข้อมูลฐานไว้ แล้วปรับหนึ่งทางเลือกเพื่อเทียบผล</p><DsButton type="button" variant="secondary" size="sm" onClick={loadSsdComparisonDemo} className="min-h-7 rounded px-2.5 py-0.5 text-xs">ใส่ข้อมูลสาธิต</DsButton></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-[var(--px-muted)]">ล็อกข้อมูลฐานไว้ แล้วปรับหนึ่งทางเลือกเพื่อเทียบผล</p><DsButton type="button" variant="secondary" size="sm" disabled={saveInFlight} onClick={loadSsdComparisonDemo} className="min-h-7 rounded px-2.5 py-0.5 text-xs">ใส่ข้อมูลสาธิต</DsButton></div>
       <div className="grid min-w-0 items-start gap-2.5 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_340px]">
       <form onSubmit={handleCompare} className="min-w-0 space-y-2 lg:order-2 [@media(min-width:1024px)_and_(min-height:680px)]:sticky [@media(min-width:1024px)_and_(min-height:680px)]:top-2">
+        <fieldset disabled={saveInFlight} className="m-0 min-w-0 space-y-2 border-0 p-0">
+          <legend className="sr-only">ข้อมูลการเปรียบเทียบ</legend>
         <fieldset className="space-y-1.5 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-2.5"><legend className="px-1 text-xs font-semibold text-[var(--px-ink)]">ข้อมูลฐาน</legend>
           <div className="grid grid-cols-2 gap-2">
             <TextField id="basePrice" label="ราคาขาย (บาท)" value={draft.basePrice} onChange={(value) => edit("basePrice", value)} />
@@ -244,7 +187,8 @@ export function ComparisonPanel({ initialInput, active = true }: { initialInput?
             <p className="text-[11px] text-[var(--px-muted)] sm:col-span-2">แหล่งข้อมูล: {source === "DEMO" ? "ข้อมูลสาธิตสังเคราะห์" : "กรอกเอง"}</p>
           </div>
         </details>
-        <div>{errorMessage && <p role="alert" className="mb-2 rounded-md border border-[var(--px-negative)] bg-[var(--px-danger-surface)] p-2.5 text-xs text-[var(--px-negative-text)]">{errorMessage}</p>}<DsButton type="submit" variant="citron" disabled={loading} aria-busy={loading} className="min-h-10 w-full rounded-lg px-4 py-2 text-sm font-bold">{loading ? "กำลังเปรียบเทียบ…" : "เปรียบเทียบผล"}</DsButton></div>
+        <div>{errorMessage && <p role="alert" className="mb-2 rounded-md border border-[var(--px-negative)] bg-[var(--px-danger-surface)] p-2.5 text-xs text-[var(--px-negative-text)]">{errorMessage}</p>}<DsButton type="submit" variant="citron" disabled={loading || saveInFlight} aria-busy={loading} className="min-h-10 w-full rounded-lg px-4 py-2 text-sm font-bold">{loading ? "กำลังเปรียบเทียบ…" : "เปรียบเทียบผล"}</DsButton></div>
+        </fieldset>
       </form>
       <div className="min-w-0 space-y-3 lg:order-1">
       {!comp ? (
@@ -261,7 +205,7 @@ export function ComparisonPanel({ initialInput, active = true }: { initialInput?
           <article className="min-w-0 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-2.5"><p className="text-[11px] font-medium text-[var(--px-muted)]">Δ ต้นทุนขาย</p><p className="mt-0.5 break-words text-lg font-bold tabular-nums tracking-tight text-[var(--px-cost-text)]">{comp.delta.cogsSatang === null ? "ไม่ทราบ" : formatSatangToThb(comp.delta.cogsSatang)}</p></article>
           <article className="min-w-0 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-2.5"><p className="text-[11px] font-medium text-[var(--px-muted)]">Δ อัตรากำไร</p><p className="mt-0.5 break-words text-lg font-bold tabular-nums tracking-tight text-[var(--px-ink)]">{comp.delta.grossMarginPercentagePoints ? formatPercentagePoints(comp.delta.grossMarginPercentagePoints) : "คำนวณไม่ได้"}</p></article>
         </div>
-        <GrossProfitComparisonChart baseline={comp.baseline.grossProfitSatang} scenario={comp.scenario.grossProfitSatang} scale={grossProfitScale} />
+        <ComparisonVarianceChart result={comp} testId="comparison-profit-chart" grossProfitOnly />
         {/* Mobile labelled metric rows (zero horizontal scroll) */}
         <div className="space-y-2 md:hidden" aria-label="สรุปผลเปรียบเทียบสำหรับหน้าจอแคบ">
           {[

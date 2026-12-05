@@ -1,16 +1,17 @@
 "use client";
 
 import { DsBadge, type DsTone } from "../../../ui";
+import { HOME_FINANCIAL_COLORS } from "../../../components/material/financial-colors";
 
-const FOUNDATION_SWATCHES = [
-  { name: "Canvas", token: "--px-canvas", hex: "#0B0B0C", role: "พื้นหลังหลักของระบบ (Dark Monochrome)" },
-  { name: "Surface", token: "--px-surface", hex: "#111113", role: "พื้นผิวการ์ด ตาราง และแถบควบคุม" },
-  { name: "Elevated", token: "--px-surface-raised", hex: "#19191D", role: "พื้นผิวยกระดับและช่องกรอกข้อมูล" },
-  { name: "Border", token: "--px-border", hex: "#29292E", role: "เส้นแบ่งโครงสร้างหลัก" },
-  { name: "Ink", token: "--px-ink", hex: "#F5F5F5", role: "ข้อความหลักและหัวข้อ" },
-  { name: "Muted", token: "--px-muted", hex: "#A1A1AA", role: "คำอธิบายและเมตาดาทา" },
-  { name: "Citron", token: "--px-citron", hex: "#D8F675", role: "จุดเน้นหลักและโฟกัส (ข้อความ #0B0B0C)" },
-  { name: "Profit", token: "--px-profit", hex: "#1E8E4A", role: "สัญลักษณ์กราฟกำไร (ข้อความ #86EFAC)" },
+const FOUNDATION_SWATCHES: Array<{ name: string; token?: string; color?: string; value: string; role: string }> = [
+  { name: "Canvas", token: "--px-canvas", value: "ตามธีม", role: "พื้นหลังหลักของ Workspace (Light / Dark)" },
+  { name: "Surface", token: "--px-surface", value: "ตามธีม", role: "พื้นผิวการ์ด ตาราง และแถบควบคุม" },
+  { name: "Elevated", token: "--px-surface-raised", value: "ตามธีม", role: "พื้นผิวยกระดับและช่องกรอกข้อมูล" },
+  { name: "Border", token: "--px-border", value: "ตามธีม", role: "เส้นแบ่งโครงสร้างหลัก" },
+  { name: "Ink", token: "--px-ink", value: "ตามธีม", role: "ข้อความหลักและหัวข้อ" },
+  { name: "Muted", token: "--px-muted", value: "ตามธีม", role: "คำอธิบายและเมตาดาทา" },
+  { name: "Citron", token: "--px-citron", value: "#D8F675", role: "สีเน้นร่วม ใช้ข้อความที่ผ่านคอนทราสต์ตามธีม" },
+  { name: "Home Green", color: HOME_FINANCIAL_COLORS.brand, value: HOME_FINANCIAL_COLORS.brand, role: "สีแบรนด์ของ Home แยกจากสีสถานะกำไร" },
 ];
 
 const SEMANTIC_PAIRS: Array<{
@@ -20,13 +21,14 @@ const SEMANTIC_PAIRS: Array<{
   surface: string;
   tone: DsTone;
   role: string;
+  markHex: string;
 }> = [
-  { name: "รายรับ · Revenue", accent: "--px-revenue", text: "--px-revenue-text", surface: "--px-revenue-surface", tone: "revenue", role: "ยอดขายและรายรับ" },
-  { name: "กำไร · Profit", accent: "--px-profit", text: "--px-profit-text", surface: "--px-profit-surface", tone: "profit", role: "กำไรขั้นต้น (แยกความหมายจากผลต่างบวก/ลบ)" },
-  { name: "ต้นทุน · Cost", accent: "--px-cost", text: "--px-cost-text", surface: "--px-cost-surface", tone: "cost", role: "ต้นทุนขายและรายการต้นทุน" },
-  { name: "สต็อก · Inventory", accent: "--px-inventory", text: "--px-inventory-text", surface: "--px-inventory-surface", tone: "inventory", role: "จำนวนคงเหลือและข้อจำกัดสต็อก" },
-  { name: "ติดลบ · Negative", accent: "--px-negative", text: "--px-negative-text", surface: "--px-negative-surface", tone: "negative", role: "ผลขาดทุนหรือผลต่างติดลบ" },
-  { name: "ไม่ทราบ · Unknown", accent: "--px-unknown", text: "--px-unknown-text", surface: "--px-unknown-surface", tone: "unknown", role: "ข้อมูลที่ยังระบุไม่ได้ (ไม่เท่ากับศูนย์)" },
+  { name: "รายรับ · Revenue", accent: "--px-revenue", text: "--px-revenue-text", surface: "--px-revenue-surface", tone: "revenue", role: "ยอดขายและรายรับ", markHex: "#1FB8F9" },
+  { name: "กำไร · Profit", accent: "--px-profit", text: "--px-profit-text", surface: "--px-profit-surface", tone: "profit", role: "กำไรขั้นต้น (แยกความหมายจากผลต่างบวก/ลบ)", markHex: "#22C55E" },
+  { name: "ต้นทุน · Cost", accent: "--px-cost", text: "--px-cost-text", surface: "--px-cost-surface", tone: "cost", role: "ต้นทุนขายและรายการต้นทุน", markHex: "#F9851F" },
+  { name: "สต็อก · Inventory", accent: "--px-inventory", text: "--px-inventory-text", surface: "--px-inventory-surface", tone: "inventory", role: "จำนวนคงเหลือและข้อจำกัดสต็อก", markHex: "#7127F1" },
+  { name: "ติดลบ · Negative", accent: "--px-negative", text: "--px-negative-text", surface: "--px-negative-surface", tone: "negative", role: "ผลขาดทุนหรือผลต่างติดลบ", markHex: "#F42547" },
+  { name: "ไม่ทราบ · Unknown", accent: "--px-unknown", text: "--px-unknown-text", surface: "--px-unknown-surface", tone: "unknown", role: "ข้อมูลที่ยังระบุไม่ได้ (ไม่เท่ากับศูนย์)", markHex: "—" },
 ];
 
 export function FoundationsSection() {
@@ -44,11 +46,11 @@ export function FoundationsSection() {
             >
               <span
                 className="size-10 shrink-0 rounded-md border border-[var(--px-border)]"
-                style={{ backgroundColor: `var(${item.token})` }}
+                style={{ backgroundColor: item.color ?? `var(${item.token})` }}
               />
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-[var(--px-ink)]">
-                  {item.name} <span className="font-mono text-xs text-[var(--px-muted)]">{item.hex}</span>
+                  {item.name} <span className="font-mono text-xs text-[var(--px-muted)]">{item.value}</span>
                 </p>
                 <p className="text-xs text-[var(--px-muted)]">{item.role}</p>
               </div>
@@ -75,6 +77,7 @@ export function FoundationsSection() {
                 <DsBadge tone={pair.tone}>{pair.tone}</DsBadge>
               </div>
               <p className="mt-1.5 text-xs text-[var(--px-text)]">{pair.role}</p>
+              <p className="mt-1 font-mono text-[11px] text-[var(--px-muted)]">สีเครื่องหมาย: {pair.markHex} · ข้อความใช้สีที่ปรับคอนทราสต์ตามธีม</p>
             </div>
           ))}
         </div>

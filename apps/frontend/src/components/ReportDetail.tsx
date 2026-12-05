@@ -7,6 +7,7 @@ import { ExperimentRecordSchema, type EvaluationInput, type ExperimentRecord } f
 import { useDraftTransfer } from "./DraftTransfer";
 import { formatExactPercentagePoints, formatFeasibilityBounds, formatFeasibilityNote, formatFeasibilityStatus, formatPercentagePoints, formatRatioPercent, formatSatangToThb } from "../lib/format";
 import { DsButton } from "./ds/primitives";
+import { DsSkeleton } from "../ui";
 import {
   ComparisonVarianceChart,
   FinancialCompositionBar,
@@ -107,7 +108,25 @@ export function ReportDetail({ reportId, embedded = false }: { reportId?: string
   }, [replaceRequested]);
 
   if (status === "LOADING") {
-    const loadingContent = <div className={embedded ? "py-4" : "mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8"}><p role="status" className="rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] px-4 py-5 text-sm text-[var(--px-muted)]">กำลังเปิดรายงาน…</p></div>;
+    const loadingContent = (
+      <div className={embedded ? "py-4" : "mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8"}>
+        <section
+          data-testid="report-detail-loading"
+          role="status"
+          aria-busy="true"
+          aria-label="กำลังเปิดรายงาน"
+          className="space-y-4 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-4"
+        >
+          <span className="sr-only">กำลังเปิดรายงาน…</span>
+          <DsSkeleton className="h-6 w-3/5 motion-reduce:animate-none" />
+          <DsSkeleton className="h-4 w-2/5 motion-reduce:animate-none" />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <DsSkeleton className="h-24 motion-reduce:animate-none" />
+            <DsSkeleton className="h-24 motion-reduce:animate-none" />
+          </div>
+        </section>
+      </div>
+    );
     return embedded ? loadingContent : <main className="min-h-[calc(100vh-6.5rem)] bg-[var(--px-canvas)] text-[var(--px-ink)] md:min-h-[calc(100vh-3.5rem)]">{loadingContent}</main>;
   }
   if (status === "ERROR" || !record) {
@@ -199,7 +218,7 @@ export function ReportDetail({ reportId, embedded = false }: { reportId?: string
                 <LeadMetric label="รายได้" value={formatSatangToThb(result.result.revenueSatang)} valueClassName="text-[var(--px-revenue-text)]" />
                 <LeadMetric label="ต้นทุนขาย" value={result.result.cogsSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.result.cogsSatang)} valueClassName="text-[var(--px-cost-text)]" />
               </dl>
-              <div className="mt-2.5 grid items-start gap-2.5 lg:grid-cols-2">
+              <div className="mt-2.5 grid min-w-0 grid-cols-1 items-start gap-2.5 lg:grid-cols-2">
                 <FinancialCompositionBar result={result.result} testId="report-analysis-composition" />
                 {input.availableStock?.compatible && input.availableStock.units > 0 && result.result.remainingStock !== null ? (
                   <InventoryBalanceBar

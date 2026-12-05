@@ -10,7 +10,7 @@ const DynamicEChartSurface = dynamic<EChartSurfaceProps>(
     loading: () => (
       <div
         aria-hidden="true"
-        className="h-full w-full animate-pulse rounded-lg bg-white/[0.03]"
+        className="h-full w-full animate-pulse rounded-lg bg-white/[0.03] motion-reduce:animate-none"
       />
     ),
   },

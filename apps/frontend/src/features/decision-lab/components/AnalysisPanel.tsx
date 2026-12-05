@@ -214,13 +214,6 @@ export function AnalysisPanel({
   const analysisResult =
     envelope && envelope.resultSnapshot.analysisType === "ANALYSIS" ? envelope.resultSnapshot.result : null;
   const analysisInputSnapshot = envelope?.inputSnapshot.analysisType === "ANALYSIS" ? envelope.inputSnapshot : null;
-  const analysisScale =
-    analysisResult?.cogsSatang !== null &&
-    analysisResult?.cogsSatang !== undefined &&
-    BigInt(analysisResult.cogsSatang) > BigInt(analysisResult.revenueSatang)
-      ? analysisResult.cogsSatang
-      : analysisResult?.revenueSatang ?? "0";
-
   return (
     <div>
       <div className="mb-1.5 flex flex-wrap gap-1.5" role="group" aria-label="ข้อมูลตัวอย่าง">

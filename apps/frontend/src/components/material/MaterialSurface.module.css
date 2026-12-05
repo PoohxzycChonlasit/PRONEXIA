@@ -106,6 +106,78 @@
   z-index: -1;
 }
 
+/* The same A/D/E surfaces retain their depth and foregrounds in the dark Workspace. */
+:global(html[data-workspace-theme="dark"]) .satinCeramic {
+  background: linear-gradient(162deg, #1d1d22 0%, #151519 58%, #111113 100%);
+  border-color: rgba(245, 245, 245, 0.12);
+  box-shadow:
+    inset 0 2px 1px rgba(255, 255, 255, 0.08),
+    inset 2px 0 2px rgba(255, 255, 255, 0.035),
+    inset 0 -6px 7px rgba(0, 0, 0, 0.24),
+    inset 0 -1.5px 0 rgba(0, 0, 0, 0.36),
+    var(--mat-outer-shadow, 0 2px 3px rgba(0, 0, 0, 0.3), 0 14px 26px -10px rgba(0, 0, 0, 0.5));
+}
+
+:global(html[data-workspace-theme="dark"]) .satinCeramic::before {
+  background-image:
+    radial-gradient(62% 48% at 18% 12%, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0) 68%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E");
+}
+
+:global(html[data-workspace-theme="dark"]) .clearGlass {
+  background: linear-gradient(158deg, rgba(41, 41, 46, 0.92) 0%, rgba(25, 25, 29, 0.78) 55%, rgba(17, 17, 19, 0.84) 100%);
+  border-color: rgba(245, 245, 245, 0.18);
+  box-shadow:
+    inset 0 3px 3px rgba(255, 255, 255, 0.1),
+    inset 0 0 0 3.5px rgba(255, 255, 255, 0.035),
+    inset 0 0 0 5px rgba(0, 0, 0, 0.22),
+    inset 0 -5px 6px rgba(0, 0, 0, 0.28),
+    inset 0 -1.5px 0 rgba(0, 0, 0, 0.42),
+    var(--mat-outer-shadow, 0 3px 5px rgba(0, 0, 0, 0.34), 0 20px 36px -12px rgba(0, 0, 0, 0.52));
+}
+
+:global(html[data-workspace-theme="dark"]) .clearGlass::before {
+  background:
+    radial-gradient(50% 24% at 22% 5%, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 74%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0) 20%, rgba(0, 0, 0, 0.08) 100%);
+}
+
+:global(html[data-workspace-theme="dark"]) .clearGlass::after {
+  box-shadow: inset 0 -2px 4px rgba(255, 255, 255, 0.08);
+}
+
+:global(html[data-workspace-theme="dark"]) .clearGlass.opaque {
+  background: linear-gradient(158deg, #29292e 0%, #19191d 55%, #111113 100%);
+}
+
+:global(html[data-workspace-theme="dark"]) .pearlCeramic {
+  background: linear-gradient(135deg, #242429 0%, #1b1b20 46%, #151519 78%, #202025 100%);
+  border-color: rgba(245, 245, 245, 0.13);
+  box-shadow:
+    inset 0 2.5px 2px rgba(255, 255, 255, 0.07),
+    inset 0 -6px 8px rgba(0, 0, 0, 0.26),
+    inset 0 -1.5px 0 rgba(0, 0, 0, 0.4),
+    var(--mat-outer-shadow, 0 2px 4px rgba(0, 0, 0, 0.34), 0 16px 30px -10px rgba(0, 0, 0, 0.52));
+}
+
+:global(html[data-workspace-theme="dark"]) .pearlCeramic::before {
+  background:
+    radial-gradient(64% 44% at 76% 16%, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 64%),
+    linear-gradient(125deg, rgba(255, 255, 255, 0) 34%, rgba(255, 255, 255, 0.055) 50%, rgba(216, 246, 117, 0.035) 62%, rgba(255, 255, 255, 0) 76%);
+}
+
+:global(html[data-workspace-theme="dark"]) .interactive:focus-visible {
+  outline-color: var(--mat-focus-ring, #d8f675);
+}
+
+:global(html[data-workspace-theme="dark"]) .interactive:focus-visible::after {
+  box-shadow: 0 0 0 2px #111113, 0 0 0 5px var(--mat-focus-ring, #d8f675), 0 0 0 7px #111113;
+}
+
+:global(html[data-workspace-theme="dark"]) .clearGlass.interactive:focus-visible::after {
+  box-shadow: inset 0 -2px 4px rgba(255, 255, 255, 0.08), 0 0 0 2px #111113, 0 0 0 5px var(--mat-focus-ring, #d8f675), 0 0 0 7px #111113;
+}
+
 /* Explicit and automatic opaque paths keep dark foregrounds readable without blur. */
 .clearGlass.opaque {
   background: linear-gradient(158deg, #fff 0%, #f6f7f6 55%, #eceeed 100%);
@@ -113,10 +185,12 @@
 
 @supports not (backdrop-filter: blur(1px)) {
   .clearGlass { background: linear-gradient(158deg, #fff 0%, #f6f7f6 55%, #eceeed 100%); }
+  :global(html[data-workspace-theme="dark"]) .clearGlass { background: linear-gradient(158deg, #29292e 0%, #19191d 55%, #111113 100%); }
 }
 
 @media (prefers-reduced-transparency: reduce) {
   .clearGlass { background: linear-gradient(158deg, #fff 0%, #f6f7f6 55%, #eceeed 100%); }
+  :global(html[data-workspace-theme="dark"]) .clearGlass { background: linear-gradient(158deg, #29292e 0%, #19191d 55%, #111113 100%); }
 }
 
 /* Localized Contrast-Support Pill (#111312 backing for #1FB8F9, #F9851F, #22C55E, #F42547) */

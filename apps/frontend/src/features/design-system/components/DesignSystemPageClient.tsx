@@ -60,8 +60,8 @@ export function DesignSystemPageClient() {
               PX
             </span>
             <div>
-              <h1 className="text-base font-semibold tracking-tight">PRONEXIA · Complete Living Design System</h1>
-              <p className="text-xs text-[var(--px-muted)]">15 Categories · Dark Monochrome · Citron · Semantic Finance · Anuphan</p>
+              <h1 className="text-base font-semibold tracking-tight">PRONEXIA · Design System Workbench</h1>
+              <p className="text-xs text-[var(--px-muted)]">15 Categories · Workspace Light · Workspace Dark · Semantic Finance · Anuphan</p>
             </div>
           </div>
           <DsBadge tone={statusTone(active.status)}>{active.status}</DsBadge>

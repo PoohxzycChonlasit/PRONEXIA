@@ -74,6 +74,125 @@
   --px-type-metric: clamp(1.85rem, 3.2vw, 2.75rem);
 }
 
+/* Workspace defaults to the existing A/D/E light material neutrals. Home keeps its scoped palette. */
+.px-ws-shell {
+  color-scheme: light;
+  --px-graphite: #111312;
+  --px-citron: #d8f675;
+  --px-citron-hover: #c8e85d;
+  --px-on-forest: #ffffff;
+  --px-forest-hover: #214a37;
+  --px-on-negative: #ffffff;
+  --px-backdrop: rgb(17 19 18 / 0.56);
+  --px-canvas: #eae8e3;
+  --px-surface: #f3f2ee;
+  --px-surface-raised: #ffffff;
+  --px-border: rgb(82 82 91 / 0.22);
+  --px-border-strong: #52525b;
+  --px-control-border: #52525b;
+  --px-ink: #111312;
+  --px-text: #3b403d;
+  --px-muted: #52525b;
+  --px-forest: #2e5c47;
+  --px-focus: #145d7c;
+  --px-active-border: rgb(46 92 71 / 0.32);
+  --px-active-surface: rgb(46 92 71 / 0.08);
+  --px-active-text: #2e5c47;
+  --px-glass-bg: rgb(243 242 238 / 0.96);
+  --px-glass-bg-blur: rgb(243 242 238 / 0.78);
+  --px-glass-border: rgb(17 19 18 / 0.18);
+  --px-glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.88);
+
+  /* Approved series colors remain marks; these darker variants carry text. */
+  --px-revenue: #1fb8f9;
+  --px-revenue-text: #145984;
+  --px-revenue-surface: rgb(31 184 249 / 0.12);
+  --px-profit: #22c55e;
+  --px-profit-text: #176038;
+  --px-profit-surface: rgb(34 197 94 / 0.12);
+  --px-profit-soft: rgb(23 96 56 / 0.1);
+  --px-cost: #f9851f;
+  --px-cost-text: #84450a;
+  --px-cost-surface: rgb(249 133 31 / 0.12);
+  --px-inventory: #7127f1;
+  --px-inventory-text: #56407d;
+  --px-inventory-surface: rgb(113 39 241 / 0.1);
+  --px-negative: #f42547;
+  --px-negative-text: #9f2632;
+  --px-negative-surface: rgb(244 37 71 / 0.1);
+  --px-negative-soft: rgb(159 38 50 / 0.1);
+  --px-danger-surface: rgb(244 37 71 / 0.1);
+  --px-unknown: #52525b;
+  --px-unknown-text: #52525b;
+  --px-unknown-surface: rgb(82 82 91 / 0.1);
+}
+
+html[data-workspace-theme="dark"] .px-ws-shell {
+  color-scheme: dark;
+  --px-graphite: #0b0b0c;
+  --px-citron: #d8f675;
+  --px-citron-hover: #cef230;
+  --px-on-forest: #052e16;
+  --px-forest-hover: #16a34a;
+  --px-on-negative: #ffffff;
+  --px-backdrop: rgb(0 0 0 / 0.68);
+  --px-canvas: #0b0b0c;
+  --px-surface: #111113;
+  --px-surface-raised: #19191d;
+  --px-border: #29292e;
+  --px-border-strong: #71717a;
+  --px-control-border: #71717a;
+  --px-ink: #f5f5f5;
+  --px-text: #e4e4e7;
+  --px-muted: #a1a1aa;
+  --px-forest: #22c55e;
+  --px-focus: #d8f675;
+  --px-active-border: rgb(216 246 117 / 0.24);
+  --px-active-surface: rgb(216 246 117 / 0.08);
+  --px-active-text: #d8f675;
+  --px-glass-bg: rgb(17 17 19 / 0.94);
+  --px-glass-bg-blur: rgb(17 17 19 / 0.72);
+  --px-glass-border: rgb(245 245 245 / 0.14);
+  --px-glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.12);
+
+  --px-revenue: #1fb8f9;
+  --px-revenue-text: #93c5fd;
+  --px-revenue-surface: rgb(31 184 249 / 0.16);
+  --px-profit: #22c55e;
+  --px-profit-text: #86efac;
+  --px-profit-surface: rgb(34 197 94 / 0.14);
+  --px-profit-soft: rgb(34 197 94 / 0.14);
+  --px-cost: #f9851f;
+  --px-cost-text: #fdba74;
+  --px-cost-surface: rgb(249 133 31 / 0.16);
+  --px-inventory: #7127f1;
+  --px-inventory-text: #c4b5fd;
+  --px-inventory-surface: rgb(113 39 241 / 0.18);
+  --px-negative: #f42547;
+  --px-negative-text: #fda4af;
+  --px-negative-surface: rgb(244 37 71 / 0.16);
+  --px-negative-soft: rgb(244 37 71 / 0.16);
+  --px-danger-surface: rgb(244 37 71 / 0.16);
+  --px-unknown: #94a3b8;
+  --px-unknown-text: #cbd5e1;
+  --px-unknown-surface: rgb(148 163 184 / 0.14);
+}
+
+.px-ws-shell .pxMaterialScope {
+  --mat-canvas: var(--px-canvas);
+  --mat-canvas-light: var(--px-surface-raised);
+  --mat-ink: var(--px-ink);
+  --mat-ink-secondary: var(--px-text);
+  --mat-ink-muted: var(--px-muted);
+  --mat-focus-ring: var(--px-focus);
+  --mat-contrast-bg: var(--px-graphite);
+  --mat-revenue: var(--px-revenue);
+  --mat-cost: var(--px-cost);
+  --mat-profit: var(--px-profit);
+  --mat-inventory: var(--px-inventory);
+  --mat-negative: var(--px-negative);
+}
+
 /* Home inherits the unified dark monochrome palette. */
 .home-world {
   color-scheme: dark;
@@ -174,9 +293,7 @@
   }
 }
 
-html {
-  color-scheme: dark;
-}
+html { color-scheme: light; }
 
 body {
   min-height: 100vh;

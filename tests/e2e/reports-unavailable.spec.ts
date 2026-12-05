@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-const BASE_URL = "http://127.0.0.1:3000";
+const BASE_URL = process.env.APP_ORIGIN ?? "http://127.0.0.1:3000";
 const DECISION_LAB_URL = `${BASE_URL}/decision-lab`;
 
 test("Reports fail closed without database; evaluation stays available and save retries keep the same intent", async ({ page }) => {

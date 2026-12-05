@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import type {
-  ProductListResponse,
-  ProductRecord,
-  ProductSortField,
-  ProductStatusFilter,
-  SortDirection,
+import {
+  ProductListResponseSchema,
+  type ProductListResponse,
+  type ProductRecord,
+  type ProductSortField,
+  type ProductStatusFilter,
+  type SortDirection,
 } from "@pronexia/contracts";
 import { formatSatangInput, parseThbToSatangString } from "../../../lib/format";
 import { useDraftTransfer } from "../../../components/DraftTransfer";
@@ -29,6 +30,8 @@ export function ProductsPageClient() {
   const [cursorStack, setCursorStack] = useState<Array<string | null>>([null]);
   const [pageSize, setPageSize] = useState<10 | 20 | 50>(10);
   const [loading, setLoading] = useState(true);
+  const [catalogLoaded, setCatalogLoaded] = useState(false);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [uncertainOutcome, setUncertainOutcome] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -58,6 +61,10 @@ export function ProductsPageClient() {
 
   const requestSeq = useRef(0);
   const pendingCreateIdRef = useRef<string | null>(null);
+  const failedCatalogRequestRef = useRef<{
+    cursor: string | null;
+    transition: "reset" | "next" | "prev";
+  } | null>(null);
 
   const loadProducts = useCallback(
     async (
@@ -66,7 +73,8 @@ export function ProductsPageClient() {
     ) => {
       const seq = ++requestSeq.current;
       setLoading(true);
-      setError(null);
+      setCatalogError(null);
+      failedCatalogRequestRef.current = null;
       try {
         const params = new URLSearchParams({
           status: statusFilter,
@@ -80,12 +88,22 @@ export function ProductsPageClient() {
         const json = await res.json();
         if (seq !== requestSeq.current) return;
         if (!res.ok) {
-          setError(json?.error?.message ?? "ไม่สามารถโหลดรายการสินค้าได้");
+          setCatalogError(json?.error?.message ?? "ไม่สามารถโหลดรายการสินค้าได้");
+          failedCatalogRequestRef.current = { cursor, transition };
           return;
         }
-        const data = json as ProductListResponse;
+        const parsed = ProductListResponseSchema.safeParse(json);
+        if (!parsed.success) {
+          setCatalogError("รูปแบบข้อมูลรายการสินค้าจากคลังไม่ถูกต้อง");
+          failedCatalogRequestRef.current = { cursor, transition };
+          return;
+        }
+        const data: ProductListResponse = parsed.data;
         setItems(data.items);
         setNextCursor(data.nextCursor);
+        setCatalogLoaded(true);
+        setError(null);
+        failedCatalogRequestRef.current = null;
         if (transition === "reset") {
           setCursorStack([null]);
         } else if (transition === "next") {
@@ -95,7 +113,10 @@ export function ProductsPageClient() {
         }
         setUncertainOutcome(false);
       } catch {
-        if (seq === requestSeq.current) setError("ไม่สามารถเชื่อมต่อคลังสินค้าได้");
+        if (seq === requestSeq.current) {
+          setCatalogError("ไม่สามารถเชื่อมต่อคลังสินค้าได้");
+          failedCatalogRequestRef.current = { cursor, transition };
+        }
       } finally {
         if (seq === requestSeq.current) setLoading(false);
       }
@@ -269,7 +290,7 @@ export function ProductsPageClient() {
         <div className="space-y-2">
           <DsNotice tone="danger">{error}</DsNotice>
           {uncertainOutcome && (
-            <DsButton type="button" variant="secondary" onClick={() => void loadProducts()}>
+            <DsButton type="button" variant="secondary" onClick={() => void loadProducts()} className="min-h-11 md:min-h-8">
               ตรวจสอบสถานะจริงจากคลังสินค้า
             </DsButton>
           )}
@@ -289,10 +310,11 @@ export function ProductsPageClient() {
             data-testid="products-analytics-toggle"
             aria-expanded={analyticsOpen}
             onClick={() => setAnalyticsOpen((open) => !open)}
+            className="min-h-11 md:min-h-7"
           >
             {analyticsOpen ? "ซ่อน Catalog Analytics" : "Catalog Analytics (หน้าปัจจุบัน)"}
           </DsButton>
-          <DsButton type="button" variant="citron" size="sm" onClick={openCreate}>
+          <DsButton type="button" variant="citron" size="sm" onClick={openCreate} className="min-h-11 md:min-h-7">
             เพิ่มสินค้าใหม่
           </DsButton>
         </div>
@@ -312,6 +334,12 @@ export function ProductsPageClient() {
           <ProductTable
             items={items}
             loading={loading}
+            catalogLoaded={catalogLoaded}
+            catalogError={catalogError}
+            onRetryLoad={() => {
+              const failedRequest = failedCatalogRequestRef.current;
+              void loadProducts(failedRequest?.cursor ?? null, failedRequest?.transition ?? "reset");
+            }}
             pageNumber={cursorStack.length}
             hasPrev={cursorStack.length > 1}
             hasNext={Boolean(nextCursor)}
@@ -320,7 +348,6 @@ export function ProductsPageClient() {
             statusFilter={statusFilter}
             sortBy={sortBy}
             sortOrder={sortOrder}
-            transferModes={transferModes}
             onSearchChange={setSearch}
             onStatusFilterChange={setStatusFilter}
             onSortChange={(f, o) => {
@@ -328,9 +355,6 @@ export function ProductsPageClient() {
               setSortOrder(o);
             }}
             onPageSizeChange={setPageSize}
-            onTransferModeChange={(productId, mode) =>
-              setTransferModes((prev) => ({ ...prev, [productId]: mode }))
-            }
             onEdit={startEdit}
             onArchive={setArchiveTarget}
             onTransfer={requestTransfer}
@@ -357,12 +381,31 @@ export function ProductsPageClient() {
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--px-forest)]">PRODUCT INSPECTOR</p>
           <h2 className="mt-0.5 text-sm font-semibold text-[var(--px-ink)]">รายละเอียดสินค้าที่เลือก</h2>
           {items.length === 0 ? (
-            <p className="mt-3 text-xs leading-5 text-[var(--px-muted)]">ยังไม่มีสินค้าที่ตรงเงื่อนไขในหน้านี้</p>
+            <p className="mt-3 text-xs leading-5 text-[var(--px-muted)]">
+              {loading
+                ? "กำลังโหลดรายละเอียดสินค้าจากคลังสินค้า..."
+                : catalogError
+                  ? "ไม่สามารถแสดงรายละเอียดสินค้าได้ เนื่องจากโหลดคลังสินค้าไม่สำเร็จ"
+                  : !catalogLoaded
+                    ? "กำลังโหลดรายละเอียดสินค้าจากคลังสินค้า..."
+                    : "ยังไม่มีสินค้าที่ตรงเงื่อนไขในหน้านี้"}
+            </p>
           ) : (
             (() => {
               const activeProduct = items.find((i) => i.id === selectedProductId) ?? items[0]!;
               return (
                 <div className="mt-3 space-y-3" data-selected-product-id={activeProduct.id}>
+                  {(catalogError || (loading && catalogLoaded)) && (
+                    <p
+                      data-testid="products-inspector-refresh-warning"
+                      role="status"
+                      className="rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-2 text-xs leading-5 text-[var(--px-muted)]"
+                    >
+                      {catalogError
+                        ? "กำลังแสดงรายละเอียดจากการโหลดครั้งก่อน เนื่องจากโหลดข้อมูลล่าสุดไม่สำเร็จ"
+                        : "กำลังโหลดข้อมูลล่าสุด รายละเอียดนี้เป็นข้อมูลจากการโหลดครั้งก่อน"}
+                    </p>
+                  )}
                   <div className="rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-3">
                     <p data-testid="inspector-product-sku" className="font-mono text-[11px] text-[var(--px-muted)]">{activeProduct.sku}</p>
                     <p data-testid="inspector-product-name" className="mt-0.5 text-sm font-semibold text-[var(--px-ink)]">{activeProduct.name}</p>
@@ -395,7 +438,7 @@ export function ProductsPageClient() {
                         aria-label={`เลือกโหมดสำหรับ ${activeProduct.sku}`}
                         value={transferModes[activeProduct.id] ?? "ANALYSIS"}
                         onChange={(e) => setTransferModes((prev) => ({ ...prev, [activeProduct.id]: e.target.value as ProductTransferMode }))}
-                        className="mt-1 min-h-9 w-full rounded-lg border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-xs text-[var(--px-ink)]"
+                        className="mt-1 min-h-11 w-full rounded-lg border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-xs text-[var(--px-ink)] md:min-h-9"
                       >
                         {PRODUCT_TRANSFER_MODES.map((m) => (
                           <option key={m.value} value={m.value}>
@@ -409,7 +452,7 @@ export function ProductsPageClient() {
                       variant="citron"
                       size="sm"
                       onClick={() => requestTransfer(activeProduct)}
-                      className="w-full justify-center"
+                      className="min-h-11 w-full justify-center md:min-h-7"
                     >
                       ส่งไปวิเคราะห์ใน Decision Lab
                     </DsButton>
@@ -420,7 +463,7 @@ export function ProductsPageClient() {
                           variant="secondary"
                           size="sm"
                           onClick={() => startEdit(activeProduct)}
-                          className="w-full justify-center"
+                          className="min-h-11 w-full justify-center md:min-h-7"
                         >
                           แก้ไขสินค้านี้
                         </DsButton>
@@ -429,7 +472,7 @@ export function ProductsPageClient() {
                           variant="ghost"
                           size="sm"
                           onClick={() => setArchiveTarget(activeProduct)}
-                          className="w-full justify-center"
+                          className="min-h-11 w-full justify-center md:min-h-7"
                         >
                           เก็บถาวร
                         </DsButton>
@@ -485,10 +528,10 @@ export function ProductsPageClient() {
               การเก็บถาวรจะปิดการใช้งานสินค้านี้ในรายการปกติ แต่รายงานที่บันทึกไว้เดิมจะยังคงอยู่ครบถ้วน
             </p>
             <div className="mt-4 flex justify-end gap-2">
-              <DsButton type="button" variant="secondary" onClick={() => setArchiveTarget(null)}>
+              <DsButton type="button" variant="secondary" onClick={() => setArchiveTarget(null)} className="min-h-11 md:min-h-8">
                 ยกเลิก
               </DsButton>
-              <DsButton type="button" onClick={() => void confirmArchive()}>
+              <DsButton type="button" onClick={() => void confirmArchive()} className="min-h-11 md:min-h-8">
                 ยืนยันเก็บถาวร
               </DsButton>
             </div>
@@ -508,11 +551,12 @@ export function ProductsPageClient() {
               คุณมีข้อมูลที่แก้ไขค้างอยู่ใน Decision Lab การส่งสินค้า {pendingTransfer.product.sku} จะแทนที่แบบร่างเดิม
             </p>
             <div className="mt-4 flex justify-end gap-2">
-              <DsButton type="button" variant="secondary" onClick={() => setPendingTransfer(null)}>
+              <DsButton type="button" variant="secondary" onClick={() => setPendingTransfer(null)} className="min-h-11 md:min-h-8">
                 ยกเลิก
               </DsButton>
               <DsButton
                 type="button"
+                className="min-h-11 md:min-h-8"
                 onClick={() => {
                   transferInput(buildProductTransferInput(pendingTransfer.product, pendingTransfer.mode));
                   setPendingTransfer(null);

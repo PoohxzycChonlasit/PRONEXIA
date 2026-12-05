@@ -77,7 +77,8 @@ export function SensitivityPanel({
   active: boolean;
   initialInput?: SensitivityDraftInput;
 }) {
-  const { setDraftDirty, transferRevision, getRetainedPanel, setRetainedPanel } = useDraftTransfer();
+  const { setDraftDirty, pendingSave, transferRevision, getRetainedPanel, setRetainedPanel } = useDraftTransfer();
+  const saveInFlight = pendingSave?.status === "SAVING";
   const retained = getRetainedPanel<RetainedSensitivityState>("SENSITIVITY");
   const mountRevisionRef = useRef(transferRevision);
 
@@ -118,6 +119,7 @@ export function SensitivityPanel({
   }
 
   function applyDemo() {
+    if (saveInFlight) return;
     setUnitPrice("2000");
     setUnitCost("1300");
     setQuantity("100");
@@ -238,6 +240,7 @@ export function SensitivityPanel({
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
+    if (saveInFlight) return;
     const input = buildInput();
     if (!input) return;
     setValidationError(null);
@@ -250,9 +253,11 @@ export function SensitivityPanel({
   return (
     <section aria-label="วิเคราะห์ความอ่อนไหว" hidden={!active} className="grid min-w-0 items-start gap-2.5 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_340px]">
       <form onSubmit={onSubmit} className="min-w-0 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-2.5 shadow-xs lg:order-2 [@media(min-width:1024px)_and_(min-height:680px)]:sticky [@media(min-width:1024px)_and_(min-height:680px)]:top-2">
+        <fieldset disabled={saveInFlight} className="m-0 min-w-0 border-0 p-0">
+        <legend className="sr-only">ข้อมูลวิเคราะห์ความอ่อนไหว</legend>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-[var(--px-ink)]">วิเคราะห์ความอ่อนไหว (F10)</h2>
-          <DsButton type="button" variant="secondary" size="sm" disabled={false} onClick={applyDemo} className="min-h-8 rounded-md px-2.5 py-1 text-xs">
+          <DsButton type="button" variant="secondary" size="sm" disabled={saveInFlight} onClick={applyDemo} className="min-h-8 rounded-md px-2.5 py-1 text-xs">
             ใส่ข้อมูลสังเคราะห์ F10
           </DsButton>
         </div>
@@ -268,7 +273,7 @@ export function SensitivityPanel({
             id="sensitivity-product-label"
             label="ชื่อสินค้า / บริบท"
             value={productLabel}
-            disabled={false}
+            disabled={saveInFlight}
             onChange={(e) => { setProductLabel(e.target.value); markEdited(); }}
           />
           <div className="grid grid-cols-2 gap-3">
@@ -276,14 +281,14 @@ export function SensitivityPanel({
               id="sensitivity-price"
               label="ราคาขายฐาน (THB)"
               value={unitPrice}
-              disabled={false}
+              disabled={saveInFlight}
               onChange={(e) => { setUnitPrice(e.target.value); markEdited(); }}
             />
             <DsInput
               id="sensitivity-cost"
               label="ต้นทุนฐาน (THB)"
               value={unitCost}
-              disabled={false}
+              disabled={saveInFlight}
               onChange={(e) => { setUnitCost(e.target.value); markEdited(); }}
             />
           </div>
@@ -291,7 +296,7 @@ export function SensitivityPanel({
             id="sensitivity-horizon"
             label="ช่วงเวลาวิเคราะห์ (1–366 วัน)"
             value={horizonDays}
-            disabled={false}
+            disabled={saveInFlight}
             onChange={(e) => { setHorizonDays(e.target.value); markEdited(); }}
           />
           <div className="grid grid-cols-2 gap-3">
@@ -299,14 +304,14 @@ export function SensitivityPanel({
               id="sensitivity-quantity"
               label="จำนวนขายฐานรวมในช่วงเวลาที่เลือก (ชิ้น)"
               value={quantity}
-              disabled={false}
+              disabled={saveInFlight}
               onChange={(e) => { setQuantity(e.target.value); markEdited(); }}
             />
             <DsInput
               id="sensitivity-stock"
               label="สต็อกพร้อมขาย (เว้นว่าง=ไม่ทราบ)"
               value={stock}
-              disabled={false}
+              disabled={saveInFlight}
               onChange={(e) => { setStock(e.target.value); if (e.target.value.trim() === "") setStockCompatible(false); markEdited(); }}
             />
           </div>
@@ -315,6 +320,7 @@ export function SensitivityPanel({
               <input
                 id="sensitivity-stock-compatible"
                 type="checkbox"
+                disabled={saveInFlight}
                 checked={stockCompatible}
                 onChange={(e) => { setStockCompatible(e.target.checked); markEdited(); }}
               />
@@ -329,7 +335,7 @@ export function SensitivityPanel({
             <select
               id="sensitivity-axis"
               value={axis}
-              disabled={false}
+              disabled={saveInFlight}
               onChange={(e) => { setAxis(e.target.value as SensitivityAxis); markEdited(); }}
               className="mt-1 w-full rounded-lg border border-[var(--px-border-strong)] bg-[var(--px-surface)] px-3 py-2 text-sm text-[var(--px-ink)]"
             >
@@ -343,7 +349,7 @@ export function SensitivityPanel({
             id="sensitivity-sweep"
             label="ค่าทดสอบ 3–21 จุด เรียงจากน้อยไปมาก (คั่นด้วย , และต้องมีค่าฐาน)"
             value={sweepText}
-            disabled={false}
+            disabled={saveInFlight}
             onChange={(e) => { setSweepText(e.target.value); markEdited(); }}
           />
 
@@ -351,7 +357,7 @@ export function SensitivityPanel({
             id="sensitivity-target"
             label="เป้ากำไรขั้นต้นขั้นต่ำ (THB, เว้นว่างหากไม่กำหนด)"
             value={targetProfit}
-            disabled={false}
+            disabled={saveInFlight}
             onChange={(e) => { setTargetProfit(e.target.value); markEdited(); }}
           />
         </div>
@@ -363,10 +369,11 @@ export function SensitivityPanel({
         )}
 
         <div className="mt-4">
-          <DsButton type="submit" disabled={lifecycle.loading} className="w-full">
+          <DsButton type="submit" disabled={lifecycle.loading || saveInFlight} className="w-full">
             {lifecycle.loading ? "กำลังคำนวณ..." : "คำนวณความอ่อนไหว"}
           </DsButton>
         </div>
+        </fieldset>
       </form>
 
       <div className="min-w-0 space-y-4">
@@ -482,16 +489,16 @@ export function SensitivityPanel({
               )}
             </div>
 
-            <ReportSaveControl
-              envelope={envelope}
-              canSave={Boolean(result) && !lifecycle.loading}
-              idPrefix="sensitivity"
-              onEvaluationMismatch={(requestId) => {
-                if (envelope?.requestId === requestId) lifecycle.invalidateDraft();
-              }}
-            />
           </div>
         )}
+        <ReportSaveControl
+          envelope={envelope}
+          canSave={Boolean(result) && !lifecycle.loading}
+          idPrefix="sensitivity"
+          onEvaluationMismatch={(requestId) => {
+            if (envelope?.requestId === requestId) lifecycle.invalidateDraft();
+          }}
+        />
       </div>
     </section>
   );

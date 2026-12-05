@@ -7,12 +7,14 @@ import type {
   SortDirection,
 } from "@pronexia/contracts";
 import { formatSatangToThb } from "../../../lib/format";
-import { DsBadge, DsButton, DsInput, DsProductThumbnail } from "../../../ui";
-import { PRODUCT_TRANSFER_MODES, type ProductTransferMode } from "../model/product-transfer";
+import { DsBadge, DsButton, DsInput, DsProductThumbnail, DsSkeleton } from "../../../ui";
 
 type ProductTableProps = {
   items: ProductRecord[];
   loading: boolean;
+  catalogLoaded: boolean;
+  catalogError: string | null;
+  onRetryLoad: () => void;
   pageNumber: number;
   hasPrev: boolean;
   hasNext: boolean;
@@ -21,12 +23,10 @@ type ProductTableProps = {
   statusFilter: ProductStatusFilter;
   sortBy: ProductSortField;
   sortOrder: SortDirection;
-  transferModes: Record<string, ProductTransferMode>;
   onSearchChange: (value: string) => void;
   onStatusFilterChange: (value: ProductStatusFilter) => void;
   onSortChange: (sortBy: ProductSortField, sortOrder: SortDirection) => void;
   onPageSizeChange: (size: 10 | 20 | 50) => void;
-  onTransferModeChange: (productId: string, mode: ProductTransferMode) => void;
   onEdit: (product: ProductRecord) => void;
   onArchive: (product: ProductRecord) => void;
   onTransfer: (product: ProductRecord) => void;
@@ -39,6 +39,9 @@ type ProductTableProps = {
 export function ProductTable({
   items,
   loading,
+  catalogLoaded,
+  catalogError,
+  onRetryLoad,
   pageNumber,
   hasPrev,
   hasNext,
@@ -47,12 +50,10 @@ export function ProductTable({
   statusFilter,
   sortBy,
   sortOrder,
-  transferModes,
   onSearchChange,
   onStatusFilterChange,
   onSortChange,
   onPageSizeChange,
-  onTransferModeChange,
   onEdit,
   onArchive,
   onTransfer,
@@ -61,6 +62,8 @@ export function ProductTable({
   onPrevPage,
   onNextPage,
 }: ProductTableProps) {
+  const showInitialLoading = items.length === 0 && !catalogError && (loading || !catalogLoaded);
+
   return (
     <section
       aria-label="รายการสินค้า"
@@ -73,6 +76,7 @@ export function ProductTable({
             label="ค้นหา (SKU / ชื่อ / หมวดหมู่)"
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
+            className="min-h-11 md:min-h-0"
           />
         </div>
         <div>
@@ -83,7 +87,7 @@ export function ProductTable({
             id="product-status-filter"
             value={statusFilter}
             onChange={(e) => onStatusFilterChange(e.target.value as ProductStatusFilter)}
-            className="mt-1 min-h-10 rounded-lg border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-xs text-[var(--px-ink)]"
+            className="mt-1 min-h-11 rounded-lg border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-xs text-[var(--px-ink)] md:min-h-10"
           >
             <option value="ACTIVE">ใช้งานอยู่ (ACTIVE)</option>
             <option value="ARCHIVED">เก็บถาวร (ARCHIVED)</option>
@@ -101,7 +105,7 @@ export function ProductTable({
               const [f, o] = e.target.value.split(":") as [ProductSortField, SortDirection];
               onSortChange(f, o);
             }}
-            className="mt-1 min-h-10 rounded-lg border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-xs text-[var(--px-ink)]"
+            className="mt-1 min-h-11 rounded-lg border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-xs text-[var(--px-ink)] md:min-h-10"
           >
             <option value="updatedAt:desc">อัปเดตล่าสุด</option>
             <option value="sku:asc">SKU (A-Z)</option>
@@ -117,7 +121,7 @@ export function ProductTable({
             id="product-page-size"
             value={String(pageSize)}
             onChange={(e) => onPageSizeChange(Number(e.target.value) as 10 | 20 | 50)}
-            className="mt-1 min-h-10 rounded-lg border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-xs text-[var(--px-ink)]"
+            className="mt-1 min-h-11 rounded-lg border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-xs text-[var(--px-ink)] md:min-h-10"
           >
             <option value="10">10 รายการ</option>
             <option value="20">20 รายการ</option>
@@ -125,6 +129,34 @@ export function ProductTable({
           </select>
         </div>
       </div>
+
+      {catalogError && (
+        <div
+          data-testid="products-load-error"
+          role="alert"
+          className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-3 py-2 text-sm text-[var(--px-negative-text)]"
+        >
+          <div className="min-w-0 flex-1">
+            <p className="font-medium">โหลดรายการสินค้าไม่สำเร็จ กรุณาลองอีกครั้ง</p>
+            <p data-testid="products-load-error-detail" className="break-words text-xs">
+              รายละเอียดจากระบบ: {catalogError}
+            </p>
+            {items.length > 0 && (
+              <p className="mt-1 text-xs">กำลังแสดงรายการจากการโหลดครั้งก่อน</p>
+            )}
+          </div>
+          <DsButton
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="min-h-11 md:min-h-7"
+            disabled={loading}
+            onClick={onRetryLoad}
+          >
+            ลองโหลดรายการสินค้าอีกครั้ง
+          </DsButton>
+        </div>
+      )}
 
       {items.length > 0 && (
         <div
@@ -148,13 +180,77 @@ export function ProductTable({
         </div>
       )}
 
-      <div className="mt-2.5 min-w-0">
-        {loading && items.length === 0 ? (
-          <p className="py-6 text-sm text-[var(--px-muted)]">กำลังโหลดรายการสินค้า...</p>
-        ) : items.length === 0 ? (
+      <div className="mt-2.5 min-w-0" data-testid="products-list-region" aria-busy={loading}>
+        {showInitialLoading ? (
+          <div
+            data-testid="products-loading-state"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            className="py-2"
+          >
+            <span className="sr-only">กำลังโหลดรายการสินค้า...</span>
+            <div aria-hidden="true">
+              <div className="space-y-2 md:hidden">
+                {Array.from({ length: 3 }, (_, index) => (
+                  <div
+                    key={index}
+                    className="rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)]/60 p-2.5"
+                  >
+                    <div className="flex items-center gap-2">
+                      <DsSkeleton className="size-9 shrink-0 rounded-full" />
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <DsSkeleton className="h-3 w-1/3" />
+                        <DsSkeleton className="h-4 w-2/3" />
+                      </div>
+                      <DsSkeleton className="h-5 w-14 shrink-0 rounded-full" />
+                    </div>
+                    <div className="mt-2 grid grid-cols-2 gap-2 border-t border-[var(--px-border)]/70 pt-2">
+                      <div className="space-y-1">
+                        <DsSkeleton className="h-3 w-16" />
+                        <DsSkeleton className="h-4 w-24" />
+                      </div>
+                      <div className="space-y-1">
+                        <DsSkeleton className="h-3 w-16" />
+                        <DsSkeleton className="h-4 w-24" />
+                      </div>
+                    </div>
+                    <div className="mt-2 flex gap-1.5 border-t border-[var(--px-border)]/70 pt-2">
+                      <DsSkeleton className="h-11 min-w-0 flex-1" />
+                      <DsSkeleton className="h-11 w-16" />
+                      <DsSkeleton className="h-11 w-20" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="hidden overflow-hidden rounded-lg border border-[var(--px-border)] md:block">
+                <div className="min-w-[640px]">
+                  {Array.from({ length: 4 }, (_, rowIndex) => (
+                    <div
+                      key={rowIndex}
+                      className="grid grid-cols-6 items-center gap-3 border-b border-[var(--px-border)] px-2 py-2.5"
+                    >
+                      <DsSkeleton className="h-3 w-14" />
+                      <DsSkeleton className="h-4 w-3/4" />
+                      <DsSkeleton className="h-4 w-20" />
+                      <DsSkeleton className="h-4 w-16" />
+                      <DsSkeleton className="h-5 w-12 rounded-full" />
+                      <DsSkeleton className="h-7 w-24" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : catalogError && items.length === 0 ? null : items.length === 0 ? (
           <p className="py-6 text-sm text-[var(--px-muted)]">ไม่พบรายการสินค้าที่ตรงกับเงื่อนไข</p>
         ) : (
           <>
+          {loading && (
+            <p role="status" className="mb-2 text-xs text-[var(--px-muted)]">
+              กำลังอัปเดตรายการสินค้า...
+            </p>
+          )}
           {/* Mobile responsive product cards (zero horizontal scroll) */}
           <div className="space-y-2 md:hidden">
             {items.map((item) => {
@@ -163,7 +259,7 @@ export function ProductTable({
                 <article
                   key={item.id}
                   data-selected={isSelected ? "true" : "false"}
-                  className={`rounded-lg border p-2.5 text-xs ${isSelected ? "border-[#d8f67555] bg-[#d8f6750b]" : "border-[var(--px-border)] bg-[var(--px-surface-raised)]/60"}`}
+                  className={`min-w-0 rounded-lg border p-2.5 text-xs ${isSelected ? "border-[#d8f67555] bg-[#d8f6750b]" : "border-[var(--px-border)] bg-[var(--px-surface-raised)]/60"}`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <button
@@ -171,7 +267,7 @@ export function ProductTable({
                       aria-pressed={isSelected}
                       aria-label={`ตรวจสอบสินค้า ${item.name}`}
                       onClick={() => onSelectProduct?.(item.id)}
-                      className="flex min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]"
+                      className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)] md:min-h-0"
                     >
                       <DsProductThumbnail sku={item.sku} name={item.name} category={item.category} />
                       <div className="min-w-0">
@@ -193,15 +289,15 @@ export function ProductTable({
                     </div>
                   </dl>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-[var(--px-border)]/70 pt-2">
-                    <DsButton type="button" size="sm" variant="citron" onClick={() => onTransfer(item)} className="flex-1 justify-center">
+                    <DsButton type="button" size="sm" variant="citron" onClick={() => onTransfer(item)} className="min-h-11 min-w-0 flex-1 justify-center md:min-h-7">
                       ส่งไปวิเคราะห์
                     </DsButton>
                     {!item.archivedAt && (
                       <>
-                        <DsButton type="button" size="sm" variant="secondary" onClick={() => onEdit(item)}>
+                        <DsButton type="button" size="sm" variant="secondary" onClick={() => onEdit(item)} className="min-h-11 px-3 md:min-h-7 md:px-2">
                           แก้ไข
                         </DsButton>
-                        <DsButton type="button" size="sm" variant="ghost" onClick={() => onArchive(item)}>
+                        <DsButton type="button" size="sm" variant="ghost" onClick={() => onArchive(item)} className="min-h-11 px-3 md:min-h-7 md:px-2">
                           เก็บถาวร
                         </DsButton>
                       </>
@@ -295,10 +391,10 @@ export function ProductTable({
           หน้า {pageNumber} · แสดง {items.length} รายการ
         </span>
         <div className="flex items-center gap-2">
-          <DsButton type="button" size="sm" variant="secondary" disabled={!hasPrev || loading} onClick={onPrevPage}>
+          <DsButton type="button" size="sm" variant="secondary" disabled={!hasPrev || loading} onClick={onPrevPage} className="min-h-11 md:min-h-7">
             ก่อนหน้า
           </DsButton>
-          <DsButton type="button" size="sm" variant="secondary" disabled={!hasNext || loading} onClick={onNextPage}>
+          <DsButton type="button" size="sm" variant="secondary" disabled={!hasNext || loading} onClick={onNextPage} className="min-h-11 md:min-h-7">
             ถัดไป
           </DsButton>
         </div>

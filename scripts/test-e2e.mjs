@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { access, readdir } from "node:fs/promises";
 import { once } from "node:events";
 import net from "node:net";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { resolveMandatoryE2eSpecs } from "./e2e-spec-manifest.mjs";
@@ -29,6 +30,17 @@ for (const candidate of browserCandidates) {
   } catch {}
 }
 if (!browserExecutable) throw new Error("E2E run refused: no installed Chrome executable was found; browser downloads are not performed by this runner");
+
+const frontendPort = 3000;
+const backendPort = 3001;
+
+const frontendRoot = resolve(root, "apps/frontend");
+const configuredDistDir = process.env.PRONEXIA_NEXT_DIST_DIR?.trim() || ".next";
+const frontendDistRoot = resolve(frontendRoot, configuredDistDir);
+const relativeDistRoot = relative(frontendRoot, frontendDistRoot);
+if (isAbsolute(configuredDistDir) || relativeDistRoot === ".." || relativeDistRoot.startsWith(`..${sep}`)) {
+  throw new Error("E2E run refused: PRONEXIA_NEXT_DIST_DIR must stay inside apps/frontend");
+}
 
 async function verifiedTestDatabaseUrl() {
   const raw = process.env.TEST_DATABASE_URL;
@@ -82,17 +94,18 @@ async function waitFor(url, child, label) {
   throw new Error(`${label} did not become ready within 30 seconds`);
 }
 
-await assertPortFree(3000);
-await assertPortFree(3001);
+await assertPortFree(frontendPort);
+await assertPortFree(backendPort);
 
 const testDatabaseUrl = useTestDatabase ? await verifiedTestDatabaseUrl() : "";
 
 const serviceEnv = {
   ...process.env,
-  APP_ORIGIN: "http://127.0.0.1:3000",
+  APP_ORIGIN: `http://127.0.0.1:${frontendPort}`,
+  PLAYWRIGHT_BASE_URL: `http://127.0.0.1:${frontendPort}`,
   BACKEND_HOST: "127.0.0.1",
-  BACKEND_PORT: "3001",
-  BACKEND_URL: "http://127.0.0.1:3001",
+  BACKEND_PORT: String(backendPort),
+  BACKEND_URL: `http://127.0.0.1:${backendPort}`,
   INTERNAL_API_SECRET: secret,
   DATABASE_URL: testDatabaseUrl,
   MIGRATION_DATABASE_URL: "",
@@ -110,7 +123,7 @@ const frontendEnv = {
 const backendEntry = fileURLToPath(new URL("../apps/backend/dist/src/main.js", import.meta.url));
 try {
   await access(backendEntry);
-  await access(fileURLToPath(new URL("../apps/frontend/.next/BUILD_ID", import.meta.url)));
+  await access(resolve(frontendDistRoot, "BUILD_ID"));
 } catch {
   throw new Error("E2E run refused: run npm run build before starting browser verification");
 }
@@ -119,7 +132,7 @@ const backend = spawn(process.execPath, [backendEntry], {
 });
 let frontend;
 try {
-  await waitFor("http://127.0.0.1:3001/api/v1/health", backend, "Backend");
+  await waitFor(`http://127.0.0.1:${backendPort}/api/v1/health`, backend, "Backend");
   frontend = spawn(process.execPath, [
     "node_modules/next/dist/bin/next",
     "start",
@@ -127,9 +140,9 @@ try {
     "--hostname",
     "127.0.0.1",
     "--port",
-    "3000",
+    String(frontendPort),
   ], { cwd: root, env: frontendEnv, stdio: "inherit", windowsHide: true });
-  await waitFor("http://127.0.0.1:3000", frontend, "Frontend");
+  await waitFor(`http://127.0.0.1:${frontendPort}`, frontend, "Frontend");
 
   const e2eDir = fileURLToPath(new URL("../tests/e2e", import.meta.url));
   const discoveredSpecs = (await readdir(e2eDir))

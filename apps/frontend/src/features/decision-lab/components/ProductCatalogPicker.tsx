@@ -16,6 +16,8 @@ type ProductCatalogPickerProps = {
 
 export function ProductCatalogPicker({ activeMode, disabled = false }: ProductCatalogPickerProps) {
   const { transferInput, draftDirty, pendingSave } = useDraftTransfer();
+  const saveInFlight = pendingSave?.status === "SAVING";
+  const lockDraft = disabled || saveInFlight;
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [items, setItems] = useState<ProductRecord[]>([]);
@@ -67,7 +69,7 @@ export function ProductCatalogPicker({ activeMode, disabled = false }: ProductCa
   }
 
   function applySelected() {
-    if (disabled || pendingSave) return;
+    if (lockDraft) return;
     const product = items.find((item) => item.id === selectedId);
     if (!product) return;
     if (draftDirty) {
@@ -83,7 +85,7 @@ export function ProductCatalogPicker({ activeMode, disabled = false }: ProductCa
       <DsButton
         type="button"
         variant="secondary"
-        disabled={disabled || Boolean(pendingSave)}
+        disabled={lockDraft}
         onClick={() => void toggleOpen()}
       >
         เลือกจากคลังสินค้า
@@ -96,6 +98,7 @@ export function ProductCatalogPicker({ activeMode, disabled = false }: ProductCa
             aria-label="ค้นหาสินค้าในคลัง"
             placeholder="ค้นหา SKU หรือชื่อ..."
             value={search}
+            disabled={lockDraft}
             onChange={(e) => {
               const nextSearch = e.target.value;
               setSearch(nextSearch);
@@ -117,6 +120,7 @@ export function ProductCatalogPicker({ activeMode, disabled = false }: ProductCa
               <select
                 id="decision-lab-product-picker"
                 value={selectedId}
+                disabled={lockDraft}
                 onChange={(e) => setSelectedId(e.target.value)}
                 className="min-h-9 rounded-lg border border-[var(--px-control-border)] bg-[var(--px-surface)] px-2.5 py-1.5 text-xs text-[var(--px-ink)]"
               >
@@ -126,7 +130,7 @@ export function ProductCatalogPicker({ activeMode, disabled = false }: ProductCa
                   </option>
                 ))}
               </select>
-              <DsButton type="button" onClick={applySelected}>
+              <DsButton type="button" disabled={lockDraft} onClick={applySelected}>
                 โหลดเข้าสู่โหมดนี้
               </DsButton>
             </>
@@ -151,7 +155,9 @@ export function ProductCatalogPicker({ activeMode, disabled = false }: ProductCa
               </DsButton>
               <DsButton
                 type="button"
+                disabled={lockDraft}
                 onClick={() => {
+                  if (lockDraft) return;
                   transferInput(buildProductTransferInput(confirmProduct, activeMode));
                   setConfirmProduct(null);
                   setOpen(false);

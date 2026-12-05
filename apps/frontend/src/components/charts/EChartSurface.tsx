@@ -5,9 +5,9 @@
  * Uses tree-shaken echarts/core imports with CanvasRenderer,
  * ResizeObserver responsiveness, reduced-motion support, and strict cleanup on unmount.
  */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import * as echarts from "echarts/core";
-import { BarChart, LineChart, PieChart, CustomChart } from "echarts/charts";
+import { BarChart, LineChart, PieChart, CustomChart, ScatterChart } from "echarts/charts";
 import {
   GridComponent,
   TooltipComponent,
@@ -21,6 +21,7 @@ import type {
   LineSeriesOption,
   PieSeriesOption,
   CustomSeriesOption,
+  ScatterSeriesOption,
 } from "echarts/charts";
 import type {
   GridComponentOption,
@@ -35,6 +36,7 @@ echarts.use([
   LineChart,
   PieChart,
   CustomChart,
+  ScatterChart,
   GridComponent,
   TooltipComponent,
   MarkLineComponent,
@@ -47,11 +49,27 @@ export type PronexiaEChartsOption = ComposeOption<
   | LineSeriesOption
   | PieSeriesOption
   | CustomSeriesOption
+  | ScatterSeriesOption
   | GridComponentOption
   | TooltipComponentOption
   | MarkLineComponentOption
   | MarkPointComponentOption
 >;
+
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+
+function subscribeToReducedMotion(onChange: () => void) {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => undefined;
+  const query = window.matchMedia(REDUCED_MOTION_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function getReducedMotionSnapshot() {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function"
+    ? window.matchMedia(REDUCED_MOTION_QUERY).matches
+    : false;
+}
 
 export interface EChartSurfaceProps {
   option: PronexiaEChartsOption;
@@ -64,6 +82,21 @@ export interface EChartSurfaceProps {
   className?: string;
 }
 
+function resolveThemeValues<T>(value: T, styles: CSSStyleDeclaration): T {
+  if (typeof value === "string") {
+    return value.replace(/var\((--[\w-]+)(?:,\s*([^)]*))?\)/g, (_match, token: string, fallback?: string) => {
+      return styles.getPropertyValue(token).trim() || fallback?.trim() || "transparent";
+    }) as T;
+  }
+  if (Array.isArray(value)) return value.map((item) => resolveThemeValues(item, styles)) as T;
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, nested]) => [key, resolveThemeValues(nested, styles)]),
+    ) as T;
+  }
+  return value;
+}
+
 export function EChartSurface({
   option,
   ariaLabel,
@@ -74,8 +107,17 @@ export function EChartSurface({
   notMerge = true,
   className,
 }: EChartSurfaceProps) {
+  const systemPrefersReducedMotion = useSyncExternalStore(
+    subscribeToReducedMotion,
+    getReducedMotionSnapshot,
+    () => false,
+  );
+  const effectiveReducedMotion = reducedMotion || systemPrefersReducedMotion;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const instanceRef = useRef<echarts.ECharts | null>(null);
+  const optionRef = useRef(option);
+  const configRef = useRef({ reducedMotion: effectiveReducedMotion, animationDuration, animationDurationUpdate, animationEasingUpdate, notMerge });
+  const applyOptionRef = useRef<() => void>(() => undefined);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -86,6 +128,31 @@ export function EChartSurface({
       devicePixelRatio: typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 2) : 1,
     });
     instanceRef.current = chart;
+
+    const applyOption = () => {
+      const current = instanceRef.current;
+      if (!current || current.isDisposed()) return;
+      const config = configRef.current;
+      const resolvedOption = resolveThemeValues(optionRef.current, getComputedStyle(el));
+      current.setOption(
+        {
+          ...resolvedOption,
+          animation: !config.reducedMotion,
+          animationDuration: config.reducedMotion ? 0 : config.animationDuration,
+          animationEasing: "cubicOut",
+          animationDurationUpdate: config.reducedMotion ? 0 : config.animationDurationUpdate,
+          animationEasingUpdate: config.animationEasingUpdate,
+        },
+        { notMerge: config.notMerge },
+      );
+    };
+    applyOptionRef.current = applyOption;
+
+    const themeObserver = new MutationObserver(applyOption);
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-workspace-theme"],
+    });
 
     let lastWidth = chart.getWidth();
     let lastHeight = chart.getHeight();
@@ -101,37 +168,31 @@ export function EChartSurface({
       }
     });
     resizeObserver.observe(el);
+    applyOption();
 
     return () => {
       resizeObserver.disconnect();
+      themeObserver.disconnect();
       if (instanceRef.current && !instanceRef.current.isDisposed()) {
         instanceRef.current.dispose();
       }
       instanceRef.current = null;
+      applyOptionRef.current = () => undefined;
     };
   }, []);
 
   useEffect(() => {
-    const chart = instanceRef.current;
-    if (!chart || chart.isDisposed()) return;
-    chart.setOption(
-      {
-        ...option,
-        animation: !reducedMotion,
-        animationDuration: reducedMotion ? 0 : animationDuration,
-        animationEasing: "cubicOut",
-        animationDurationUpdate: reducedMotion ? 0 : animationDurationUpdate,
-        animationEasingUpdate,
-      },
-      { notMerge },
-    );
-  }, [option, reducedMotion, animationDuration, animationDurationUpdate, animationEasingUpdate, notMerge]);
+    optionRef.current = option;
+    configRef.current = { reducedMotion: effectiveReducedMotion, animationDuration, animationDurationUpdate, animationEasingUpdate, notMerge };
+    applyOptionRef.current();
+  }, [option, effectiveReducedMotion, animationDuration, animationDurationUpdate, animationEasingUpdate, notMerge]);
 
   return (
     <div
       ref={containerRef}
       role="img"
       aria-label={ariaLabel}
+      data-reduced-motion={effectiveReducedMotion ? "true" : "false"}
       className={cn("min-w-0 w-full max-w-full", className)}
     />
   );

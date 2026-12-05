@@ -6,7 +6,7 @@ export function DsSkeleton({ className = "h-4 w-full" }: { className?: string })
   return (
     <div
       aria-hidden="true"
-      className={`animate-pulse rounded-md bg-[var(--px-surface-raised)] ${className}`}
+      className={`animate-pulse motion-reduce:animate-none rounded-md bg-[var(--px-surface-raised)] ${className}`}
     />
   );
 }

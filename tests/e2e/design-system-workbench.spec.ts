@@ -244,13 +244,16 @@ test.describe("Design System Workbench (/design-system)", () => {
 
     const chart = page.getByTestId("sensitivity-chart");
     await expect(chart).toHaveAttribute("data-axis-scale", "numeric");
-    const circles = chart.locator("circle");
-    await expect(circles).toHaveCount(4);
-
-    const cx0 = Number(await circles.nth(0).getAttribute("cx"));
-    const cx1 = Number(await circles.nth(1).getAttribute("cx"));
-    const cx3 = Number(await circles.nth(3).getAttribute("cx"));
-    const ratio = (cx1 - cx0) / (cx3 - cx0);
+    const plot = chart.getByTestId("sensitivity-numeric-plot");
+    await expect(plot).toHaveAttribute("data-chart-point-count", "4");
+    await expect(plot.locator("canvas")).toBeVisible();
+    await expect(chart.getByRole("img", { name: /กราฟความอ่อนไหว 4 จุด/ })).toBeVisible();
+    const points = await chart.getByTestId("sensitivity-point-row").evaluateAll((rows) => rows.map((row) => ({
+      axis: Number(row.getAttribute("data-axis-value")),
+      x: Number(row.getAttribute("data-chart-x")),
+    })));
+    expect(points.map((point) => point.axis)).toEqual([100000, 120000, 200000, 250000]);
+    const ratio = (points[1].x - points[0].x) / (points[3].x - points[0].x);
     // 200 / 1500 = 0.1333 (numeric scale, NOT 0.3333 ordinal spacing)
     expect(ratio).toBeGreaterThan(0.1);
     expect(ratio).toBeLessThan(0.18);

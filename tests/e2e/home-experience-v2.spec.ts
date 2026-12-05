@@ -235,9 +235,19 @@ test.describe("Home Experience V2", () => {
     const sensitivityChart = evaluator.getByTestId("hero-demo-sensitivity-chart");
     await expect(sensitivityChart).toHaveAttribute("data-y-domain-min", "-20000");
     await expect(sensitivityChart).toHaveAttribute("data-y-domain-max", "70000");
-    await expect(sensitivityChart.locator("[data-testid='sensitivity-profit-line']")).toHaveAttribute("stroke", "var(--px-ink)");
-    expect(await sensitivityChart.locator("[data-testid='sensitivity-profit-point']").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-profit-sign"))))
-      .toEqual(["negative", "negative", "neutral"]);
+    const sensitivityPlot = sensitivityChart.getByTestId("sensitivity-numeric-plot");
+    await expect(sensitivityPlot.locator("canvas")).toBeVisible();
+    await expect(sensitivityChart.getByRole("img", { name: /กราฟความอ่อนไหว 3 จุด/ })).toBeVisible();
+    const sensitivityPoints = await sensitivityChart.getByTestId("sensitivity-point-row").evaluateAll((rows) => rows.map((row) => ({
+      axis: row.getAttribute("data-axis-value"),
+      grossProfitSatang: row.getAttribute("data-gross-profit-satang"),
+      sign: row.getAttribute("data-profit-sign"),
+    })));
+    expect(sensitivityPoints).toEqual([
+      { axis: "110000", grossProfitSatang: "-2000000", sign: "negative" },
+      { axis: "120000", grossProfitSatang: "-1000000", sign: "negative" },
+      { axis: "130000", grossProfitSatang: "0", sign: "neutral" },
+    ]);
 
     await evaluator.getByRole("button", { name: "วิเคราะห์", exact: true }).click();
     await evaluator.getByRole("textbox", { name: /ต้นทุน/ }).fill("");

@@ -1,6 +1,12 @@
 # PRONEXIA — Project knowledge entrypoint
 
-## Current work — PRONEXIA-SEMANTICS-FIX-001 (2026-12-05)
+## Current work — PRONEXIA-FRONTEND-CLOSURE-001 (2026-12-05)
+
+The owner authorized the final bounded frontend closure on `checkpoint/pronexia-current`, with remote base `12da5eeeef763729d3282ca5b89514975e78f716` and implementation baseline `b3b508e35c4ed1b1c45a62e77940e6ae3add2f0e`. It completes essential interaction, product-state, theme, chart, responsive and accessibility corrections while preserving F01–F10, H01–H06, routes, exact financial behavior, contracts, persistence and security boundaries. No database, dependency, deployment, merge, FE-03 or Competitive MVP work is in scope.
+
+The final local candidate passes lint, typecheck, unit tests, gateway tests, backend and frontend builds, and canonical DB-free E2E (**50/50**), including a migrated Workspace chart responding to live OS reduced-motion changes. The six-width Light/Dark route matrix records 60 responsive checks with no document overflow; ten route/theme contrast records at 390px have a minimum tested ratio of 5.79:1. Runtime captures and computed JSON remain under local ignored `test-results/`; details and limits are in [OPERATIONS §17](OPERATIONS.md#17-frontend-closure-pronexia-frontend-closure-001-2026-12-05). Independent review returned PASS; scoped checkpoint publication and remote verification remain. Preserve unrelated local artifacts and the existing `next-env.d.ts` change.
+
+## Completed work — PRONEXIA-SEMANTICS-FIX-001 (2026-12-05)
 
 The owner authorized the Minimum Viable Closure correction on `checkpoint/pronexia-current`, recovered at base `1809d311f951853819dda64e035847feb947569a`. The scoped candidate corrects quantity, horizon, stock-compatibility and Thai financial-context semantics across F01–F10 without changing the Financial Engine, exact BigInt satang calculations, shared contracts, schema, dependencies or approved UI specification. No database operation, feature expansion, FE-03, Competitive MVP work, merge or deployment is authorized.
 

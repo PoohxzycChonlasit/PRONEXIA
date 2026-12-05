@@ -51,7 +51,7 @@ export function DecisionStudio() {
                   }
                   setMode(key);
                 }}
-                className="min-h-7 shrink-0 rounded px-2 py-0.5 text-xs"
+                className="min-h-11 shrink-0 rounded px-2 py-0.5 text-xs sm:min-h-7"
               >
                 {label}
               </DsButton>

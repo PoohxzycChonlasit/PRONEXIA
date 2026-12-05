@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import type { ProductRecord } from "@pronexia/contracts";
+import { LazyEChartSurface } from "../../../components/charts/LazyEChartSurface";
+import type { PronexiaEChartsOption } from "../../../components/charts/EChartSurface";
+import { createBigIntCoordinateScale } from "../../../components/charts/bigint-coordinate-scale";
 import { formatRatioPercent, formatSatangToThb } from "../../../lib/format";
 
 export interface CatalogAnalyticsPanelProps {
@@ -19,11 +22,36 @@ const CATEGORY_COLORS = [
   "var(--px-citron)",
 ];
 
-function formatCompactThb(satang: bigint) {
-  const thb = Number(satang) / 100;
-  if (thb >= 1_000_000) return `${(thb / 1_000_000).toFixed(1)}M`;
-  if (thb >= 1_000) return `${(thb / 1_000).toFixed(thb >= 10_000 ? 0 : 1)}k`;
-  return Math.round(thb).toLocaleString("th-TH");
+function formatNumericTick(value: number, decimals = 2) {
+  if (!Number.isFinite(value)) return "—";
+  if (Math.abs(value) >= 1_000_000_000_000) return value.toExponential(2);
+  return new Intl.NumberFormat("th-TH", { maximumFractionDigits: decimals }).format(value);
+}
+
+function formatCompactTick(value: number) {
+  if (!Number.isFinite(value)) return "—";
+  const abs = Math.abs(value);
+  const sign = value < 0 ? "-" : "";
+  if (abs >= 1_000_000) return `${sign}${(abs / 1_000_000).toFixed(1)}M`;
+  if (abs >= 1_000) return `${sign}${(abs / 1_000).toFixed(abs >= 10_000 ? 0 : 1)}k`;
+  return formatNumericTick(value, 2);
+}
+
+function tooltipDataIndex(params: unknown): number | null {
+  const first = Array.isArray(params) ? params[0] : params;
+  if (!first || typeof first !== "object" || !("dataIndex" in first)) return null;
+  const index = (first as { dataIndex?: unknown }).dataIndex;
+  return typeof index === "number" && Number.isInteger(index) ? index : null;
+}
+
+function escapeTooltipText(value: string) {
+  return value.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character]!);
 }
 
 export function CatalogAnalyticsPanel({
@@ -33,68 +61,214 @@ export function CatalogAnalyticsPanel({
   statusFilter,
 }: CatalogAnalyticsPanelProps) {
   const totalCount = items.length;
-  const knownCostItems = items.filter((p) => p.unitCostSatang !== null);
+  const knownCostItems = items.filter((product) => product.unitCostSatang !== null);
   const unknownCostCount = totalCount - knownCostItems.length;
-  const knownZeroCostCount = knownCostItems.filter((p) => BigInt(p.unitCostSatang!) === 0n).length;
+  const knownZeroCostCount = knownCostItems.filter((product) => BigInt(product.unitCostSatang!) === 0n).length;
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const activeProduct =
-    knownCostItems.find((p) => p.id === selectedId) ?? knownCostItems[0] ?? null;
+  const activeProduct = knownCostItems.find((product) => product.id === selectedId) ?? knownCostItems[0] ?? null;
 
   const completenessPct = totalCount > 0 ? Math.round((knownCostItems.length / totalCount) * 100) : 0;
-  const ringCircumference = 2 * Math.PI * 22;
-  const ringOffset = ringCircumference * (1 - completenessPct / 100);
 
   // Category breakdown (current page)
   const categoryMap = new Map<string, number>();
   for (const item of items) {
-    const cat = item.category?.trim() || "ไม่ระบุหมวดหมู่";
-    categoryMap.set(cat, (categoryMap.get(cat) ?? 0) + 1);
+    const category = item.category?.trim() || "ไม่ระบุหมวดหมู่";
+    categoryMap.set(category, (categoryMap.get(category) ?? 0) + 1);
   }
   const categories = Array.from(categoryMap.entries())
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 5);
+    .sort((left, right) => right[1] - left[1])
+    .slice(0, 5)
+    .map(([name, count], index) => ({ name, count, color: CATEGORY_COLORS[index % CATEGORY_COLORS.length]! }));
 
   // Price distribution (all items on current page)
-  const priceValues = items.map((p) => BigInt(p.unitPriceSatang));
-  const minPrice = priceValues.reduce((m, v) => (v < m ? v : m), priceValues[0] ?? 0n);
-  const maxPrice = priceValues.reduce((m, v) => (v > m ? v : m), priceValues[0] ?? 0n);
-  const priceSpan = maxPrice - minPrice;
+  const priceValues = items.map((product) => BigInt(product.unitPriceSatang));
+  const minPrice = priceValues.reduce((min, value) => value < min ? value : min, priceValues[0] ?? 0n);
+  const maxPrice = priceValues.reduce((max, value) => value > max ? value : max, priceValues[0] ?? 0n);
+  const priceScale = createBigIntCoordinateScale(priceValues, 2);
+  const priceCoordinates = priceValues.map((value) => priceScale.toCoordinate(value));
 
-  // Scatter bounds (known price/cost pairs only; unknown-cost products excluded)
-  const scatterPairs = knownCostItems.map((p) => {
-    const price = BigInt(p.unitPriceSatang);
-    const cost = BigInt(p.unitCostSatang!);
+  // Scatter bounds use known price/cost pairs only; unknown-cost products remain outside the plot.
+  const scatterPairs = knownCostItems.map((product) => {
+    const price = BigInt(product.unitPriceSatang);
+    const cost = BigInt(product.unitCostSatang!);
     const unitProfit = price - cost;
-    const unitMargin =
-      price > 0n ? { numerator: unitProfit.toString(), denominator: price.toString() } : null;
-    return { product: p, price, cost, unitProfit, unitMargin };
+    const unitMargin = price > 0n ? { numerator: unitProfit.toString(), denominator: price.toString() } : null;
+    return { product, price, cost, unitProfit, unitMargin };
   });
-
-  const maxCoord = scatterPairs.reduce((m, pair) => {
-    let next = m;
+  const maxCoord = scatterPairs.reduce((max, pair) => {
+    let next = max;
     if (pair.price > next) next = pair.price;
     if (pair.cost > next) next = pair.cost;
     return next;
   }, 100n);
   const axisMax = maxCoord + maxCoord / 10n;
-
-  const svgW = 460;
-  const svgH = 220;
-  const padL = 56;
-  const padR = 20;
-  const padT = 16;
-  const padB = 34;
-  const plotW = svgW - padL - padR;
-  const plotH = svgH - padT - padB;
-
-  const xScatter = (cost: bigint) =>
-    padL + (Number((cost * 10_000n) / (axisMax > 0n ? axisMax : 1n)) / 10_000) * plotW;
-  const yScatter = (price: bigint) =>
-    padT + plotH - (Number((price * 10_000n) / (axisMax > 0n ? axisMax : 1n)) / 10_000) * plotH;
-
-  const ticks = [0n, axisMax / 2n, axisMax];
+  const scatterScale = createBigIntCoordinateScale([
+    ...scatterPairs.flatMap((pair) => [pair.price, pair.cost]),
+    axisMax,
+  ], 2);
+  const axisMaxCoordinate = Math.max(1, scatterScale.toCoordinate(axisMax));
   const activePair = scatterPairs.find((pair) => pair.product.id === activeProduct?.id) ?? null;
+  const categoryOption: PronexiaEChartsOption = {
+    grid: { left: 8, right: 16, top: 8, bottom: 32, containLabel: true },
+    tooltip: {
+      trigger: "axis",
+      axisPointer: { type: "shadow" },
+      formatter: (params) => {
+        const index = tooltipDataIndex(params);
+        const category = index === null ? undefined : categories[index];
+        if (!category) return "";
+        const percentage = totalCount > 0 ? Math.round((category.count / totalCount) * 100) : 0;
+        return `${escapeTooltipText(category.name)}<br/><strong>${category.count} (${percentage}%)</strong>`;
+      },
+    },
+    xAxis: {
+      type: "value",
+      name: "รายการ",
+      nameLocation: "middle",
+      nameGap: 22,
+      min: 0,
+      max: Math.max(1, ...categories.map((category) => category.count)),
+      axisLine: { lineStyle: { color: "var(--px-border-strong)" } },
+      axisLabel: { color: "var(--px-muted)", formatter: (value) => formatNumericTick(Number(value), 0) },
+      splitLine: { lineStyle: { color: "var(--px-border)" } },
+    },
+    yAxis: {
+      type: "category",
+      inverse: true,
+      data: categories.map((category) => category.name),
+      axisLine: { lineStyle: { color: "var(--px-border-strong)" } },
+      axisTick: { show: false },
+      axisLabel: { color: "var(--px-text)", width: 110, overflow: "truncate" },
+    },
+    series: [{
+      type: "bar",
+      barMaxWidth: 18,
+      data: categories.map((category) => ({ value: category.count, itemStyle: { color: category.color } })),
+    }],
+  };
+  const completenessOption: PronexiaEChartsOption = {
+    tooltip: {
+      trigger: "item",
+      formatter: (params) => {
+        const index = tooltipDataIndex(params);
+        if (index === 0) return `ทราบต้นทุน<br/><strong>${knownCostItems.length} รายการ</strong>`;
+        if (index === 1) return `ไม่ทราบต้นทุน (null)<br/><strong>${unknownCostCount} รายการ</strong>`;
+        return "";
+      },
+    },
+    series: [{
+      type: "pie",
+      radius: ["66%", "88%"],
+      center: ["50%", "50%"],
+      label: { show: false },
+      labelLine: { show: false },
+      data: [
+        { name: "ทราบต้นทุน", value: knownCostItems.length, itemStyle: { color: "var(--px-profit)" } },
+        { name: "ไม่ทราบต้นทุน (null)", value: unknownCostCount, itemStyle: { color: "var(--px-unknown-text)" } },
+      ],
+    }],
+  };
+  const priceDistributionOption: PronexiaEChartsOption = {
+    grid: { left: 8, right: 12, top: 10, bottom: 36, containLabel: true },
+    tooltip: {
+      trigger: "item",
+      formatter: (params) => {
+        const index = tooltipDataIndex(params);
+        const product = index === null ? undefined : items[index];
+        return product
+          ? `${escapeTooltipText(product.sku)} · ${escapeTooltipText(product.name)}<br/>ราคา: <strong>${formatSatangToThb(product.unitPriceSatang)}</strong><br/>ต้นทุน: ${product.unitCostSatang === null ? "ไม่ทราบ" : formatSatangToThb(product.unitCostSatang)}`
+          : "";
+      },
+    },
+    xAxis: {
+      type: "value",
+      name: priceScale.axisName("THB"),
+      nameLocation: "middle",
+      nameGap: 24,
+      ...(minPrice !== maxPrice ? { min: priceScale.toCoordinate(minPrice), max: priceScale.toCoordinate(maxPrice) } : {}),
+      axisLine: { lineStyle: { color: "var(--px-border-strong)" } },
+      axisLabel: { color: "var(--px-muted)", formatter: (value) => formatCompactTick(Number(value)) },
+      splitLine: { show: false },
+    },
+    yAxis: {
+      type: "value",
+      min: -1,
+      max: 1,
+      axisLine: { show: false },
+      axisTick: { show: false },
+      axisLabel: { show: false },
+      splitLine: { show: false },
+    },
+    series: [{
+      type: "scatter",
+      symbolSize: 9,
+      data: items.map((product, index) => ({
+        name: `${product.sku} · ${product.name}`,
+        value: [priceCoordinates[index], 0],
+        itemStyle: { color: product.unitCostSatang === null ? "var(--px-unknown-text)" : "var(--px-revenue)" },
+      })),
+    }],
+  };
+  const scatterOption: PronexiaEChartsOption = {
+    grid: { left: 62, right: 24, top: 18, bottom: 48, containLabel: true },
+    tooltip: {
+      trigger: "item",
+      formatter: (params) => {
+        const index = tooltipDataIndex(params);
+        const pair = index === null ? undefined : scatterPairs[index];
+        return pair
+          ? `${escapeTooltipText(pair.product.sku)} · ${escapeTooltipText(pair.product.name)}<br/>ราคา: <strong>${formatSatangToThb(pair.price.toString())}</strong><br/>ต้นทุน: ${formatSatangToThb(pair.cost.toString())}<br/>กำไรต่อหน่วย: ${formatSatangToThb(pair.unitProfit.toString())}<br/>มาร์จินต่อหน่วย: ${pair.unitMargin ? escapeTooltipText(formatRatioPercent(pair.unitMargin)) : "คำนวณไม่ได้ (ราคาเป็น 0)"}`
+          : "";
+      },
+    },
+    xAxis: {
+      type: "value",
+      name: scatterScale.axisName("ต้นทุนต่อชิ้น (THB)"),
+      nameLocation: "middle",
+      nameGap: 30,
+      min: 0,
+      max: axisMaxCoordinate,
+      axisLine: { lineStyle: { color: "var(--px-border-strong)" } },
+      axisLabel: { color: "var(--px-cost-text)", formatter: (value) => formatCompactTick(Number(value)) },
+      splitLine: { lineStyle: { color: "var(--px-border)", type: "dashed" } },
+    },
+    yAxis: {
+      type: "value",
+      name: scatterScale.axisName("ราคาขาย (THB)"),
+      nameLocation: "middle",
+      nameGap: 42,
+      min: 0,
+      max: axisMaxCoordinate,
+      axisLine: { lineStyle: { color: "var(--px-border-strong)" } },
+      axisLabel: { color: "var(--px-revenue-text)", formatter: (value) => formatCompactTick(Number(value)) },
+      splitLine: { lineStyle: { color: "var(--px-border)", type: "dashed" } },
+    },
+    series: [{
+      type: "scatter",
+      symbolSize: 8,
+      data: scatterPairs.map((pair) => {
+        const isSelected = pair.product.id === activeProduct?.id;
+        const toneColor = pair.unitProfit < 0n ? "var(--px-negative)" : pair.unitProfit === 0n ? "var(--px-muted)" : "var(--px-profit)";
+        return {
+          name: `${pair.product.sku} · ${pair.product.name}`,
+          value: [scatterScale.toCoordinate(pair.cost), scatterScale.toCoordinate(pair.price)],
+          itemStyle: {
+            color: isSelected ? "var(--px-citron)" : toneColor,
+            borderColor: isSelected ? "var(--px-ink)" : "var(--px-surface)",
+            borderWidth: isSelected ? 2 : 1,
+          },
+        };
+      }),
+      markLine: {
+        silent: true,
+        symbol: ["none", "none"],
+        lineStyle: { color: "var(--px-citron)", type: "dashed", opacity: 0.8 },
+        label: { formatter: "ราคา = ต้นทุน", color: "var(--px-citron)" },
+        data: [[{ coord: [0, 0] }, { coord: [axisMaxCoordinate, axisMaxCoordinate] }]],
+      },
+    }],
+  };
 
   return (
     <section
@@ -121,31 +295,18 @@ export function CatalogAnalyticsPanel({
         <p className="mt-3 text-xs text-[var(--px-muted)]">ไม่มีสินค้าในหน้าปัจจุบันสำหรับแสดงการวิเคราะห์</p>
       ) : (
         <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_1.35fr]">
-          {/* Left column: Completeness Donut + Category Breakdown + Price Distribution */}
-          <div className="flex flex-col gap-3.5">
-            {/* A. Data Completeness with Donut Gauge */}
+          <div className="flex min-w-0 flex-col gap-3.5">
             <figure
               data-testid="catalog-completeness-chart"
               className="flex items-center gap-4 rounded-xl border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-3.5"
             >
-              <svg viewBox="0 0 56 56" className="size-14 shrink-0" role="img" aria-label={`ความครบถ้วนของต้นทุน ${completenessPct}%`}>
-                <circle cx="28" cy="28" r="22" fill="none" stroke="var(--px-canvas)" strokeWidth="6" />
-                <circle
-                  cx="28"
-                  cy="28"
-                  r="22"
-                  fill="none"
-                  stroke="var(--px-profit)"
-                  strokeWidth="6"
-                  strokeDasharray={ringCircumference}
-                  strokeDashoffset={ringOffset}
-                  strokeLinecap="round"
-                  transform="rotate(-90 28 28)"
+              <div data-testid="catalog-completeness-plot" data-chart-point-count="2" className="size-14 shrink-0">
+                <LazyEChartSurface
+                  option={completenessOption}
+                  ariaLabel={`ความครบถ้วนของต้นทุน: ทราบ ${knownCostItems.length} รายการ (${completenessPct}%), ไม่ทราบ ${unknownCostCount} รายการ`}
+                  className="h-full"
                 />
-                <text x="28" y="31.5" textAnchor="middle" fill="var(--px-ink)" fontSize="11" fontWeight="700" fontFamily="monospace">
-                  {completenessPct}%
-                </text>
-              </svg>
+              </div>
               <div className="min-w-0 flex-1">
                 <figcaption className="text-xs font-semibold text-[var(--px-ink)]">
                   ความครบถ้วนของต้นทุน (n = {totalCount})
@@ -163,7 +324,6 @@ export function CatalogAnalyticsPanel({
               </div>
             </figure>
 
-            {/* Category Breakdown Bar Chart */}
             <figure
               data-testid="catalog-category-breakdown"
               className="rounded-xl border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-3.5"
@@ -172,90 +332,82 @@ export function CatalogAnalyticsPanel({
                 <span>แบ่งประเภทตามหมวดหมู่ (หน้าปัจจุบัน)</span>
                 <span className="font-mono text-[11px] text-[var(--px-muted)]">{categories.length} หมวด</span>
               </figcaption>
-              <div className="space-y-2">
-                {categories.map(([catName, count], idx) => {
-                  const color = CATEGORY_COLORS[idx % CATEGORY_COLORS.length]!;
-                  const pct = Math.round((count / totalCount) * 100);
-                  return (
-                    <div key={catName} className="space-y-1">
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="flex items-center gap-1.5 truncate text-[var(--px-text)]">
-                          <span className="inline-block size-2 shrink-0 rounded-full" style={{ backgroundColor: color }} />
-                          <span className="truncate">{catName}</span>
-                        </span>
-                        <span className="font-mono tabular-nums text-[var(--px-muted)]">
-                          {count} ({pct}%)
-                        </span>
-                      </div>
-                      <div className="h-2 overflow-hidden rounded-full bg-[var(--px-canvas)]">
-                        <div className="px-anim-bar h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: color }} />
-                      </div>
-                    </div>
-                  );
-                })}
+              <div data-testid="catalog-category-breakdown-plot" data-chart-point-count={categories.length} className="h-36 min-w-0">
+                <LazyEChartSurface
+                  option={categoryOption}
+                  ariaLabel={`จำนวนสินค้าตามหมวดหมู่ ${categories.map(({ name, count }) => `${name} ${count}`).join(", ")}`}
+                  className="h-full"
+                />
               </div>
+              <table className="mt-1 w-full text-xs">
+                <caption className="sr-only">จำนวนและสัดส่วนของหมวดหมู่ที่แสดงในกราฟ</caption>
+                <thead className="sr-only"><tr><th scope="col">หมวดหมู่</th><th scope="col">รายการ</th></tr></thead>
+                <tbody>
+                  {categories.map((category) => {
+                    const percentage = Math.round((category.count / totalCount) * 100);
+                    return (
+                      <tr key={category.name} data-testid="catalog-category-row" data-chart-value={category.count}>
+                        <th scope="row" className="py-1 text-left font-medium text-[var(--px-text)]">
+                          <span className="mr-2 inline-block size-2 rounded-full" style={{ backgroundColor: category.color }} />
+                          {category.name}
+                        </th>
+                        <td className="py-1 text-right font-mono tabular-nums text-[var(--px-muted)]">{category.count} ({percentage}%)</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </figure>
 
-            {/* B. Price Distribution Dot Plot */}
             <figure
               data-testid="catalog-price-distribution"
               className="rounded-xl border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-3.5"
             >
               <figcaption className="flex items-center justify-between text-xs font-semibold text-[var(--px-ink)]">
                 <span>การกระจายราคาขาย (THB, n = {totalCount})</span>
-                <span className="rounded-full bg-[var(--px-revenue)]/15 px-2 py-0.5 font-mono text-[10px] text-[var(--px-revenue-text)]">
-                  Dot plot
-                </span>
+                <span className="rounded-full bg-[var(--px-revenue)]/15 px-2 py-0.5 font-mono text-[10px] text-[var(--px-revenue-text)]">Dot plot</span>
               </figcaption>
-              <div
-                role="img"
-                aria-label={`การกระจายราคาขายหน้าปัจจุบัน ${totalCount} รายการ ตั้งแต่ ${formatSatangToThb(minPrice.toString())} ถึง ${formatSatangToThb(maxPrice.toString())}`}
-                className="mt-2"
-              >
-                <svg viewBox="0 0 320 46" className="h-12 w-full">
-                  <line x1="16" y1="23" x2="304" y2="23" stroke="var(--px-border-strong)" strokeWidth="2" strokeLinecap="round" />
-                  {items.map((item) => {
-                    const p = BigInt(item.unitPriceSatang);
-                    const ratio =
-                      priceSpan === 0n ? 0.5 : Number(((p - minPrice) * 10_000n) / priceSpan) / 10_000;
-                    const cx = 16 + ratio * 288;
-                    return (
-                      <circle
-                        key={item.id}
-                        cx={cx}
-                        cy={23}
-                        r={5}
-                        fill={item.unitCostSatang === null ? "var(--px-unknown-text)" : "var(--px-revenue)"}
-                        fillOpacity="0.9"
-                        stroke="var(--px-surface)"
-                        strokeWidth="1.5"
-                      >
-                        <title>{`${item.sku} · ${item.name}: ${formatSatangToThb(item.unitPriceSatang)}`}</title>
-                      </circle>
-                    );
-                  })}
-                </svg>
+              <div data-testid="catalog-price-distribution-plot" data-chart-point-count={items.length} className="mt-2 h-16 min-w-0">
+                <LazyEChartSurface
+                  option={priceDistributionOption}
+                  ariaLabel={`การกระจายราคาขายหน้าปัจจุบัน ${totalCount} รายการ ตั้งแต่ ${formatSatangToThb(minPrice.toString())} ถึง ${formatSatangToThb(maxPrice.toString())}`}
+                  className="h-full"
+                />
               </div>
               <div className="flex justify-between font-mono text-[11px] tabular-nums text-[var(--px-muted)]">
                 <span>ต่ำสุด {formatSatangToThb(minPrice.toString())}</span>
                 <span>สูงสุด {formatSatangToThb(maxPrice.toString())}</span>
               </div>
+              <details data-testid="catalog-price-readout" className="mt-1 text-xs">
+                <summary className="cursor-pointer rounded-sm text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]">ดูค่าราคาทุกรายการ ({items.length})</summary>
+                <div className="mt-2 max-h-48 overflow-auto">
+                  <table className="w-full text-left">
+                    <caption className="sr-only">ราคาต่อหน่วยที่แสดงในกราฟการกระจายราคา</caption>
+                    <thead><tr className="border-b border-[var(--px-border)] text-[var(--px-muted)]"><th scope="col" className="py-1">สินค้า</th><th scope="col" className="py-1 text-right">ราคา</th></tr></thead>
+                    <tbody>
+                      {items.map((product, index) => (
+                        <tr key={product.id} data-testid="catalog-price-readout-row" data-price-satang={product.unitPriceSatang} data-chart-coordinate={priceCoordinates[index]}>
+                          <th scope="row" className="py-1 pr-2 font-medium text-[var(--px-text)]">{product.sku} · {product.name}</th>
+                          <td className="whitespace-nowrap py-1 text-right font-mono tabular-nums text-[var(--px-revenue-text)]">{formatSatangToThb(product.unitPriceSatang)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
             </figure>
           </div>
 
-          {/* Right column: Full-axis Price vs Cost Scatter + Unit Economics Inspector */}
           <figure
             data-testid="catalog-price-cost-scatter"
-            className="flex flex-col justify-between rounded-xl border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-4"
+            className="flex min-w-0 flex-col justify-between rounded-xl border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-4"
           >
             <figcaption className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[var(--px-ink)]">
               <span className="flex items-center gap-2">
                 <span className="inline-block size-2.5 rounded-full bg-[var(--px-profit)]" />
                 แผนภาพราคาขาย vs ต้นทุน (n = {scatterPairs.length})
               </span>
-              <span className="rounded-full bg-[var(--px-cost)]/15 px-2 py-0.5 font-mono text-[10px] text-[var(--px-cost-text)]">
-                เฉพาะสินค้าที่ทราบต้นทุน
-              </span>
+              <span className="rounded-full bg-[var(--px-cost)]/15 px-2 py-0.5 font-mono text-[10px] text-[var(--px-cost-text)]">เฉพาะสินค้าที่ทราบต้นทุน</span>
             </figcaption>
             {scatterPairs.length === 0 ? (
               <p className="my-8 text-center text-xs text-[var(--px-muted)]">
@@ -263,124 +415,58 @@ export function CatalogAnalyticsPanel({
               </p>
             ) : (
               <>
-                <div
-                  role="img"
-                  aria-label={`แผนภาพกระจายราคาขายเทียบต้นทุน ${scatterPairs.length} รายการที่ทราบต้นทุนในหน้าปัจจุบัน พร้อมเส้นอ้างอิงราคาเท่ากับต้นทุน`}
-                  className="mt-2"
-                >
-                  <svg viewBox={`0 0 ${svgW} ${svgH}`} className="h-52 w-full">
-                    {/* Gridlines & Axis Ticks */}
-                    {ticks.map((t, i) => {
-                      const gx = xScatter(t);
-                      const gy = yScatter(t);
-                      return (
-                        <g key={i}>
-                          <line x1={padL} y1={gy} x2={svgW - padR} y2={gy} stroke="var(--px-border)" strokeDasharray="2 3" />
-                          <line x1={gx} y1={padT} x2={gx} y2={padT + plotH} stroke="var(--px-border)" strokeDasharray="2 3" />
-                          <text x={padL - 8} y={gy + 3.5} textAnchor="end" fill="var(--px-muted)" fontSize="9.5" fontFamily="monospace">
-                            {formatCompactThb(t)}
-                          </text>
-                          <text x={gx} y={padT + plotH + 14} textAnchor="middle" fill="var(--px-muted)" fontSize="9.5" fontFamily="monospace">
-                            {formatCompactThb(t)}
-                          </text>
-                        </g>
-                      );
-                    })}
-
-                    {/* Axes */}
-                    <line x1={padL} y1={padT + plotH} x2={svgW - padR} y2={padT + plotH} stroke="var(--px-border-strong)" />
-                    <line x1={padL} y1={padT} x2={padL} y2={padT + plotH} stroke="var(--px-border-strong)" />
-
-                    {/* Equal price = cost reference line */}
-                    <line
-                      x1={padL}
-                      y1={padT + plotH}
-                      x2={svgW - padR}
-                      y2={padT}
-                      stroke="var(--px-citron)"
-                      strokeWidth="1.5"
-                      strokeDasharray="5 4"
-                      strokeOpacity="0.7"
-                    />
-                    <text x={svgW - padR - 4} y={padT + 14} textAnchor="end" fill="var(--px-citron)" fontSize="9.5" fontFamily="monospace">
-                      ราคา = ต้นทุน (0%)
-                    </text>
-
-                    {/* Axis titles */}
-                    <text x={padL + plotW / 2} y={svgH - 4} textAnchor="middle" fill="var(--px-cost-text)" fontSize="10">
-                      ต้นทุนต่อชิ้น (THB) →
-                    </text>
-                    <text
-                      x="12"
-                      y={padT + plotH / 2}
-                      textAnchor="middle"
-                      fill="var(--px-revenue-text)"
-                      fontSize="10"
-                      transform={`rotate(-90 12 ${padT + plotH / 2})`}
-                    >
-                      ราคาขาย (THB)
-                    </text>
-
-                    {/* Scatter points */}
-                    {scatterPairs.map((pair) => {
-                      const isSelected = pair.product.id === activeProduct?.id;
-                      return (
-                        <circle
-                          key={pair.product.id}
-                          cx={xScatter(pair.cost)}
-                          cy={yScatter(pair.price)}
-                          r={isSelected ? 7 : 5}
-                          tabIndex={0}
-                          role="button"
-                          aria-label={`${pair.product.sku} ${pair.product.name}: ราคา ${formatSatangToThb(pair.price.toString())}, ต้นทุน ${formatSatangToThb(pair.cost.toString())}`}
-                          onMouseEnter={() => setSelectedId(pair.product.id)}
-                          onFocus={() => setSelectedId(pair.product.id)}
-                          onClick={() => setSelectedId(pair.product.id)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              setSelectedId(pair.product.id);
-                            }
-                          }}
-                          fill={pair.unitProfit < 0n ? "var(--px-negative)" : isSelected ? "var(--px-citron)" : "var(--px-profit)"}
-                          stroke={isSelected ? "var(--px-ink)" : "var(--px-surface)"}
-                          strokeWidth={isSelected ? 2.5 : 1.5}
-                          className="px-anim-dot cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
-                        />
-                      );
-                    })}
-                  </svg>
+                <div data-testid="catalog-price-cost-scatter-plot" data-chart-point-count={scatterPairs.length} className="mt-2 h-60 min-w-0">
+                  <LazyEChartSurface
+                    option={scatterOption}
+                    ariaLabel={`แผนภาพกระจายราคาขายเทียบต้นทุน ${scatterPairs.length} รายการที่ทราบต้นทุนในหน้าปัจจุบัน พร้อมเส้นอ้างอิงราคาเท่ากับต้นทุน`}
+                    className="h-full"
+                  />
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                  <label htmlFor="catalog-scatter-product" className="font-medium text-[var(--px-text)]">เลือกสินค้าที่ตรวจสอบ</label>
+                  <select
+                    id="catalog-scatter-product"
+                    value={activeProduct?.id ?? ""}
+                    onChange={(event) => setSelectedId(event.currentTarget.value)}
+                    className="min-w-0 flex-1 rounded-md border border-[var(--px-border)] bg-[var(--px-canvas)] px-2 py-1.5 text-[var(--px-ink)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
+                  >
+                    {scatterPairs.map((pair) => <option key={pair.product.id} value={pair.product.id}>{pair.product.sku} · {pair.product.name}</option>)}
+                  </select>
                 </div>
                 {activePair && (
-                  <div
-                    data-testid="catalog-scatter-inspector"
-                    aria-live="polite"
-                    className="mt-2 rounded-lg border border-[var(--px-border)] bg-[var(--px-canvas)] px-3 py-2 text-xs"
-                  >
+                  <div data-testid="catalog-scatter-inspector" aria-live="polite" className="mt-2 rounded-lg border border-[var(--px-border)] bg-[var(--px-canvas)] px-3 py-2 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="truncate font-semibold text-[var(--px-ink)]">
-                        {activePair.product.sku} · {activePair.product.name}
-                      </p>
-                      {activePair.product.category && (
-                        <span className="rounded-full bg-[var(--px-inventory)]/15 px-2 py-0.5 text-[10px] font-medium text-[var(--px-inventory-text)]">
-                          {activePair.product.category}
-                        </span>
-                      )}
+                      <p className="min-w-0 truncate font-semibold text-[var(--px-ink)]">{activePair.product.sku} · {activePair.product.name}</p>
+                      {activePair.product.category && <span className="rounded-full bg-[var(--px-inventory)]/15 px-2 py-0.5 text-[10px] font-medium text-[var(--px-inventory-text)]">{activePair.product.category}</span>}
                     </div>
                     <p className="mt-1 font-mono text-[11px] tabular-nums text-[var(--px-muted)]">
-                      ราคา <span className="text-[var(--px-revenue-text)]">{formatSatangToThb(activePair.price.toString())}</span> · ต้นทุน{" "}
-                      <span className="text-[var(--px-cost-text)]">{formatSatangToThb(activePair.cost.toString())}</span>
+                      ราคา <span className="text-[var(--px-revenue-text)]">{formatSatangToThb(activePair.price.toString())}</span> · ต้นทุน <span className="text-[var(--px-cost-text)]">{formatSatangToThb(activePair.cost.toString())}</span>
                     </p>
-                    <p
-                      className={`mt-0.5 font-mono text-[11px] font-semibold tabular-nums ${
-                        activePair.unitProfit < 0n ? "text-[var(--px-negative-text)]" : "text-[var(--px-profit-text)]"
-                      }`}
-                    >
-                      กำไรต่อหน่วย: {formatSatangToThb(activePair.unitProfit.toString())} · มาร์จินต่อหน่วย:{" "}
-                      {activePair.unitMargin ? formatRatioPercent(activePair.unitMargin) : "คำนวณไม่ได้ (ราคาเป็น 0)"}
+                    <p className={`mt-0.5 font-mono text-[11px] font-semibold tabular-nums ${activePair.unitProfit < 0n ? "text-[var(--px-negative-text)]" : activePair.unitProfit === 0n ? "text-[var(--px-muted)]" : "text-[var(--px-profit-text)]"}`}>
+                      กำไรต่อหน่วย: {formatSatangToThb(activePair.unitProfit.toString())} · มาร์จินต่อหน่วย: {activePair.unitMargin ? formatRatioPercent(activePair.unitMargin) : "คำนวณไม่ได้ (ราคาเป็น 0)"}
                     </p>
                   </div>
                 )}
+                <details data-testid="catalog-scatter-readout" className="mt-2 text-xs">
+                  <summary className="cursor-pointer rounded-sm text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]">ดูค่าทุกรายการที่ทราบต้นทุน ({scatterPairs.length})</summary>
+                  <div className="mt-2 max-h-56 overflow-auto">
+                    <table className="w-full text-left">
+                      <caption className="sr-only">ราคา ต้นทุน กำไร และมาร์จินของจุดในกราฟกระจาย</caption>
+                      <thead><tr className="border-b border-[var(--px-border)] text-[var(--px-muted)]"><th scope="col" className="py-1 pr-2">สินค้า</th><th scope="col" className="px-1 py-1 text-right">ราคา</th><th scope="col" className="px-1 py-1 text-right">ต้นทุน</th><th scope="col" className="px-1 py-1 text-right">กำไร</th><th scope="col" className="pl-1 py-1 text-right">มาร์จิน</th></tr></thead>
+                      <tbody>
+                        {scatterPairs.map((pair) => (
+                          <tr key={pair.product.id} data-testid="catalog-scatter-readout-row" data-price-satang={pair.product.unitPriceSatang} data-cost-satang={pair.product.unitCostSatang} data-unit-profit-satang={pair.unitProfit.toString()}>
+                            <th scope="row" className="py-1 pr-2 font-medium text-[var(--px-text)]">{pair.product.sku} · {pair.product.name}</th>
+                            <td className="whitespace-nowrap px-1 py-1 text-right font-mono tabular-nums">{formatSatangToThb(pair.price.toString())}</td>
+                            <td className="whitespace-nowrap px-1 py-1 text-right font-mono tabular-nums">{formatSatangToThb(pair.cost.toString())}</td>
+                            <td className={`whitespace-nowrap px-1 py-1 text-right font-mono tabular-nums ${pair.unitProfit < 0n ? "text-[var(--px-negative-text)]" : pair.unitProfit === 0n ? "text-[var(--px-muted)]" : "text-[var(--px-profit-text)]"}`}>{formatSatangToThb(pair.unitProfit.toString())}</td>
+                            <td className="whitespace-nowrap pl-1 py-1 text-right font-mono tabular-nums">{pair.unitMargin ? formatRatioPercent(pair.unitMargin) : "คำนวณไม่ได้"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </details>
               </>
             )}
           </figure>

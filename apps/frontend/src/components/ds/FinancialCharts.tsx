@@ -1,7 +1,10 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import type { EvaluationResult, SensitivityAxis } from "@pronexia/contracts";
+import { LazyEChartSurface } from "../charts/LazyEChartSurface";
+import type { PronexiaEChartsOption } from "../charts/EChartSurface";
+import { createBigIntCoordinateScale } from "../charts/bigint-coordinate-scale";
 import {
   formatExactPercentagePoints,
   formatFeasibilityBounds,
@@ -46,7 +49,7 @@ const TARGET_STATUS_LABELS: Record<"MET" | "NOT_MET" | "NOT_SELECTED", string> =
 };
 
 function formatAxisPoint(axis: SensitivityAxis, val: string | number) {
-  if (axis === "SALES_QUANTITY") return `${Number(val).toLocaleString("th-TH")} ชิ้น`;
+  if (axis === "SALES_QUANTITY") return `${BigInt(String(val)).toLocaleString("th-TH")} ชิ้น`;
   return formatSatangToThb(String(val));
 }
 
@@ -58,20 +61,42 @@ function formatCompactThb(valueThb: number) {
   return `${sign}${Math.round(abs).toLocaleString("th-TH")}`;
 }
 
-function absBigInt(v: bigint) {
-  return v < 0n ? -v : v;
-}
-
-function safeBarPct(value: bigint, maxAbs: bigint) {
-  if (maxAbs <= 0n) return 0;
-  const pct = Number((absBigInt(value) * 1000n) / maxAbs) / 10;
-  return Math.min(100, Math.max(0, pct));
-}
-
 function toneForAmount(satang: string | null): FinancialTone {
   if (satang === null) return "unknown";
   const value = BigInt(satang);
   return value > 0n ? "positive" : value < 0n ? "negative" : "neutral";
+}
+
+function coordinateToneColor(tone: FinancialTone, positiveColor: string) {
+  if (tone === "negative") return "var(--px-negative)";
+  if (tone === "neutral") return "var(--px-muted)";
+  if (tone === "unknown") return "var(--px-unknown-text)";
+  return positiveColor;
+}
+
+function formatChartNumber(value: number) {
+  if (!Number.isFinite(value)) return "—";
+  const abs = Math.abs(value);
+  if (abs >= 1_000_000_000_000) return value.toExponential(2);
+  if (abs >= 1_000) return formatCompactThb(value);
+  return new Intl.NumberFormat("th-TH", { maximumFractionDigits: 2 }).format(value);
+}
+
+function tooltipDataIndex(params: unknown): number | null {
+  const first = Array.isArray(params) ? params[0] : params;
+  if (!first || typeof first !== "object" || !("dataIndex" in first)) return null;
+  const index = (first as { dataIndex?: unknown }).dataIndex;
+  return typeof index === "number" && Number.isInteger(index) ? index : null;
+}
+
+function escapeTooltipText(value: string) {
+  return value.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character]!);
 }
 
 export function FinancialCompositionBar({
@@ -86,9 +111,6 @@ export function FinancialCompositionBar({
   const gp = result.grossProfitSatang !== null ? BigInt(result.grossProfitSatang) : null;
   const marginTone = result.grossMargin === null ? "unknown" : toneForAmount(result.grossMargin.numerator);
 
-  const maxAbs = [rev, cogs ?? 0n, gp ?? 0n].reduce((m, v) => (absBigInt(v) > m ? absBigInt(v) : m), 0n);
-  const maxThb = Number(maxAbs) / 100;
-
   // Stacked breakdown bar (COGS + Positive GP = Revenue) when known & non-negative
   const canStack = rev > 0n && cogs !== null && gp !== null && gp >= 0n && cogs >= 0n;
   const cogsSharePct = canStack ? Math.min(100, Math.round(Number((cogs * 1000n) / rev) / 10)) : 0;
@@ -99,8 +121,9 @@ export function FinancialCompositionBar({
     label: string;
     badge: string;
     valueText: string;
-    pct: number | null;
-    gradient: string;
+    satang: string | null;
+    chartValue: bigint | null;
+    chartColor: string;
     textClass: string;
     dotClass: string;
   }> = [
@@ -109,9 +132,10 @@ export function FinancialCompositionBar({
       label: "รายได้ (Revenue)",
       badge: "REV",
       valueText: formatSatangToThb(result.revenueSatang),
-      pct: safeBarPct(rev, maxAbs),
-      gradient: "from-[var(--px-revenue)] to-[#38bdf8]",
-      textClass: "text-[var(--px-revenue-text)]",
+      satang: result.revenueSatang,
+      chartValue: rev,
+      chartColor: coordinateToneColor(toneForAmount(result.revenueSatang), "var(--px-revenue)"),
+      textClass: toneForAmount(result.revenueSatang) === "negative" ? FINANCIAL_TONE_TEXT.negative : "text-[var(--px-revenue-text)]",
       dotClass: "bg-[var(--px-revenue)]",
     },
     {
@@ -119,8 +143,9 @@ export function FinancialCompositionBar({
       label: "ต้นทุนขาย (COGS)",
       badge: "COST",
       valueText: result.cogsSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.cogsSatang),
-      pct: cogs !== null ? safeBarPct(cogs, maxAbs) : null,
-      gradient: "from-[var(--px-cost)] to-[#fbbf24]",
+      satang: result.cogsSatang,
+      chartValue: cogs,
+      chartColor: coordinateToneColor(toneForAmount(result.cogsSatang), "var(--px-cost)"),
       textClass: result.cogsSatang === null ? "text-[var(--px-unknown-text)]" : "text-[var(--px-cost-text)]",
       dotClass: "bg-[var(--px-cost)]",
     },
@@ -129,8 +154,9 @@ export function FinancialCompositionBar({
       label: "กำไรขั้นต้น (Gross Profit)",
       badge: gp !== null && gp < 0n ? "LOSS" : "PROFIT",
       valueText: result.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.grossProfitSatang),
-      pct: gp !== null ? safeBarPct(gp, maxAbs) : null,
-      gradient: gp !== null && gp < 0n ? "from-[var(--px-negative)] to-[#fb7185]" : "from-[var(--px-profit)] to-[#4ade80]",
+      satang: result.grossProfitSatang,
+      chartValue: gp,
+      chartColor: coordinateToneColor(toneForAmount(result.grossProfitSatang), "var(--px-profit)"),
       textClass:
         gp === null
           ? "text-[var(--px-unknown-text)]"
@@ -140,11 +166,66 @@ export function FinancialCompositionBar({
       dotClass: gp !== null && gp < 0n ? "bg-[var(--px-negative)]" : "bg-[var(--px-profit)]",
     },
   ];
+  const coordinateScale = createBigIntCoordinateScale(rows.flatMap((row) => row.chartValue === null ? [] : [row.chartValue]), 2);
+  const chartRows = rows.map((row) => ({
+    ...row,
+    coordinate: row.chartValue === null ? null : coordinateScale.toCoordinate(row.chartValue),
+  }));
+  const chartValues = chartRows.flatMap((row) => row.coordinate === null ? [] : [row.coordinate]);
+  const chartMin = Math.min(0, ...chartValues);
+  const chartMaxValue = Math.max(0, ...chartValues);
+  const chartMax = chartMaxValue === 0 ? 1 : chartMaxValue;
+  const option: PronexiaEChartsOption = {
+    grid: { left: 12, right: 18, top: 14, bottom: 38, containLabel: true },
+    tooltip: {
+      trigger: "axis",
+      axisPointer: { type: "shadow" },
+      formatter: (params) => {
+        const index = tooltipDataIndex(params);
+        const row = index === null ? undefined : chartRows[index];
+        return row ? `${escapeTooltipText(row.label)}<br/><strong>${escapeTooltipText(row.valueText)}</strong>` : "";
+      },
+    },
+    xAxis: {
+      type: "value",
+      name: coordinateScale.axisName("THB"),
+      nameLocation: "middle",
+      nameGap: 26,
+      min: chartMin,
+      max: chartMax,
+      axisLine: { lineStyle: { color: "var(--px-border-strong)" } },
+      axisLabel: { color: "var(--px-muted)", formatter: (value) => formatChartNumber(Number(value)) },
+      splitLine: { lineStyle: { color: "var(--px-border)" } },
+    },
+    yAxis: {
+      type: "category",
+      inverse: true,
+      data: chartRows.map((row) => row.label),
+      axisLine: { lineStyle: { color: "var(--px-border-strong)" } },
+      axisTick: { show: false },
+      axisLabel: { color: "var(--px-text)" },
+    },
+    series: [{
+      name: "มูลค่า",
+      type: "bar",
+      barMaxWidth: 18,
+      data: chartRows.map((row) => ({
+        value: row.coordinate,
+        itemStyle: { color: row.chartColor },
+      })),
+      markLine: {
+        silent: true,
+        symbol: "none",
+        lineStyle: { color: "var(--px-border-strong)", type: "dashed" },
+        data: [{ xAxis: 0 }],
+      },
+    }],
+  };
 
   return (
     <figure
       data-testid={testId}
-      className="rounded-xl border border-[var(--px-border)] bg-[linear-gradient(180deg,var(--px-surface-raised)_0%,var(--px-surface)_100%)] p-4 sm:p-5"
+      className="min-w-0 rounded-xl border border-[var(--px-border)] bg-[linear-gradient(180deg,var(--px-surface-raised)_0%,var(--px-surface)_100%)] p-4 sm:p-5"
     >
       <figcaption className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -184,37 +265,31 @@ export function FinancialCompositionBar({
       )}
 
       <div
-        role="img"
-        aria-label={`โครงสร้างการเงิน: รายได้ ${formatSatangToThb(result.revenueSatang)}, ต้นทุนขาย ${result.cogsSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.cogsSatang)}, กำไรขั้นต้น ${result.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.grossProfitSatang)}`}
-        className="space-y-3"
+        data-testid="financial-composition-plot"
+        data-chart-point-count={chartRows.length}
+        className="h-44 min-w-0"
       >
-        {rows.map((row) => (
-          <div key={row.key} className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="flex items-center gap-2 font-medium text-[var(--px-text)]">
-                <span className={`inline-block size-2 rounded-full ${row.dotClass}`} />
-                {row.label}
-              </span>
-              <span className={`font-mono font-semibold tabular-nums ${row.textClass}`}>{row.valueText}</span>
-            </div>
-            <div className="relative h-5 overflow-hidden rounded-lg bg-[var(--px-canvas)]">
-              {row.pct !== null ? (
-                <div
-                  className={`px-anim-bar h-full rounded-lg bg-gradient-to-r ${row.gradient} transition-all`}
-                  style={{ width: `${Math.max(row.pct, row.pct > 0 ? 2 : 0)}%` }}
-                />
-              ) : (
-                <div className="h-full w-full bg-[repeating-linear-gradient(45deg,transparent,transparent_6px,var(--px-border)_6px,var(--px-border)_10px)]" />
-              )}
-            </div>
-          </div>
-        ))}
+        <LazyEChartSurface
+          option={option}
+          ariaLabel={`โครงสร้างการเงิน: รายได้ ${formatSatangToThb(result.revenueSatang)}, ต้นทุนขาย ${result.cogsSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.cogsSatang)}, กำไรขั้นต้น ${result.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.grossProfitSatang)}`}
+          className="h-full"
+        />
       </div>
-
-      <div className="mt-3 flex justify-between border-t border-[var(--px-border)] pt-2 font-mono text-[10px] tabular-nums text-[var(--px-muted)]">
-        <span>0 THB</span>
-        <span>{formatCompactThb(maxThb / 2)} THB</span>
-        <span>{formatCompactThb(maxThb)} THB</span>
+      <div data-testid="financial-composition-readout" className="mt-2 overflow-x-auto">
+        <table className="w-full text-left text-xs">
+          <caption className="sr-only">ค่าที่แสดงในกราฟโครงสร้างรายได้ ต้นทุน และกำไรขั้นต้น</caption>
+          <thead className="sr-only"><tr><th scope="col">รายการ</th><th scope="col">จำนวน</th></tr></thead>
+          <tbody>
+            {chartRows.map((row) => (
+              <tr key={row.key} data-testid="financial-composition-row" data-value-satang={row.satang ?? "unknown"} data-chart-coordinate={row.coordinate ?? "unknown"}>
+                <th scope="row" className="py-1.5 pr-3 font-medium text-[var(--px-text)]">
+                  <span className={`mr-2 inline-block size-2 rounded-full ${row.dotClass}`} />{row.label}
+                </th>
+                <td className={`whitespace-nowrap py-1.5 text-right font-mono font-semibold tabular-nums ${row.textClass}`}>{row.valueText}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </figure>
   );
@@ -234,10 +309,65 @@ export function InventoryBalanceBar({
   if (availableUnits <= 0) return null;
   const fillPct = Math.min(100, Math.round((salesQuantity / availableUnits) * 100));
   const isShortage = remainingStock < 0;
+  const quantityScale = createBigIntCoordinateScale([
+    BigInt(salesQuantity),
+    BigInt(availableUnits),
+  ]);
+  const salesCoordinate = quantityScale.toCoordinate(BigInt(salesQuantity));
+  const availableCoordinate = quantityScale.toCoordinate(BigInt(availableUnits));
+  const quantityValues = [salesCoordinate, availableCoordinate];
+  const quantityMin = Math.min(0, ...quantityValues);
+  const quantityMax = Math.max(0, ...quantityValues, 1);
+  const option: PronexiaEChartsOption = {
+    grid: { left: 12, right: 18, top: 8, bottom: 36, containLabel: true },
+    tooltip: {
+      trigger: "axis",
+      axisPointer: { type: "shadow" },
+      formatter: (params) => {
+        const index = tooltipDataIndex(params);
+        if (index === 0) return `จำนวนขายที่สมมติ<br/><strong>${salesQuantity.toLocaleString("th-TH")} ชิ้น</strong>`;
+        if (index === 1) return `สต็อกที่มี<br/><strong>${availableUnits.toLocaleString("th-TH")} ชิ้น</strong>`;
+        return "";
+      },
+    },
+    xAxis: {
+      type: "value",
+      name: quantityScale.axisName("ชิ้น"),
+      nameLocation: "middle",
+      nameGap: 24,
+      min: quantityMin,
+      max: quantityMax,
+      axisLine: { lineStyle: { color: "var(--px-border-strong)" } },
+      axisLabel: { color: "var(--px-muted)", formatter: (value) => formatChartNumber(Number(value)) },
+      splitLine: { lineStyle: { color: "var(--px-border)" } },
+    },
+    yAxis: {
+      type: "category",
+      inverse: true,
+      data: ["จำนวนขายที่สมมติ", "สต็อกที่มี"],
+      axisLine: { lineStyle: { color: "var(--px-border-strong)" } },
+      axisTick: { show: false },
+      axisLabel: { color: "var(--px-text)" },
+    },
+    series: [{
+      type: "bar",
+      barMaxWidth: 16,
+      data: [
+        { value: salesCoordinate, itemStyle: { color: salesQuantity < 0 ? "var(--px-negative)" : "var(--px-inventory)" } },
+        { value: availableCoordinate, itemStyle: { color: "var(--px-inventory)" } },
+      ],
+      markLine: {
+        silent: true,
+        symbol: "none",
+        lineStyle: { color: "var(--px-border-strong)", type: "dashed" },
+        data: [{ xAxis: 0 }],
+      },
+    }],
+  };
   return (
     <figure
       data-testid={testId}
-      className="rounded-xl border border-[var(--px-border)] bg-[linear-gradient(180deg,var(--px-surface-raised)_0%,var(--px-surface)_100%)] p-4"
+      className="min-w-0 rounded-xl border border-[var(--px-border)] bg-[linear-gradient(180deg,var(--px-surface-raised)_0%,var(--px-surface)_100%)] p-4"
     >
       <figcaption className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-[var(--px-ink)]">
         <span className="flex items-center gap-2">
@@ -259,23 +389,34 @@ export function InventoryBalanceBar({
         </span>
       </figcaption>
       <div
-        role="img"
-        aria-label={`จำนวนขายที่สมมติ ${salesQuantity.toLocaleString("th-TH")} ชิ้น จากสต็อกที่มี ${availableUnits.toLocaleString("th-TH")} ชิ้น; สต็อกคงเหลือ ${remainingStock.toLocaleString("th-TH")} ชิ้น`}
-        className="h-4 overflow-hidden rounded-full bg-[var(--px-canvas)]"
+        data-testid={`${testId}-plot`}
+        data-chart-point-count="2"
+        className="h-32 min-w-0"
       >
-        <div
-          className={`h-full rounded-full transition-all ${
-            isShortage
-              ? "bg-gradient-to-r from-[var(--px-negative)] to-[#fb7185]"
-              : "bg-gradient-to-r from-[var(--px-inventory)] to-[#c084fc]"
-          }`}
-          style={{ width: `${fillPct}%` }}
+        <LazyEChartSurface
+          option={option}
+          ariaLabel={`จำนวนขายที่สมมติ ${salesQuantity.toLocaleString("th-TH")} ชิ้น จากสต็อกที่มี ${availableUnits.toLocaleString("th-TH")} ชิ้น; สต็อกคงเหลือ ${remainingStock.toLocaleString("th-TH")} ชิ้น`}
+          className="h-full"
         />
       </div>
-      <div className="mt-2 flex justify-between font-mono text-[11px] tabular-nums text-[var(--px-muted)]">
-        <span>ขายสมมติ {salesQuantity.toLocaleString("th-TH")} ชิ้น ({fillPct}%)</span>
-        <span>สต็อกที่มี {availableUnits.toLocaleString("th-TH")} ชิ้น</span>
-      </div>
+      <table data-testid={`${testId}-readout`} className="mt-2 w-full text-xs">
+        <caption className="sr-only">ค่าจำนวนขายและสต็อกที่แสดงในกราฟ</caption>
+        <thead className="sr-only"><tr><th scope="col">รายการ</th><th scope="col">จำนวน</th></tr></thead>
+        <tbody>
+          <tr data-series-value={salesQuantity}>
+            <th scope="row" className="py-1 text-left font-medium text-[var(--px-muted)]">ขายสมมติ ({fillPct}%)</th>
+            <td className="py-1 text-right font-mono tabular-nums text-[var(--px-ink)]">{salesQuantity.toLocaleString("th-TH")} ชิ้น</td>
+          </tr>
+          <tr data-series-value={availableUnits}>
+            <th scope="row" className="py-1 text-left font-medium text-[var(--px-muted)]">สต็อกที่มี</th>
+            <td className="py-1 text-right font-mono tabular-nums text-[var(--px-ink)]">{availableUnits.toLocaleString("th-TH")} ชิ้น</td>
+          </tr>
+          <tr data-series-value={remainingStock}>
+            <th scope="row" className="py-1 text-left font-medium text-[var(--px-muted)]">สต็อกคงเหลือ</th>
+            <td className={`py-1 text-right font-mono tabular-nums ${isShortage ? "text-[var(--px-negative-text)]" : "text-[var(--px-inventory-text)]"}`}>{remainingStock.toLocaleString("th-TH")} ชิ้น</td>
+          </tr>
+        </tbody>
+      </table>
     </figure>
   );
 }
@@ -283,16 +424,16 @@ export function InventoryBalanceBar({
 export function ComparisonVarianceChart({
   result,
   testId = "comparison-variance-chart",
+  grossProfitOnly = false,
 }: {
   result: ComparisonResult;
   testId?: string;
+  grossProfitOnly?: boolean;
 }) {
   const bRev = BigInt(result.baseline.revenueSatang);
   const sRev = BigInt(result.scenario.revenueSatang);
   const bGp = result.baseline.grossProfitSatang !== null ? BigInt(result.baseline.grossProfitSatang) : null;
   const sGp = result.scenario.grossProfitSatang !== null ? BigInt(result.scenario.grossProfitSatang) : null;
-  const hasNegative = bRev < 0n || sRev < 0n || (bGp !== null && bGp < 0n) || (sGp !== null && sGp < 0n);
-  const maxAbs = [bRev, sRev, bGp ?? 0n, sGp ?? 0n].reduce((m, v) => (absBigInt(v) > m ? absBigInt(v) : m), 1n);
 
   const groups: Array<{
     key: "revenue" | "grossProfit";
@@ -304,7 +445,10 @@ export function ComparisonVarianceChart({
     deltaText: string;
     deltaRelative: string | null;
     deltaTone: FinancialTone;
-    accentGradient: string;
+    baselineValue: bigint | null;
+    scenarioValue: bigint | null;
+    baselineColor: string;
+    scenarioColor: string;
   }> = [
     {
       key: "revenue",
@@ -315,8 +459,11 @@ export function ComparisonVarianceChart({
       scenarioText: formatSatangToThb(result.scenario.revenueSatang),
       deltaText: formatSatangToThb(result.delta.revenueSatang),
       deltaRelative: result.delta.revenueRelative ? formatRatioPercent(result.delta.revenueRelative) : null,
-      deltaTone: BigInt(result.delta.revenueSatang) < 0n ? "negative" : "positive",
-      accentGradient: "from-[var(--px-revenue)] to-[#38bdf8]",
+      deltaTone: toneForAmount(result.delta.revenueSatang),
+      baselineValue: bRev,
+      scenarioValue: sRev,
+      baselineColor: coordinateToneColor(toneForAmount(result.baseline.revenueSatang), "var(--px-muted)"),
+      scenarioColor: coordinateToneColor(toneForAmount(result.scenario.revenueSatang), "var(--px-revenue)"),
     },
     {
       key: "grossProfit",
@@ -328,42 +475,83 @@ export function ComparisonVarianceChart({
       deltaText: result.delta.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.delta.grossProfitSatang),
       deltaRelative: result.delta.grossProfitRelative ? formatRatioPercent(result.delta.grossProfitRelative) : null,
       deltaTone: toneForAmount(result.delta.grossProfitSatang),
-      accentGradient: "from-[var(--px-profit)] to-[#4ade80]",
+      baselineValue: bGp,
+      scenarioValue: sGp,
+      baselineColor: coordinateToneColor(toneForAmount(result.baseline.grossProfitSatang), "var(--px-muted)"),
+      scenarioColor: coordinateToneColor(toneForAmount(result.scenario.grossProfitSatang), "var(--px-profit)"),
     },
   ];
+  const visibleGroups = grossProfitOnly ? groups.filter((group) => group.key === "grossProfit") : groups;
 
-  function renderSignedTrack(val: bigint | null, gradient: string) {
-    if (val === null) {
-      return (
-        <div className="h-3.5 flex-1 overflow-hidden rounded-md bg-[repeating-linear-gradient(45deg,transparent,transparent_6px,var(--px-border)_6px,var(--px-border)_10px)]" />
-      );
-    }
-    const pct = safeBarPct(val, maxAbs);
-    const neg = val < 0n;
-    const fill = neg ? "from-[var(--px-negative)] to-[#fb7185]" : gradient;
-    if (!hasNegative) {
-      return (
-        <div className="h-3.5 flex-1 overflow-hidden rounded-md bg-[var(--px-canvas)]">
-          <div className={`h-full rounded-md bg-gradient-to-r ${fill}`} style={{ width: `${pct}%` }} />
-        </div>
-      );
-    }
-    // Diverging zero-center track when negative values exist
-    const halfPct = pct / 2;
-    return (
-      <div className="relative h-3.5 flex-1 overflow-hidden rounded-md bg-[var(--px-canvas)]">
-        <div className="absolute inset-y-0 left-1/2 w-px bg-[var(--px-border-strong)]" />
-        <div
-          className={`absolute inset-y-0 rounded-sm bg-gradient-to-r ${fill}`}
-          style={
-            neg
-              ? { right: "50%", width: `${halfPct}%` }
-              : { left: "50%", width: `${halfPct}%` }
-          }
-        />
-      </div>
-    );
-  }
+  const comparisonValues = visibleGroups.flatMap((group) => [group.baselineValue, group.scenarioValue])
+    .flatMap((value) => value === null ? [] : [value]);
+  const coordinateScale = createBigIntCoordinateScale(comparisonValues, 2);
+  const chartGroups = visibleGroups.map((group) => ({
+    ...group,
+    baselineCoordinate: group.baselineValue === null ? null : coordinateScale.toCoordinate(group.baselineValue),
+    scenarioCoordinate: group.scenarioValue === null ? null : coordinateScale.toCoordinate(group.scenarioValue),
+  }));
+  const coordinates = chartGroups.flatMap((group) => [group.baselineCoordinate, group.scenarioCoordinate])
+    .flatMap((value) => value === null ? [] : [value]);
+  const coordinateMin = Math.min(0, ...coordinates);
+  const coordinateMaxValue = Math.max(0, ...coordinates);
+  const coordinateMax = coordinateMaxValue === 0 ? 1 : coordinateMaxValue;
+  const chartDescription = grossProfitOnly
+    ? `กำไรขั้นต้นฐาน ${chartGroups[0]?.baselineText ?? "ไม่ทราบ"}; ทางเลือก ${chartGroups[0]?.scenarioText ?? "ไม่ทราบ"}; ผลต่าง ${chartGroups[0]?.deltaText ?? "ไม่ทราบ"}`
+    : `ผลต่างรายได้ ${formatSatangToThb(result.delta.revenueSatang)}, ผลต่างกำไรขั้นต้น ${result.delta.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.delta.grossProfitSatang)}`;
+  const option: PronexiaEChartsOption = {
+    grid: { left: 18, right: 18, top: 14, bottom: 42, containLabel: true },
+    tooltip: {
+      trigger: "axis",
+      axisPointer: { type: "shadow" },
+      formatter: (params) => {
+        const index = tooltipDataIndex(params);
+        const group = index === null ? undefined : chartGroups[index];
+        return group
+          ? `${escapeTooltipText(group.title)}<br/>ฐาน: <strong>${escapeTooltipText(group.baselineText)}</strong><br/>ทางเลือก: <strong>${escapeTooltipText(group.scenarioText)}</strong><br/>Δ: ${escapeTooltipText(group.deltaText)}`
+          : "";
+      },
+    },
+    xAxis: {
+      type: "value",
+      name: coordinateScale.axisName("THB"),
+      nameLocation: "middle",
+      nameGap: 28,
+      min: coordinateMin,
+      max: coordinateMax,
+      axisLine: { lineStyle: { color: "var(--px-border-strong)" } },
+      axisLabel: { color: "var(--px-muted)", formatter: (value) => formatChartNumber(Number(value)) },
+      splitLine: { lineStyle: { color: "var(--px-border)" } },
+    },
+    yAxis: {
+      type: "category",
+      inverse: true,
+      data: chartGroups.map((group) => group.title),
+      axisLine: { lineStyle: { color: "var(--px-border-strong)" } },
+      axisTick: { show: false },
+      axisLabel: { color: "var(--px-text)" },
+    },
+    series: [
+      {
+        name: "ฐาน",
+        type: "bar",
+        barMaxWidth: 14,
+        data: chartGroups.map((group) => ({ value: group.baselineCoordinate, itemStyle: { color: group.baselineColor } })),
+        markLine: {
+          silent: true,
+          symbol: "none",
+          lineStyle: { color: "var(--px-border-strong)", type: "dashed" },
+          data: [{ xAxis: 0 }],
+        },
+      },
+      {
+        name: "ทางเลือก",
+        type: "bar",
+        barMaxWidth: 14,
+        data: chartGroups.map((group) => ({ value: group.scenarioCoordinate, itemStyle: { color: group.scenarioColor } })),
+      },
+    ],
+  };
 
   return (
     <figure
@@ -373,9 +561,9 @@ export function ComparisonVarianceChart({
       <figcaption className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-2 text-sm font-semibold text-[var(--px-ink)]">
           <span className="inline-block size-2.5 rounded-full bg-[var(--px-citron)]" />
-          เปรียบเทียบฐานกับทางเลือก (Baseline vs Scenario)
+          {grossProfitOnly ? "กำไรขั้นต้น · ฐานเทียบทางเลือก" : "เปรียบเทียบฐานกับทางเลือก (Baseline vs Scenario)"}
         </span>
-        {result.delta.grossMarginPercentagePoints && (
+        {!grossProfitOnly && result.delta.grossMarginPercentagePoints && (
           <span
             className="rounded-full border border-[var(--px-border)] bg-[var(--px-canvas)] px-2.5 py-0.5 font-mono text-xs tabular-nums text-[var(--px-citron)]"
             title={formatExactPercentagePoints(result.delta.grossMarginPercentagePoints)}
@@ -385,46 +573,52 @@ export function ComparisonVarianceChart({
         )}
       </figcaption>
       <div
-        role="img"
-        aria-label={`เปรียบเทียบฐานกับทางเลือก: ผลต่างรายได้ ${formatSatangToThb(result.delta.revenueSatang)}, ผลต่างกำไรขั้นต้น ${result.delta.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.delta.grossProfitSatang)}`}
-        className="space-y-4"
+        data-testid="comparison-variance-plot"
+        data-chart-point-count={chartGroups.length * 2}
+        className="h-44 min-w-0"
       >
-        {groups.map((g) => (
-          <div key={g.key} className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-semibold text-[var(--px-ink)]">{g.title}</span>
-              <span
-                data-testid={`comparison-delta-${g.key}`}
-                data-tone={g.deltaTone}
-                className={`rounded-md border px-2 py-0.5 font-mono font-semibold tabular-nums ${FINANCIAL_TONE_BADGE[g.deltaTone]}`}
-              >
-                Δ {g.deltaText}
-                {g.deltaRelative ? ` (${g.deltaRelative})` : ""}
-              </span>
-            </div>
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2.5 text-[11px]">
-                <span className="w-16 shrink-0 text-[var(--px-muted)]">ฐาน</span>
-                {renderSignedTrack(g.baselineVal, "from-[#64748b] to-[#94a3b8]")}
-                <span className="w-28 shrink-0 text-right font-mono tabular-nums text-[var(--px-muted)]">{g.baselineText}</span>
-              </div>
-              <div className="flex items-center gap-2.5 text-[11px]">
-                <span className="w-16 shrink-0 font-medium text-[var(--px-ink)]">ทางเลือก</span>
-                {renderSignedTrack(g.scenarioVal, g.accentGradient)}
-                <span className="w-28 shrink-0 text-right font-mono font-semibold tabular-nums text-[var(--px-ink)]">{g.scenarioText}</span>
-              </div>
-            </div>
-          </div>
-        ))}
+        <LazyEChartSurface
+          option={option}
+          ariaLabel={`เปรียบเทียบฐานกับทางเลือก: ${chartDescription}`}
+          className="h-full"
+        />
+      </div>
+      <div data-testid="comparison-variance-readout" className="mt-2 overflow-x-auto">
+        <table className="w-full text-left text-xs">
+          <caption className="sr-only">ค่าฐาน ค่าทางเลือก และผลต่างที่แสดงในกราฟเปรียบเทียบ</caption>
+          <thead>
+            <tr className="border-b border-[var(--px-border)] text-[var(--px-muted)]">
+              <th scope="col" className="py-1.5 pr-3">รายการ</th>
+              <th scope="col" className="px-2 py-1.5 text-right">ฐาน</th>
+              <th scope="col" className="px-2 py-1.5 text-right">ทางเลือก</th>
+              <th scope="col" className="pl-2 py-1.5 text-right">ผลต่าง</th>
+            </tr>
+          </thead>
+          <tbody>
+            {chartGroups.map((group) => (
+              <tr key={group.key} data-testid="comparison-variance-row" data-baseline-satang={group.baselineValue?.toString() ?? "unknown"} data-scenario-satang={group.scenarioValue?.toString() ?? "unknown"} data-chart-baseline={group.baselineCoordinate ?? "unknown"} data-chart-scenario={group.scenarioCoordinate ?? "unknown"}>
+                <th scope="row" className="py-1.5 pr-3 font-medium text-[var(--px-text)]">{group.title}</th>
+                <td className="whitespace-nowrap px-2 py-1.5 text-right font-mono tabular-nums text-[var(--px-muted)]">{group.baselineText}</td>
+                <td className="whitespace-nowrap px-2 py-1.5 text-right font-mono tabular-nums text-[var(--px-ink)]">{group.scenarioText}</td>
+                <td className="whitespace-nowrap pl-2 py-1.5 text-right">
+                  <span data-testid={`comparison-delta-${group.key}`} data-tone={group.deltaTone} className={`font-mono font-semibold tabular-nums ${FINANCIAL_TONE_TEXT[group.deltaTone]}`}>
+                    Δ {group.deltaText}{group.deltaRelative ? ` (${group.deltaRelative})` : ""}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--px-border)] pt-2 text-[10px] text-[var(--px-muted)]">
         <span className="flex items-center gap-3">
-          <span className="inline-flex items-center gap-1"><span className="inline-block size-2 rounded-sm bg-[#94a3b8]" /> ฐาน</span>
-          <span className="inline-flex items-center gap-1"><span className="inline-block size-2 rounded-sm bg-[var(--px-revenue)]" /> รายได้ทางเลือก</span>
+          <span className="inline-flex items-center gap-1"><span className="inline-block size-2 rounded-sm bg-[var(--px-muted)]" /> ฐาน</span>
+          {!grossProfitOnly && <span className="inline-flex items-center gap-1"><span className="inline-block size-2 rounded-sm bg-[var(--px-revenue)]" /> รายได้ทางเลือก</span>}
+          {grossProfitOnly && <span className="inline-flex items-center gap-1"><span className="inline-block size-2 rounded-sm bg-[var(--px-profit)]" /> กำไรขั้นต้นทางเลือก</span>}
           <span className="inline-flex items-center gap-1"><span className="inline-block size-2 rounded-sm bg-[var(--px-profit)]" /> กำไรบวก</span>
           <span className="inline-flex items-center gap-1"><span className="inline-block size-2 rounded-sm bg-[var(--px-negative)]" /> ขาดทุน</span>
         </span>
-        {hasNegative && <span className="font-mono">เส้นกลาง = 0 THB</span>}
+        <span className="font-mono">เส้นกลาง = 0 THB</span>
       </div>
     </figure>
   );
@@ -699,83 +893,110 @@ export function SensitivityNumericChart({
   testId?: string;
   inspectorTestId?: string;
 }) {
-  const gradId = useId().replace(/:/g, "");
-  const baselineIdx = Math.max(0, result.points.findIndex((p) => p.isBaseline));
+  const baselineIdx = Math.max(0, result.points.findIndex((point) => point.isBaseline));
   const [selectedIdx, setSelectedIdx] = useState(baselineIdx);
-  const activeIdx = selectedIdx < result.points.length ? selectedIdx : baselineIdx;
+  const activeIdx = result.points.length > 0 && selectedIdx < result.points.length ? selectedIdx : baselineIdx;
   const activePoint = result.points[activeIdx];
-
-  const numericGps = result.points.map((p) =>
-    p.result.grossProfitSatang !== null ? Number(BigInt(p.result.grossProfitSatang)) / 100 : null,
+  const axisValues = result.points.map((point) => BigInt(String(point.axisValue)));
+  const axisDecimals = result.axis === "SALES_QUANTITY" ? 0 : 2;
+  const xScale = createBigIntCoordinateScale(axisValues, axisDecimals);
+  const grossProfitValues = result.points.flatMap((point) =>
+    point.result.grossProfitSatang === null ? [] : [BigInt(point.result.grossProfitSatang)],
   );
-  const definedGps = numericGps.filter((v): v is number => v !== null);
-  const targetNum =
-    result.minimumGrossProfitSatang !== null ? Number(BigInt(result.minimumGrossProfitSatang)) / 100 : null;
-  const minVal = Math.min(0, ...definedGps, ...(targetNum !== null ? [targetNum] : []));
-  const maxVal = Math.max(0, ...definedGps, ...(targetNum !== null ? [targetNum] : []), minVal + 1);
-  const span = maxVal - minVal || 1;
-
-  const axisValues = result.points.map((p) => BigInt(String(p.axisValue)));
-  const minAxis = axisValues.reduce((a, b) => (b < a ? b : a), axisValues[0] ?? 0n);
-  const maxAxis = axisValues.reduce((a, b) => (b > a ? b : a), axisValues[0] ?? 0n);
-  const axisSpan = maxAxis - minAxis;
-
-  const width = 620;
-  const height = 240;
-  const padL = 68;
-  const padR = 24;
-  const padT = 20;
-  const padB = 34;
-  const plotW = width - padL - padR;
-  const plotH = height - padT - padB;
-  const yFor = (v: number) => padT + plotH - ((v - minVal) / span) * plotH;
-  const xFor = (val: bigint) => {
-    if (axisSpan === 0n) return padL + plotW / 2;
-    const ratioBasisPoints = Number(((val - minAxis) * 10_000n) / axisSpan) / 10_000;
-    return padL + ratioBasisPoints * plotW;
-  };
-  const zeroY = yFor(0);
-
-  const yTicks = [minVal, minVal + span * 0.33, minVal + span * 0.66, maxVal];
-
-  const coords = result.points.map((p, idx) => {
-    const x = xFor(axisValues[idx] ?? 0n);
-    const gp = numericGps[idx];
-    const y = gp !== null ? yFor(gp) : null;
-    return {
-      x,
-      y,
-      isBaseline: p.isBaseline,
-      status: p.targetStatus,
-      gp,
-      profitTone: toneForAmount(p.result.grossProfitSatang),
-    };
-  });
-
-  const definedSegments: Array<Array<{ x: number; y: number }>> = [];
-  let currentSegment: Array<{ x: number; y: number }> = [];
-  for (const c of coords) {
-    if (c.y === null) {
-      if (currentSegment.length > 0) definedSegments.push(currentSegment);
-      currentSegment = [];
-      continue;
-    }
-    currentSegment.push({ x: c.x, y: c.y });
+  const targetSatang = result.minimumGrossProfitSatang === null ? null : BigInt(result.minimumGrossProfitSatang);
+  const yScale = createBigIntCoordinateScale([
+    ...grossProfitValues,
+    ...(targetSatang === null ? [] : [targetSatang]),
+    0n,
+  ], 2);
+  const minAxisValue = axisValues.reduce((min, value) => value < min ? value : min, axisValues[0] ?? 0n);
+  const maxAxisValue = axisValues.reduce((max, value) => value > max ? value : max, axisValues[0] ?? 0n);
+  const xMin = xScale.toCoordinate(minAxisValue);
+  const xMax = xScale.toCoordinate(maxAxisValue);
+  const chartPoints = result.points.map((point, index) => ({
+    point,
+    index,
+    x: xScale.toCoordinate(axisValues[index] ?? 0n),
+    y: point.result.grossProfitSatang === null ? null : yScale.toCoordinate(BigInt(point.result.grossProfitSatang)),
+    tone: toneForAmount(point.result.grossProfitSatang),
+  }));
+  const grossProfitCoordinates = chartPoints.flatMap((point) => point.y === null ? [] : [point.y]);
+  const targetCoordinate = targetSatang === null ? null : yScale.toCoordinate(targetSatang);
+  const yMin = Math.min(0, ...grossProfitCoordinates, ...(targetCoordinate === null ? [] : [targetCoordinate]));
+  const yMax = Math.max(0, ...grossProfitCoordinates, ...(targetCoordinate === null ? [] : [targetCoordinate]));
+  const markLines: Array<{
+    yAxis: number;
+    name: string;
+    lineStyle?: { color: string; type?: "solid" | "dashed"; width?: number };
+    label?: { formatter: string; color: string };
+  }> = [{
+    yAxis: 0,
+    name: "0 THB",
+    lineStyle: { color: "var(--px-border-strong)", type: "dashed" },
+    label: { formatter: "0 THB", color: "var(--px-muted)" },
+  }];
+  if (targetCoordinate !== null) {
+    const targetLabel = `เป้า ${formatSatangToThb(result.minimumGrossProfitSatang!)}`;
+    markLines.push({
+      yAxis: targetCoordinate,
+      name: targetLabel,
+      lineStyle: { color: "var(--px-citron)", type: "dashed", width: 2 },
+      label: { formatter: targetLabel, color: "var(--px-citron)" },
+    });
   }
-  if (currentSegment.length > 0) definedSegments.push(currentSegment);
-
-  const linePaths = definedSegments.map((segment) =>
-    segment.map((point, index) => `${index === 0 ? "M" : "L"} ${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(" "),
-  );
-  const areaPaths = definedSegments
-    .filter((segment) => segment.length >= 2)
-    .map((segment) =>
-      `M ${segment[0]!.x.toFixed(1)} ${zeroY.toFixed(1)} ` +
-      segment.map((point) => `L ${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(" ") +
-      ` L ${segment[segment.length - 1]!.x.toFixed(1)} ${zeroY.toFixed(1)} Z`,
-    );
-
-  const targetY = targetNum !== null && targetNum >= minVal && targetNum <= maxVal ? yFor(targetNum) : null;
+  const option: PronexiaEChartsOption = {
+    grid: { left: 18, right: 22, top: 18, bottom: 50, containLabel: true },
+    tooltip: {
+      trigger: "axis",
+      axisPointer: { type: "line" },
+      formatter: (params) => {
+        const index = tooltipDataIndex(params);
+        const point = index === null ? undefined : result.points[index];
+        return point
+          ? `${escapeTooltipText(formatAxisPoint(result.axis, point.axisValue))}<br/>กำไรขั้นต้น: <strong>${escapeTooltipText(point.result.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(point.result.grossProfitSatang))}</strong><br/>มาร์จิน: ${escapeTooltipText(point.result.grossMargin === null ? "คำนวณไม่ได้" : formatRatioPercent(point.result.grossMargin))} · ${TARGET_STATUS_LABELS[point.targetStatus]}`
+          : "";
+      },
+    },
+    xAxis: {
+      type: "value",
+      name: xScale.axisName(result.axis === "SALES_QUANTITY" ? "ชิ้น" : "THB"),
+      nameLocation: "middle",
+      nameGap: 32,
+      ...(xMin !== xMax ? { min: xMin, max: xMax } : {}),
+      axisLine: { lineStyle: { color: "var(--px-border-strong)" } },
+      axisLabel: { color: "var(--px-muted)", formatter: (value) => formatChartNumber(Number(value)) },
+      splitLine: { lineStyle: { color: "var(--px-border)" } },
+    },
+    yAxis: {
+      type: "value",
+      name: yScale.axisName("THB"),
+      nameLocation: "middle",
+      nameGap: 56,
+      ...(yMin !== yMax ? { min: yMin, max: yMax } : {}),
+      axisLine: { lineStyle: { color: "var(--px-border-strong)" } },
+      axisLabel: { color: "var(--px-muted)", formatter: (value) => formatChartNumber(Number(value)) },
+      splitLine: { lineStyle: { color: "var(--px-border)" } },
+    },
+    series: [{
+      name: "กำไรขั้นต้น",
+      type: "line",
+      data: chartPoints.map(({ x, y, point, tone }) => ({
+        value: [x, y],
+        itemStyle: {
+          color: coordinateToneColor(tone, "var(--px-profit)"),
+          borderColor: point.isBaseline ? "var(--px-citron)" : "var(--px-surface)",
+          borderWidth: point.isBaseline ? 2 : 1,
+        },
+      })),
+      connectNulls: false,
+      showSymbol: true,
+      symbol: "circle",
+      symbolSize: 6,
+      lineStyle: { color: "var(--px-ink)", width: 2 },
+      areaStyle: { color: "var(--px-ink)", opacity: 0.07 },
+      markLine: { silent: true, symbol: "none", data: markLines },
+    }],
+  };
   const activeGpTone = activePoint ? toneForAmount(activePoint.result.grossProfitSatang) : "unknown";
 
   return (
@@ -783,9 +1004,9 @@ export function SensitivityNumericChart({
       className="min-w-0 rounded-xl border border-[var(--px-border)] bg-[linear-gradient(180deg,var(--px-surface-raised)_0%,var(--px-surface)_100%)] p-4 sm:p-5"
       data-testid={testId}
       data-axis-scale="numeric"
-      data-y-domain-min={minVal}
-      data-y-domain-max={maxVal}
-      data-unknown-point-count={coords.filter((point) => point.y === null).length}
+      data-y-domain-min={yMin}
+      data-y-domain-max={yMax}
+      data-unknown-point-count={chartPoints.filter((point) => point.y === null).length}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
@@ -801,97 +1022,76 @@ export function SensitivityNumericChart({
           <span className="inline-flex items-center gap-1"><span className="inline-block size-2.5 rounded-full bg-[var(--px-profit)]" /> กำไรบวก</span>
           <span className="inline-flex items-center gap-1"><span className="inline-block size-2.5 rounded-full bg-[var(--px-muted)]" /> กำไรศูนย์</span>
           <span className="inline-flex items-center gap-1"><span className="inline-block size-2.5 rounded-full bg-[var(--px-negative)]" /> ขาดทุน</span>
+          <span className="inline-flex items-center gap-1"><span className="inline-block size-2.5 rounded-full bg-[var(--px-unknown-text)]" /> ไม่ทราบ</span>
         </div>
       </div>
 
-      <div
-        className="mt-3 overflow-x-auto"
-        tabIndex={0}
-        role="img"
-        aria-label={`กราฟความอ่อนไหว ${result.points.length} จุด ตามแกนตัวเลขจริง ${AXIS_LABELS[result.axis]}`}
-      >
-        <svg viewBox={`0 0 ${width} ${height}`} className="h-60 w-full min-w-[320px]">
-          <defs>
-            <linearGradient id={`sensArea-${gradId}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--px-ink)" stopOpacity="0.10" />
-              <stop offset="100%" stopColor="var(--px-ink)" stopOpacity="0.02" />
-            </linearGradient>
-          </defs>
-
-          {/* Horizontal Y-axis gridlines & ticks */}
-          {yTicks.map((tick, i) => {
-            const ty = yFor(tick);
-            return (
-              <g key={i}>
-                <line x1={padL} y1={ty} x2={width - padR} y2={ty} stroke="var(--px-border)" strokeDasharray="2 3" />
-                <text x={padL - 8} y={ty + 3.5} textAnchor="end" fill="var(--px-muted)" fontSize="10" fontFamily="monospace">
-                  {formatCompactThb(tick)}
-                </text>
-              </g>
-            );
-          })}
-
-          {/* Zero baseline */}
-          <line x1={padL} y1={zeroY} x2={width - padR} y2={zeroY} stroke="var(--px-border-strong)" strokeWidth="1.5" strokeDasharray="4 4" />
-          <text x={width - padR} y={zeroY - 5} textAnchor="end" fill="var(--px-muted)" fontSize="9.5" fontFamily="monospace">
-            0 THB
-          </text>
-
-          {/* Target line */}
-          {targetY !== null && targetNum !== null && (
-            <>
-              <line x1={padL} y1={targetY} x2={width - padR} y2={targetY} stroke="var(--px-citron)" strokeWidth="2" strokeDasharray="6 3" />
-              <text x={padL + 6} y={targetY - 6} fill="var(--px-citron)" fontSize="10" fontWeight="600" fontFamily="monospace">
-                เป้า {formatCompactThb(targetNum)} THB
-              </text>
-            </>
-          )}
-
-          {/* Area & Line */}
-          {areaPaths.map((d, index) => <path key={`area-${index}`} data-testid="sensitivity-area-segment" d={d} fill={`url(#sensArea-${gradId})`} />)}
-          {linePaths.map((d, index) => <path key={`line-${index}`} data-testid="sensitivity-profit-line" d={d} fill="none" stroke="var(--px-ink)" strokeWidth="2.5" strokeLinejoin="round" className="px-anim-line" />)}
-
-          {/* Data points */}
-          {coords.map((c, idx) =>
-            c.y !== null ? (
-              <circle
-                key={idx}
-                cx={c.x}
-                cy={c.y}
-                r={idx === activeIdx ? 7 : c.isBaseline ? 5.5 : 4}
-                tabIndex={0}
-                role="button"
-                aria-label={`จุดที่ ${idx + 1}: ${formatAxisPoint(result.axis, result.points[idx]!.axisValue)} · กำไรขั้นต้น ${c.gp === null ? "ไม่ทราบ" : formatSatangToThb(result.points[idx]!.result.grossProfitSatang!)} · ${TARGET_STATUS_LABELS[c.status]}`}
-                data-testid="sensitivity-profit-point"
-                data-profit-sign={c.profitTone}
-                data-target-status={c.status}
-                onMouseEnter={() => setSelectedIdx(idx)}
-                onFocus={() => setSelectedIdx(idx)}
-                onClick={() => setSelectedIdx(idx)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setSelectedIdx(idx);
-                  }
-                }}
-                fill={c.profitTone === "negative" ? "var(--px-negative)" : c.profitTone === "positive" ? "var(--px-profit)" : c.profitTone === "neutral" ? "var(--px-muted)" : "var(--px-unknown-text)"}
-                stroke={c.isBaseline ? "var(--px-citron)" : idx === activeIdx ? "var(--px-ink)" : "var(--px-surface)"}
-                strokeWidth={c.isBaseline ? 2.5 : idx === activeIdx ? 2.5 : 1.5}
-                className="px-anim-dot cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
-              />
-            ) : null,
-          )}
-
-          {/* X-axis baseline & endpoints */}
-          <line x1={padL} y1={height - padB} x2={width - padR} y2={height - padB} stroke="var(--px-border)" />
-          <text x={padL} y={height - 10} fill="var(--px-muted)" fontSize="10" fontFamily="monospace">
-            {formatAxisPoint(result.axis, result.points[0]?.axisValue ?? 0)}
-          </text>
-          <text x={width - padR} y={height - 10} textAnchor="end" fill="var(--px-muted)" fontSize="10" fontFamily="monospace">
-            {formatAxisPoint(result.axis, result.points[result.points.length - 1]?.axisValue ?? 0)}
-          </text>
-        </svg>
-      </div>
+      {result.points.length > 0 ? (
+        <>
+          <div data-testid="sensitivity-numeric-plot" data-chart-point-count={chartPoints.length} className="mt-3 h-60 min-w-0">
+            <LazyEChartSurface
+              option={option}
+              ariaLabel={`กราฟความอ่อนไหว ${result.points.length} จุด ตามแกนตัวเลขจริง ${AXIS_LABELS[result.axis]}`}
+              className="h-full"
+            />
+          </div>
+          <div className="mt-3">
+            <label htmlFor={`${testId}-point-select`} className="mr-2 text-xs font-medium text-[var(--px-text)]">จุดที่ตรวจสอบ</label>
+            <select
+              id={`${testId}-point-select`}
+              value={activeIdx}
+              onChange={(event) => setSelectedIdx(Number(event.currentTarget.value))}
+              className="max-w-full rounded-md border border-[var(--px-border)] bg-[var(--px-canvas)] px-2 py-1.5 text-xs text-[var(--px-ink)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
+            >
+              {result.points.map((point, index) => (
+                <option key={`${String(point.axisValue)}-${index}`} value={index}>
+                  {formatAxisPoint(result.axis, point.axisValue)}{point.isBaseline ? " (ฐาน)" : ""} · {point.result.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(point.result.grossProfitSatang)} · {TARGET_STATUS_LABELS[point.targetStatus]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div data-testid="sensitivity-points-readout" className="mt-3 overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <caption className="sr-only">ค่าทุกจุดที่แสดงในกราฟความอ่อนไหว</caption>
+              <thead>
+                <tr className="border-b border-[var(--px-border)] text-[var(--px-muted)]">
+                  <th scope="col" className="py-1.5 pr-3">{AXIS_LABELS[result.axis]}</th>
+                  <th scope="col" className="px-2 py-1.5 text-right">กำไรขั้นต้น</th>
+                  <th scope="col" className="px-2 py-1.5 text-right">มาร์จิน</th>
+                  <th scope="col" className="pl-2 py-1.5 text-right">สถานะเป้า</th>
+                </tr>
+              </thead>
+              <tbody>
+                {chartPoints.map(({ point, index, x, y, tone }) => (
+                  <tr
+                    key={`${String(point.axisValue)}-${index}`}
+                    data-testid="sensitivity-point-row"
+                    data-profit-sign={tone}
+                    data-target-status={point.targetStatus}
+                    data-axis-value={String(point.axisValue)}
+                    data-gross-profit-satang={point.result.grossProfitSatang ?? "unknown"}
+                    data-chart-x={x}
+                    data-chart-y={y ?? "unknown"}
+                  >
+                    <th scope="row" className="whitespace-nowrap py-1.5 pr-3 font-medium text-[var(--px-text)]">
+                      {formatAxisPoint(result.axis, point.axisValue)}{point.isBaseline ? " (ฐาน)" : ""}
+                    </th>
+                    <td className={`whitespace-nowrap px-2 py-1.5 text-right font-mono tabular-nums ${FINANCIAL_TONE_TEXT[tone]}`}>
+                      {point.result.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(point.result.grossProfitSatang)}
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-1.5 text-right font-mono tabular-nums text-[var(--px-muted)]">
+                      {point.result.grossMargin === null ? "คำนวณไม่ได้" : formatRatioPercent(point.result.grossMargin)}
+                    </td>
+                    <td className="whitespace-nowrap pl-2 py-1.5 text-right text-[var(--px-muted)]">{TARGET_STATUS_LABELS[point.targetStatus]}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      ) : (
+        <p className="mt-3 text-xs text-[var(--px-muted)]">ไม่มีจุดความอ่อนไหวสำหรับแสดงกราฟ</p>
+      )}
 
       {activePoint && (
         <div

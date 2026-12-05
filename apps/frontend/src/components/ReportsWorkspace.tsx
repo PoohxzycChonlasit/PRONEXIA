@@ -11,6 +11,7 @@ import {
 } from "@pronexia/contracts";
 import { DsButton, DsNotice } from "./ds/primitives";
 import { ReportDetail } from "./ReportDetail";
+import { DsSkeleton } from "../ui";
 
 const MODE_LABELS = { ANALYSIS: "วิเคราะห์การเงิน", COMPARISON: "เปรียบเทียบทางเลือก", FEASIBILITY: "ประเมินเป้าหมาย", INVERSE_PRICING: "หาราคาตามเป้ากำไร", SENSITIVITY: "วิเคราะห์ความอ่อนไหว" };
 const dateFormat = new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" });
@@ -144,7 +145,14 @@ export function ReportsWorkspace() {
             <DsButton type="button" variant="secondary" size="sm" onClick={() => void loadPage()} disabled={loading} className="min-h-7 shrink-0 rounded px-2.5 text-xs">โหลดใหม่</DsButton>
           </div>
 
-          {loading ? <p role="status" className="px-5 py-14 text-center text-sm text-[var(--px-muted)]">กำลังโหลดรายงาน…</p> : error ? (
+          {loading ? (
+            <div data-testid="reports-loading" role="status" aria-busy="true" className="space-y-4 px-5 py-8" aria-label="กำลังโหลดรายงาน">
+              <span className="sr-only">กำลังโหลดรายงาน…</span>
+              <DsSkeleton className="h-5 w-2/3 motion-reduce:animate-none" />
+              <DsSkeleton className="h-4 w-full motion-reduce:animate-none" />
+              <DsSkeleton className="h-4 w-4/5 motion-reduce:animate-none" />
+            </div>
+          ) : error ? (
             <div className="px-5 py-8 sm:px-6">
               <DsNotice tone="danger" className="break-words">{error}</DsNotice>
               <DsButton type="button" variant="secondary" onClick={() => void loadPage()} className="mt-4 min-h-11 rounded-lg px-4">ลองอีกครั้ง</DsButton>

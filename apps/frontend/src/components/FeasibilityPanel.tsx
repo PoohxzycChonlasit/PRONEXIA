@@ -124,7 +124,8 @@ interface RetainedFeasibilityState {
 }
 
 export function FeasibilityPanel({ initialInput, active = true }: { initialInput?: FeasibilityInput; active?: boolean }) {
-  const { setDraftDirty, transferRevision, getRetainedPanel, setRetainedPanel } = useDraftTransfer();
+  const { setDraftDirty, pendingSave, transferRevision, getRetainedPanel, setRetainedPanel } = useDraftTransfer();
+  const saveInFlight = pendingSave?.status === "SAVING";
   const retained = getRetainedPanel<RetainedFeasibilityState>("FEASIBILITY");
   const mountRevisionRef = useRef(transferRevision);
 
@@ -157,11 +158,13 @@ export function FeasibilityPanel({ initialInput, active = true }: { initialInput
   useEffect(() => { if (!active) invalidateEvaluation(); }, [active, invalidateEvaluation]);
 
   function loadFeasibilityDemo() {
+    if (saveInFlight) return;
     invalidatePending(); setSource("DEMO"); setProductLabel("เป้าหมายการขาย — ข้อมูลสาธิต"); setUnitPrice("1800"); setUnitCost("1300"); setCostUnknown(false); setStock("150"); setStockNotApplicable(false); setMinRevenue(""); setMinProfit("70000"); setHorizonDays("30"); setQuantityEvidence("ASSUMPTION");
   }
 
   async function handleSolve(event: React.FormEvent) {
     event.preventDefault();
+    if (saveInFlight) return;
     setDraftDirty(true);
     const priceSatang = parseThbToSatangString(unitPrice);
     if (priceSatang === null || BigInt(priceSatang) > MAX_MONEY) { setValidationError("ราคาต้องอยู่ระหว่าง 0–10,000,000,000 บาท และมีทศนิยมไม่เกิน 2 ตำแหน่ง"); return; }
@@ -200,9 +203,11 @@ export function FeasibilityPanel({ initialInput, active = true }: { initialInput
   const feas = envelope?.resultSnapshot.analysisType === "FEASIBILITY" ? envelope.resultSnapshot : null;
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-[var(--px-muted)]">คำนวณช่วงจำนวนที่สอดคล้องกับเป้าหมาย ไม่ได้รับรองว่าจะขายได้จริง</p><DsButton type="button" variant="secondary" size="sm" onClick={loadFeasibilityDemo} className="min-h-7 rounded px-2.5 py-0.5 text-xs">ใส่ข้อมูลสาธิต</DsButton></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-[var(--px-muted)]">คำนวณช่วงจำนวนที่สอดคล้องกับเป้าหมาย ไม่ได้รับรองว่าจะขายได้จริง</p><DsButton type="button" variant="secondary" size="sm" disabled={saveInFlight} onClick={loadFeasibilityDemo} className="min-h-7 rounded px-2.5 py-0.5 text-xs">ใส่ข้อมูลสาธิต</DsButton></div>
       <div className="grid items-start gap-2.5 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_340px]">
         <form onSubmit={handleSolve} className="min-w-0 space-y-2 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-2.5 lg:order-2 [@media(min-width:1024px)_and_(min-height:680px)]:sticky [@media(min-width:1024px)_and_(min-height:680px)]:top-2">
+          <fieldset disabled={saveInFlight} className="m-0 min-w-0 space-y-2 border-0 p-0">
+          <legend className="sr-only">เงื่อนไขและเป้าหมาย</legend>
           <h2 className="text-sm font-semibold">เงื่อนไขและเป้าหมาย</h2>
           <div className="grid grid-cols-2 gap-2">
             <Field id="feasPrice" label="ราคาขาย (บาท)" value={unitPrice} onChange={(value) => { setUnitPrice(value); invalidatePending(); }} />
@@ -231,7 +236,8 @@ export function FeasibilityPanel({ initialInput, active = true }: { initialInput
             </div>
           </details>
           {errorMessage && <p role="alert" className="rounded-md bg-[var(--px-danger-surface)] p-2.5 text-xs text-[var(--px-negative-text)]">{errorMessage}</p>}
-          <DsButton type="submit" variant="citron" disabled={loading} aria-busy={loading} className="min-h-10 w-full rounded-lg px-4 py-2 text-sm font-bold">{loading ? "กำลังคำนวณ…" : "คำนวณช่วงจำนวน"}</DsButton>
+          <DsButton type="submit" variant="citron" disabled={loading || saveInFlight} aria-busy={loading} className="min-h-10 w-full rounded-lg px-4 py-2 text-sm font-bold">{loading ? "กำลังคำนวณ…" : "คำนวณช่วงจำนวน"}</DsButton>
+          </fieldset>
         </form>
         <div className="min-w-0 space-y-2.5 lg:order-1">
         <section className="min-w-0 space-y-2.5 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-3" aria-labelledby="feasibility-results-title" aria-live="polite">
