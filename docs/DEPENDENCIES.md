@@ -118,3 +118,15 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+
+## Media Provenance and Usage Terms (2026-12-07)
+
+### Active Generated Studio Assets (`apps/frontend/public/media/home/`)
+- `hero-studio.mp4` (`2,089,487` bytes, `1920×1080` H.264, `7.92s`, 0 audio, SHA-256 `3D764E8455C9DAFBBE08D6C40DC858EFAE629881FD2396E40A6E885F57B22158`): derived via WinRT `MediaTranscoder` audio removal from owner-generated Google Flow source `Animate_reference_image_for_website_41732d83_1080p.mp4` (SHA-256 `2BF81940255B634ABC1ACBBAB5873C745A9C0317D42F33C180472231328E285E`). Full decoding verified + sampled visual inspection of 5 frames (`t = 0.2, 2.0, 4.0, 6.0, 7.7s`); not exhaustive frame-by-frame inspection.
+- `hero-studio-poster.webp` (`40,936` bytes, `1280×720` WebP, SHA-256 `4FCE1135A922962051D46C9D4A11E17C48DCDD2E446143B625E239F7B4042ECE`): derived from `hero-studio.mp4` frame `t = 2.0s`.
+- `workflow-studio.webp` (`59,996` bytes, `1536×1024` `3:2` WebP, SHA-256 `BA29A08BBD3D4CD0849A91F21DB4C86C9BC8BA66938BE1A549C41C1A7EEFACF3`): encoded from owner-generated ChatGPT Image Generation PNG `retail_intelligence_workflow_in_glass.png` (SHA-256 `FDBF331D903C08DA064418288CC5CF465E3457908DDB5538237B7190FE170F4A`).
+- **Rights Note:** Governed by Google Flow and OpenAI usage terms. AI generation does not guarantee exclusive copyright ownership; visual inspection confirmed zero unintended logos, identifiable persons, watermarks, or third-party protected marks.
+
+### Previously Tracked Pexels Assets (Retained, Not Active)
+- `hero-refraction.mp4` (`1,976,594` bytes, SHA-256 `1CE571B61A5B44FAC34BD74F514C725DFAE82111354C93C59A73D387B42D7E79`) and `hero-refraction-poster.webp` (`31,002` bytes, SHA-256 `B8735764841FB922BC9B123A6485FD58E64CBDDE56D8F0C2A54245CD5104283B`): Pexels ID `6602733` ("Light Refraction Through Textured Glass", creator Allan Zander Chris Urpina, [Pexels License](https://www.pexels.com/license/)). Full decoding verified + sampled visual inspection of 6 frames (`t = 0.2–9.5s`). Website use is permitted; standalone raw-file redistribution is restricted under Pexels terms if distributed publicly.

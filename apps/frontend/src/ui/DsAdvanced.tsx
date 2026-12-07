@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import { useAppLocale } from "../lib/app-locale";
 
 export function DsAccordion({
   title,
@@ -75,6 +76,7 @@ export function DsChip({
   onClick?: () => void;
   onRemove?: () => void;
 }) {
+  const { isTh } = useAppLocale();
   return (
     <span
       className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors ${
@@ -98,7 +100,7 @@ export function DsChip({
       {onRemove ? (
         <button
           type="button"
-          aria-label={`ลบ ${label}`}
+          aria-label={isTh ? `ลบ ${label}` : `Remove ${label}`}
           onClick={onRemove}
           className="ml-0.5 rounded-full px-1 text-[10px] hover:bg-black/20 focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
         >
@@ -138,6 +140,7 @@ export function DsDrawer({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const { isTh } = useAppLocale();
   const ref = useRef<HTMLDialogElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
@@ -177,7 +180,7 @@ export function DsDrawer({
           <h3 className="text-base font-semibold text-[var(--px-ink)]">{title}</h3>
           <button
             type="button"
-            aria-label="ปิด"
+            aria-label={isTh ? "ปิด" : "Close"}
             onClick={onClose}
             className="grid size-9 place-items-center rounded-lg border border-[var(--px-control-border)] text-sm text-[var(--px-ink)] hover:bg-[var(--px-surface-raised)]"
           >

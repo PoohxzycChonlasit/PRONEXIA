@@ -68,8 +68,6 @@ export function HomeIntelligenceGrid() {
   const handlePrev = useCallback(() => goToIndex(activeIndex - 1, true), [activeIndex, goToIndex]);
   const handleNext = useCallback(() => goToIndex(activeIndex + 1, true), [activeIndex, goToIndex]);
 
-  const handleTogglePlayPause = () => setManualPaused((current) => !current);
-
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest("button, a, input")) return;
     dragStartRef.current = { x: e.clientX, y: e.clientY, pointerId: e.pointerId };
@@ -96,7 +94,6 @@ export function HomeIntelligenceGrid() {
     else if (dx >= SWIPE_THRESHOLD_PX) goToIndex(activeIndex - 1, true);
   };
 
-  const isPausedDisplay = manualPaused;
   const gpColor =
     scenario.grossProfitStatus === "NEGATIVE"
       ? SEMANTIC.negative
@@ -275,18 +272,6 @@ export function HomeIntelligenceGrid() {
               className="grid size-9 place-items-center rounded-full border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] text-sm font-bold text-[var(--px-ink)] transition hover:bg-[var(--px-surface)]"
             >
               ›
-            </button>
-            <button
-              type="button"
-              data-h02-pause="true"
-              aria-label={isPausedDisplay
-                ? (isTh ? "เล่นการเปลี่ยนสถานการณ์อัตโนมัติ" : "Resume automatic scenario changes")
-                : (isTh ? "พักการเปลี่ยนสถานการณ์อัตโนมัติ" : "Pause automatic scenario changes")}
-              aria-pressed={isPausedDisplay}
-              onClick={handleTogglePlayPause}
-              className="min-h-[36px] rounded-full border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] px-3.5 text-xs font-bold text-[var(--px-ink)] transition hover:bg-[var(--px-surface)]"
-            >
-              {isPausedDisplay ? (isTh ? "เล่น" : "Play") : isTh ? "พัก" : "Pause"}
             </button>
           </div>
         </div>

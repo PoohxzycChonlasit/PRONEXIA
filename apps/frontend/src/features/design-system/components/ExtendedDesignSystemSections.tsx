@@ -41,6 +41,7 @@ import {
   MediaSlot,
 } from "../../../ui";
 import { MaterialSurface } from "../../../components/material";
+import { useAppLocale } from "../../../lib/app-locale";
 import { HeroTransitionCascade } from "../../home/components/HeroTransitionCascade";
 
 const MATERIAL_SPECIMENS = [
@@ -50,6 +51,7 @@ const MATERIAL_SPECIMENS = [
 ] as const;
 
 export function MaterialsSection() {
+  const { isTh } = useAppLocale();
   return (
     <div className="space-y-6">
       <section aria-labelledby="approved-materials-title" className="space-y-3">
@@ -88,11 +90,15 @@ export function MaterialsSection() {
             depth="standard"
             interactive
             data-testid="material-interactive-focus"
-            aria-label="ตัวอย่างพื้นผิวโต้ตอบ ใช้ปุ่ม Tab เพื่อตรวจสอบโฟกัส"
+            aria-label={isTh ? "ตัวอย่างพื้นผิวโต้ตอบ ใช้ปุ่ม Tab เพื่อตรวจสอบโฟกัส" : "Interactive surface specimen, press Tab to inspect focus"}
             className="min-h-11 w-full text-left font-sans sm:col-span-2 lg:col-span-3"
           >
             <span className="block text-xs font-semibold text-[var(--mat-ink)]">Interactive surface · Keyboard focus</span>
-            <span className="mt-1 block text-xs leading-5 text-[var(--mat-ink-secondary)]">ใช้ Tab เพื่อดูวงโฟกัส และเปิด reduced motion เพื่อตรวจสอบการเคลื่อนไหว</span>
+            <span className="mt-1 block text-xs leading-5 text-[var(--mat-ink-secondary)]">
+              {isTh
+                ? "ใช้ Tab เพื่อดูวงโฟกัส และเปิด reduced motion เพื่อตรวจสอบการเคลื่อนไหว"
+                : "Press Tab to inspect focus ring, and enable reduced motion to verify motion behavior"}
+            </span>
           </MaterialSurface>
           <MaterialSurface as="button" type="button" variant="clear-glass" density="compact" interactive data-testid="material-glass-focus" className="min-h-11 w-full text-left sm:col-span-2 lg:col-span-3">
             <span className="text-xs font-semibold text-[var(--mat-ink)]">D · Interactive glass focus</span>
@@ -111,7 +117,11 @@ export function MaterialsSection() {
             className="sm:col-span-2 lg:col-span-3"
           >
             <p className="text-xs font-semibold text-[var(--mat-ink)]">D · Opaque fallback</p>
-            <p className="mt-1 text-xs leading-5 text-[var(--mat-ink-secondary)]">ใช้พื้นผิวทึบเมื่อความโปร่งใสหรือเอฟเฟกต์พื้นหลังไม่พร้อมใช้งาน</p>
+            <p className="mt-1 text-xs leading-5 text-[var(--mat-ink-secondary)]">
+              {isTh
+                ? "ใช้พื้นผิวทึบเมื่อความโปร่งใสหรือเอฟเฟกต์พื้นหลังไม่พร้อมใช้งาน"
+                : "Falls back to an opaque surface when translucency or backdrop effects are unavailable"}
+            </p>
           </MaterialSurface>
         </div>
       </section>
@@ -171,6 +181,7 @@ export function IconographySection() {
 }
 
 export function ExtendedControlsSection() {
+  const { isTh } = useAppLocale();
   const [btnVariant, setBtnVariant] = useState<"primary" | "secondary" | "selected" | "ghost" | "danger">("selected");
   const [btnSize, setBtnSize] = useState<"sm" | "md" | "lg">("md");
   const [btnLoading, setBtnLoading] = useState(false);
@@ -178,7 +189,7 @@ export function ExtendedControlsSection() {
   const [sw, setSw] = useState(false);
   const [radio, setRadio] = useState<"ANALYSIS" | "COMPARISON">("ANALYSIS");
   const [tab, setTab] = useState<"overview" | "api">("overview");
-  const [lastAction, setLastAction] = useState("ยังไม่ได้เลือก");
+  const [lastAction, setLastAction] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [alertOpen, setAlertOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -213,116 +224,140 @@ export function ExtendedControlsSection() {
             loading={btnLoading}
             onClick={() => setLastAction(`DsButton(${btnVariant}/${btnSize})`)}
           >
-            คำนวณผลตัวอย่าง
+            {isTh ? "คำนวณผลตัวอย่าง" : "Calculate sample"}
           </DsButton>
         </div>
       </DsCard>
       <DsCard className="space-y-4">
         <p className="text-sm font-semibold text-[var(--px-ink)]">Icon Buttons, Menus, Tooltips &amp; Popovers (READY_FOR_REUSE)</p>
         <div className="flex flex-wrap items-center gap-3">
-          <DsTooltip content="เพิ่มรายการใหม่">
-            <DsIconButton label="เพิ่ม"><IconPlus size={16} /></DsIconButton>
+          <DsTooltip content={isTh ? "เพิ่มรายการใหม่" : "Add new item"}>
+            <DsIconButton label={isTh ? "เพิ่ม" : "Add"}><IconPlus size={16} /></DsIconButton>
           </DsTooltip>
-          <DsTooltip content="แก้ไขข้อมูล">
-            <DsIconButton label="แก้ไข"><IconEdit size={16} /></DsIconButton>
+          <DsTooltip content={isTh ? "แก้ไขข้อมูล" : "Edit item"}>
+            <DsIconButton label={isTh ? "แก้ไข" : "Edit"}><IconEdit size={16} /></DsIconButton>
           </DsTooltip>
-          <DsIconButton label="ลบ"><IconTrash size={16} /></DsIconButton>
+          <DsIconButton label={isTh ? "ลบ" : "Delete"}><IconTrash size={16} /></DsIconButton>
           <DsDropdownMenu
-            triggerLabel="เมนูการดำเนินการ"
+            triggerLabel={isTh ? "เมนูการดำเนินการ" : "Actions menu"}
             items={[
-              { id: "a", label: "ส่งไปวิเคราะห์ (Analysis)", onSelect: () => setLastAction("Analysis") },
-              { id: "b", label: "ส่งไปเปรียบเทียบ (Comparison)", onSelect: () => setLastAction("Comparison") },
-              { id: "c", label: "ส่งไปความอ่อนไหว (Sensitivity)", onSelect: () => setLastAction("Sensitivity") },
+              { id: "a", label: isTh ? "ส่งไปวิเคราะห์ (Analysis)" : "Send to Analysis", onSelect: () => setLastAction("Analysis") },
+              { id: "b", label: isTh ? "ส่งไปเปรียบเทียบ (Comparison)" : "Send to Comparison", onSelect: () => setLastAction("Comparison") },
+              { id: "c", label: isTh ? "ส่งไปความอ่อนไหว (Sensitivity)" : "Send to Sensitivity", onSelect: () => setLastAction("Sensitivity") },
             ]}
           />
-          <DsPopover triggerLabel="เปิด Popover">
-            ตัวอย่างข้อมูลบริบทเพิ่มเติม (isolated demo — ไม่มีการเขียนข้อมูลจริง)
+          <DsPopover triggerLabel={isTh ? "เปิด Popover" : "Open Popover"}>
+            {isTh
+              ? "ตัวอย่างข้อมูลบริบทเพิ่มเติม (isolated demo — ไม่มีการเขียนข้อมูลจริง)"
+              : "Additional contextual info preview (isolated demo — no live data written)"}
           </DsPopover>
-          <span className="text-xs text-[var(--px-muted)]">เลือกล่าสุด: {lastAction}</span>
+          <span className="text-xs text-[var(--px-muted)]">
+            {isTh ? "เลือกล่าสุด:" : "Last selected:"} {lastAction ?? (isTh ? "ยังไม่ได้เลือก" : "None selected")}
+          </span>
         </div>
         <DsSeparator />
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
-            <DsCheckbox checked={checked} onChange={setChecked} label="รวมสต็อกที่สอดคล้องกับช่วงเวลา" />
-            <DsSwitch checked={sw} onChange={setSw} label="แสดงรายละเอียดอัตราส่วนแน่นอน" />
+            <DsCheckbox checked={checked} onChange={setChecked} label={isTh ? "รวมสต็อกที่สอดคล้องกับช่วงเวลา" : "Include period-aligned stock"} />
+            <DsSwitch checked={sw} onChange={setSw} label={isTh ? "แสดงรายละเอียดอัตราส่วนแน่นอน" : "Show exact rational details"} />
             <DsRadioGroup
               name="ds-demo-radio"
               value={radio}
               onChange={setRadio}
               options={[
-                { value: "ANALYSIS", label: "วิเคราะห์การเงิน" },
-                { value: "COMPARISON", label: "เปรียบเทียบทางเลือก" },
+                { value: "ANALYSIS", label: isTh ? "วิเคราะห์การเงิน" : "Financial analysis" },
+                { value: "COMPARISON", label: isTh ? "เปรียบเทียบทางเลือก" : "Compare options" },
               ]}
             />
           </div>
           <div className="space-y-2">
             <DsTabs
-              ariaLabel="ตัวอย่างแท็บ"
+              ariaLabel={isTh ? "ตัวอย่างแท็บ" : "Sample tabs"}
               value={tab}
               onChange={setTab}
               items={[
-                { value: "overview", label: "ภาพรวม" },
+                { value: "overview", label: isTh ? "ภาพรวม" : "Overview" },
                 { value: "api", label: "Props API" },
               ]}
             />
-            <DsTextarea rows={2} placeholder="หมายเหตุสมมติฐาน (DsTextarea)…" />
+            <DsTextarea rows={2} placeholder={isTh ? "หมายเหตุสมมติฐาน (DsTextarea)…" : "Assumption notes (DsTextarea)…"} />
           </div>
         </div>
         <DsSeparator />
         <div className="space-y-3">
           <p className="text-xs font-semibold text-[var(--px-ink)]">Advanced Foundation Controls (READY_FOR_REUSE)</p>
           <div className="flex flex-wrap items-center gap-2">
-            <DsChip label="ทั้งหมด" active />
+            <DsChip label={isTh ? "ทั้งหมด" : "All"} active />
             <DsChip label="Apparel" />
-            <DsChip label="ไม่ทราบต้นทุน" onRemove={() => setLastAction("ลบชิป")} />
-            <DsButtonGroup ariaLabel="ตัวอย่างกลุ่มปุ่ม">
-              <button type="button" onClick={() => setLastAction("ตาราง")} className="px-3 py-1.5 text-xs text-[var(--px-ink)] hover:bg-[var(--px-surface-raised)]">ตาราง</button>
-              <button type="button" onClick={() => setLastAction("การ์ด")} className="px-3 py-1.5 text-xs text-[var(--px-muted)] hover:bg-[var(--px-surface-raised)]">การ์ด</button>
+            <DsChip label={isTh ? "ไม่ทราบต้นทุน" : "Unknown cost"} onRemove={() => setLastAction(isTh ? "ลบชิป" : "Removed chip")} />
+            <DsButtonGroup ariaLabel={isTh ? "ตัวอย่างกลุ่มปุ่ม" : "Sample button group"}>
+              <button type="button" onClick={() => setLastAction(isTh ? "ตาราง" : "Table")} className="px-3 py-1.5 text-xs text-[var(--px-ink)] hover:bg-[var(--px-surface-raised)]">{isTh ? "ตาราง" : "Table"}</button>
+              <button type="button" onClick={() => setLastAction(isTh ? "การ์ด" : "Cards")} className="px-3 py-1.5 text-xs text-[var(--px-muted)] hover:bg-[var(--px-surface-raised)]">{isTh ? "การ์ด" : "Cards"}</button>
             </DsButtonGroup>
             <DsButton variant="secondary" className="min-h-9 px-3 py-1.5 text-xs" onClick={() => setDrawerOpen(true)}>
-              เปิด Drawer
+              {isTh ? "เปิด Drawer" : "Open Drawer"}
             </DsButton>
           </div>
-          <DsProgress value={68} label="ความครบถ้วนของข้อมูลต้นทุน (ตัวอย่าง)" />
-          <DsAccordion title="รายละเอียดสัญญาและขอบเขตการคำนวณ (DsAccordion)">
-            ใช้เลขจำนวนเต็มสตางค์ (BigInt) และอัตราส่วนลดรูป (reduced rational) จาก backend เท่านั้น ไม่คำนวณซ้ำในฝั่งเบราว์เซอร์
+          <DsProgress value={68} label={isTh ? "ความครบถ้วนของข้อมูลต้นทุน (ตัวอย่าง)" : "Cost data completeness (sample)"} />
+          <DsAccordion title={isTh ? "รายละเอียดสัญญาและขอบเขตการคำนวณ (DsAccordion)" : "Contract & Calculation Scope Details (DsAccordion)"}>
+            {isTh
+              ? "ใช้เลขจำนวนเต็มสตางค์ (BigInt) และอัตราส่วนลดรูป (reduced rational) จาก backend เท่านั้น ไม่คำนวณซ้ำในฝั่งเบราว์เซอร์"
+              : "Uses exact BigInt satang integers and reduced rationals from the backend only — never recomputed in the browser."}
           </DsAccordion>
-          <DsDrawer open={drawerOpen} title="ตัวอย่าง Drawer (DsDrawer)" onClose={() => setDrawerOpen(false)}>
-            <p className="text-sm text-[var(--px-text)]">ใช้ native &lt;dialog&gt; รองรับปุ่ม Escape, backdrop click และ focus containment สำหรับฟอร์มหรือตัวกรองบนมือถือและเดสก์ท็อป</p>
+          <DsDrawer open={drawerOpen} title={isTh ? "ตัวอย่าง Drawer (DsDrawer)" : "Drawer Preview (DsDrawer)"} onClose={() => setDrawerOpen(false)}>
+            <p className="text-sm text-[var(--px-text)]">
+              {isTh
+                ? "ใช้ native <dialog> รองรับปุ่ม Escape, backdrop click และ focus containment สำหรับฟอร์มหรือตัวกรองบนมือถือและเดสก์ท็อป"
+                : "Uses native <dialog> with Escape key, backdrop click, and focus containment for forms or filters on mobile and desktop."}
+            </p>
           </DsDrawer>
           <DsSeparator />
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-3">
-              <DsSearchInput value={searchQuery} onChange={setSearchQuery} placeholder="ค้นหา SKU หรือชื่อสินค้า…" />
-              <DsSlider label="สัดส่วนส่วนลดจำลอง (DsSlider)" value={sliderVal} min={0} max={60} step={5} unit="%" onChange={setSliderVal} />
-              <DsBreadcrumbs items={[{ label: "หน้าแรก", href: "/" }, { label: "ระบบออกแบบ", href: "/design-system" }, { label: "UI Components" }]} />
+              <DsSearchInput value={searchQuery} onChange={setSearchQuery} placeholder={isTh ? "ค้นหา SKU หรือชื่อสินค้า…" : "Search SKU or product name…"} />
+              <DsSlider label={isTh ? "สัดส่วนส่วนลดจำลอง (DsSlider)" : "Simulated discount rate (DsSlider)"} value={sliderVal} min={0} max={60} step={5} unit="%" onChange={setSliderVal} />
+              <DsBreadcrumbs items={[{ label: isTh ? "หน้าแรก" : "Home", href: "/" }, { label: isTh ? "ระบบออกแบบ" : "Design System", href: "/design-system" }, { label: "UI Components" }]} />
               <DsPagination page={page} totalPages={5} onPageChange={setPage} />
             </div>
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <DsToggleButton pressed={togglePressed} onPressedChange={setTogglePressed}>
-                  {togglePressed ? "โหมดเปรียบเทียบ: เปิด" : "โหมดเปรียบเทียบ: ปิด"}
+                  {togglePressed
+                    ? (isTh ? "โหมดเปรียบเทียบ: เปิด" : "Compare mode: On")
+                    : (isTh ? "โหมดเปรียบเทียบ: ปิด" : "Compare mode: Off")}
                 </DsToggleButton>
-                <DsButton size="sm" variant="secondary" onClick={() => setShowToast(true)}>แสดง Toast</DsButton>
-                <DsButton size="sm" variant="danger" onClick={() => setAlertOpen(true)}>เปิด AlertDialog</DsButton>
+                <DsButton size="sm" variant="secondary" onClick={() => setShowToast(true)}>
+                  {isTh ? "แสดง Toast" : "Show Toast"}
+                </DsButton>
+                <DsButton size="sm" variant="danger" onClick={() => setAlertOpen(true)}>
+                  {isTh ? "เปิด AlertDialog" : "Open AlertDialog"}
+                </DsButton>
               </div>
               {showToast ? (
-                <DsToast tone="success" message="บันทึกการตั้งค่าตัวอย่างสำเร็จ (isolated demo)" onDismiss={() => setShowToast(false)} />
+                <DsToast
+                  tone="success"
+                  message={isTh ? "บันทึกการตั้งค่าตัวอย่างสำเร็จ (isolated demo)" : "Sample settings saved (isolated demo)"}
+                  onDismiss={() => setShowToast(false)}
+                />
               ) : null}
               <DsDescriptionList
                 items={[
-                  { term: "คำค้นหาปัจจุบัน", value: searchQuery || "—" },
-                  { term: "ส่วนลดจำลอง", value: `${sliderVal}%` },
+                  { term: isTh ? "คำค้นหาปัจจุบัน" : "Current query", value: searchQuery || "—" },
+                  { term: isTh ? "ส่วนลดจำลอง" : "Simulated discount", value: `${sliderVal}%` },
                 ]}
               />
             </div>
           </div>
           <DsAlertDialog
             open={alertOpen}
-            title="ยืนยันการลบรายการตัวอย่าง (DsAlertDialog)"
-            description="นี่คือตัวอย่าง AlertDialog สำหรับการยืนยันที่มีผลกระทบสูง ไม่มีการแก้ไขข้อมูลจริง"
+            title={isTh ? "ยืนยันการลบรายการตัวอย่าง (DsAlertDialog)" : "Confirm sample deletion (DsAlertDialog)"}
+            description={
+              isTh
+                ? "นี่คือตัวอย่าง AlertDialog สำหรับการยืนยันที่มีผลกระทบสูง ไม่มีการแก้ไขข้อมูลจริง"
+                : "This is a sample AlertDialog for high-impact confirmation. No live data is modified."
+            }
             onConfirm={() => {
-              setLastAction("ยืนยัน AlertDialog");
+              setLastAction(isTh ? "ยืนยัน AlertDialog" : "Confirmed AlertDialog");
               setAlertOpen(false);
             }}
             onCancel={() => setAlertOpen(false)}
@@ -334,6 +369,7 @@ export function ExtendedControlsSection() {
 }
 
 export function LayoutSection() {
+  const { isTh } = useAppLocale();
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <DsCard className="space-y-3">
@@ -341,7 +377,7 @@ export function LayoutSection() {
         <div className="overflow-hidden rounded-lg border border-[var(--px-border)] bg-[var(--px-canvas)] p-2.5 text-[10px] font-mono">
           <div className="px-glass-nav mb-2 flex justify-between rounded-md px-2 py-1 text-[var(--px-active-text)]">
             <span>PX · Glass Navbar (z-20)</span>
-            <span>หน้าแรก / วิเคราะห์ / รายงาน</span>
+            <span>{isTh ? "หน้าแรก / วิเคราะห์ / รายงาน" : "Home / Analyze / Reports"}</span>
           </div>
           <div className="grid gap-2 rounded-md border border-dashed border-[var(--px-border-strong)] p-2 sm:grid-cols-2">
             <div className="rounded bg-[var(--px-surface)] p-2 text-[var(--px-ink)]">Headline + CTA (z-10)</div>
@@ -364,6 +400,7 @@ export function LayoutSection() {
 }
 
 export function ProductComponentsSection() {
+  const { isTh } = useAppLocale();
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <DsCard elevated className="flex items-center justify-between gap-3">
@@ -372,7 +409,9 @@ export function ProductComponentsSection() {
           <div>
             <p className="font-mono text-xs font-semibold text-[var(--px-ink)]">TEE-001</p>
             <p className="text-sm font-semibold text-[var(--px-ink)]">Classic Cotton Tee</p>
-            <p className="text-xs text-[var(--px-muted)]">2,000.00 THB · ต้นทุน 1,300.00 THB</p>
+            <p className="text-xs text-[var(--px-muted)]">
+              {isTh ? "2,000.00 THB · ต้นทุน 1,300.00 THB" : "2,000.00 THB · Cost 1,300.00 THB"}
+            </p>
           </div>
         </div>
         <DsBadge tone="neutral">DEMO</DsBadge>
@@ -383,7 +422,9 @@ export function ProductComponentsSection() {
           <div>
             <p className="font-mono text-xs font-semibold text-[var(--px-ink)]">HOD-001</p>
             <p className="text-sm font-semibold text-[var(--px-ink)]">Everyday Hoodie</p>
-            <p className="text-xs text-[var(--px-muted)]">1,690.00 THB · ต้นทุน 950.00 THB</p>
+            <p className="text-xs text-[var(--px-muted)]">
+              {isTh ? "1,690.00 THB · ต้นทุน 950.00 THB" : "1,690.00 THB · Cost 950.00 THB"}
+            </p>
           </div>
         </div>
         <DsBadge tone="neutral">DEMO</DsBadge>
@@ -393,19 +434,40 @@ export function ProductComponentsSection() {
 }
 
 export function InteractionStatesSection() {
+  const { isTh } = useAppLocale();
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      <DsCard><p className="text-xs text-[var(--px-muted)]">Default / Hover / Focus</p><DsButton variant="primary" className="mt-2">คำนวณผล</DsButton></DsCard>
-      <DsCard><p className="text-xs text-[var(--px-muted)]">Disabled / Pending</p><DsButton variant="secondary" disabled className="mt-2">กำลังบันทึก…</DsButton></DsCard>
-      <DsCard><DsInput id="ds-invalid-demo" label="Validation Input" defaultValue="-100" error="ราคาขายต้องไม่ติดลบ" /></DsCard>
-      <DsNotice tone="success">Success: ยืนยันผลจากเซิร์ฟเวอร์แล้ว</DsNotice>
-      <DsNotice tone="warning">Warning: ผลเดิมถูกล้างเมื่อแก้ไขสมมติฐาน</DsNotice>
-      <DsNotice tone="danger">Error: ไม่สามารถยืนยันผลได้ (HTTP 503)</DsNotice>
+      <DsCard>
+        <p className="text-xs text-[var(--px-muted)]">Default / Hover / Focus</p>
+        <DsButton variant="primary" className="mt-2">{isTh ? "คำนวณผล" : "Calculate"}</DsButton>
+      </DsCard>
+      <DsCard>
+        <p className="text-xs text-[var(--px-muted)]">Disabled / Pending</p>
+        <DsButton variant="secondary" disabled className="mt-2">{isTh ? "กำลังบันทึก…" : "Saving…"}</DsButton>
+      </DsCard>
+      <DsCard>
+        <DsInput
+          id="ds-invalid-demo"
+          label="Validation Input"
+          defaultValue="-100"
+          error={isTh ? "ราคาขายต้องไม่ติดลบ" : "Unit price must be non-negative"}
+        />
+      </DsCard>
+      <DsNotice tone="success">
+        {isTh ? "Success: ยืนยันผลจากเซิร์ฟเวอร์แล้ว" : "Success: Result verified by server"}
+      </DsNotice>
+      <DsNotice tone="warning">
+        {isTh ? "Warning: ผลเดิมถูกล้างเมื่อแก้ไขสมมติฐาน" : "Warning: Previous result cleared when assumptions change"}
+      </DsNotice>
+      <DsNotice tone="danger">
+        {isTh ? "Error: ไม่สามารถยืนยันผลได้ (HTTP 503)" : "Error: Unable to verify result (HTTP 503)"}
+      </DsNotice>
     </div>
   );
 }
 
 export function MotionSection() {
+  const { isTh } = useAppLocale();
   const [replayKey, setReplayKey] = useState(0);
   const [staggerVisible, setStaggerVisible] = useState(true);
   const [durationMs, setDurationMs] = useState<140 | 190 | 420>(190);
@@ -429,10 +491,10 @@ export function MotionSection() {
             </DsButton>
           ))}
           <DsButton size="sm" variant="secondary" onClick={() => setStaggerVisible((v) => !v)}>
-            {staggerVisible ? "ซ่อน Stagger" : "แสดง Stagger"}
+            {staggerVisible ? (isTh ? "ซ่อน Stagger" : "Hide Stagger") : (isTh ? "แสดง Stagger" : "Show Stagger")}
           </DsButton>
           <DsButton size="sm" variant="primary" onClick={() => setReplayKey((k) => k + 1)}>
-            เล่นซ้ำพาร์ติเคิล (Replay)
+            {isTh ? "เล่นซ้ำพาร์ติเคิล (Replay)" : "Replay particles"}
           </DsButton>
         </div>
       </div>
@@ -442,7 +504,7 @@ export function MotionSection() {
             Interactive Duration Preview ({durationMs}ms · cubic-bezier(0.2, 0.75, 0.25, 1))
           </p>
           <DsButton size="sm" variant="secondary" onClick={() => setShifted((s) => !s)}>
-            ทดสอบการเคลื่อนไหว
+            {isTh ? "ทดสอบการเคลื่อนไหว" : "Test motion"}
           </DsButton>
         </div>
         <div className="relative h-8 overflow-hidden rounded-lg border border-[var(--px-border)] bg-[var(--px-canvas)] p-1">
@@ -465,7 +527,7 @@ export function MotionSection() {
             }`}
           >
             <p className="font-semibold text-[var(--px-ink)]">{label}</p>
-            <DsButton size="sm" variant="secondary" className="mt-2">กดเพื่อทดสอบ Press</DsButton>
+            <DsButton size="sm" variant="secondary" className="mt-2">{isTh ? "กดเพื่อทดสอบ Press" : "Click to test Press"}</DsButton>
           </div>
         ))}
       </div>
@@ -478,18 +540,27 @@ export function MotionSection() {
 }
 
 export function LoadingSection() {
+  const { isTh } = useAppLocale();
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <DsCard className="space-y-3">
         <p className="text-sm font-semibold text-[var(--px-ink)]">Skeleton &amp; Spinner (READY_FOR_REUSE)</p>
-        <DsSpinner label="กำลังโหลดคลังสินค้า…" />
+        <DsSpinner label={isTh ? "กำลังโหลดคลังสินค้า…" : "Loading product catalog…"} />
         <DsSkeleton className="h-4 w-3/4" />
         <DsSkeleton className="h-4 w-1/2" />
       </DsCard>
       <DsEmptyState
-        title="ยังไม่มีรายงานที่บันทึก"
-        description="คำนวณผลใน Decision Lab แล้วกดบันทึกเพื่อเก็บภาพการตัดสินใจย้อนหลัง"
-        action={<DsButton variant="primary" className="min-h-9 px-3 py-1.5 text-xs">ทดลองวิเคราะห์</DsButton>}
+        title={isTh ? "ยังไม่มีรายงานที่บันทึก" : "No saved reports yet"}
+        description={
+          isTh
+            ? "คำนวณผลใน Decision Lab แล้วกดบันทึกเพื่อเก็บภาพการตัดสินใจย้อนหลัง"
+            : "Run a calculation in Decision Lab and save it to keep a snapshot of your decision."
+        }
+        action={
+          <DsButton variant="primary" className="min-h-9 px-3 py-1.5 text-xs">
+            {isTh ? "ทดลองวิเคราะห์" : "Try analysis"}
+          </DsButton>
+        }
       />
     </div>
   );
@@ -510,6 +581,7 @@ export function ImageVideoSection({ mode }: { mode: "image" | "video" }) {
 }
 
 export function LanguageAccessibilitySection() {
+  const { isTh } = useAppLocale();
   const [demoLocale, setDemoLocale] = useState<"TH" | "EN">("TH");
   return (
     <DsCard className="space-y-4">
@@ -519,7 +591,7 @@ export function LanguageAccessibilitySection() {
           <p className="text-xs text-[var(--px-muted)]">Production remains Thai-first; full localization is SPECIFIED for future scope.</p>
         </div>
         <DsTabs
-          ariaLabel="ตัวอย่างสลับภาษา"
+          ariaLabel={isTh ? "ตัวอย่างสลับภาษา" : "Language switcher demo"}
           value={demoLocale}
           onChange={setDemoLocale}
           items={[

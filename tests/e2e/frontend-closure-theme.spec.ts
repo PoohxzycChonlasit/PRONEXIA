@@ -197,9 +197,10 @@ async function verifyRouteContent(page: Page, route: WorkspaceRoute) {
     await expect(page.getByTestId("home-world")).toBeVisible();
     await expect(page.locator("#home-hero-stage")).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(page.locator("[data-h02-pause='true']")).toHaveCount(1);
-    await expect(page.locator("[data-hero-motion-toggle]")).toHaveCount(0);
-    await expect(page.getByTestId("home-theme-select-desktop")).toHaveValue(/^(light|dark|system)$/);
+    await expect(page.locator("[data-h02-pause='true']")).toHaveCount(0);
+    await expect(page.locator('header [data-testid="home-motion-toggle"]')).toHaveCount(0);
+    await expect(page.locator('footer [data-testid="home-motion-toggle"]')).toHaveCount(1);
+    await expect(page.getByTestId("home-theme-select-desktop")).toHaveAttribute("data-theme-preference", /^(light|dark|system)$/);
     const previewColors = await page.getByTestId("home-hero-decision-preview").evaluate((preview) => {
       const eyebrow = preview.querySelector("div:first-child span:first-child");
       const values = [...preview.querySelectorAll("dl dd span")];
@@ -216,9 +217,6 @@ async function verifyRouteContent(page: Page, route: WorkspaceRoute) {
       await resolveThemeTokenColor(page, "--px-negative-text"),
     ]);
 
-    const pause = page.locator("[data-h02-pause='true']");
-    await pause.scrollIntoViewIfNeeded();
-    if (await pause.getAttribute("aria-pressed") !== "true") await pause.click();
     const inactiveDot = page.locator('[data-h02-dot]:not([aria-pressed="true"])').first();
     await inactiveDot.scrollIntoViewIfNeeded();
     const dotMark = inactiveDot.locator("span");
@@ -283,7 +281,7 @@ test("All six routes retain Light and Dark themes across responsive widths with 
   await page.emulateMedia({ colorScheme: "light" });
   const fixtures = await installFixtures(page);
   await page.goto(`${BASE_URL}/decision-lab`);
-  await page.getByTestId("workspace-theme-select").selectOption("light");
+  await page.getByTestId("workspace-theme-select").locator('[data-theme-option="light"]').click();
   await prepareReportFixture(page, fixtures);
 
   const evidence: Array<Record<string, unknown>> = [];
@@ -293,25 +291,25 @@ test("All six routes retain Light and Dark themes across responsive widths with 
     await page.goto(`${BASE_URL}/products`);
     const themeSelect = page.getByTestId("workspace-theme-select");
     if (theme === "dark") {
-      await themeSelect.focus();
-      await page.keyboard.press("ArrowDown");
-      await expect(themeSelect).toHaveValue("dark");
-      expect(await themeSelect.evaluate((element) => element.matches(":focus-visible"))).toBe(true);
+      const darkBtn = themeSelect.locator('[data-theme-option="dark"]');
+      await darkBtn.focus();
+      expect(await darkBtn.evaluate((element) => element.matches(":focus-visible"))).toBe(true);
       await page.keyboard.press("Enter");
+      await expect(themeSelect).toHaveAttribute("data-theme-preference", "dark");
     } else {
-      await themeSelect.selectOption(theme);
+      await themeSelect.locator(`[data-theme-option="${theme}"]`).click();
     }
-    await expect(themeSelect).toHaveValue(theme);
+    await expect(themeSelect).toHaveAttribute("data-theme-preference", theme);
 
     for (const route of ROUTES) {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(`${BASE_URL}${route.path}`);
       if (route.key === "home") {
         await expect(page.getByTestId("home-world")).toBeVisible();
-        await expect(page.getByTestId("home-theme-select-desktop")).toHaveValue(theme);
+        await expect(page.getByTestId("home-theme-select-desktop")).toHaveAttribute("data-theme-preference", theme);
       } else {
         await expect(page.getByTestId("workspace-shell")).toBeVisible();
-        await expect(page.getByTestId("workspace-theme-select")).toHaveValue(theme);
+        await expect(page.getByTestId("workspace-theme-select")).toHaveAttribute("data-theme-preference", theme);
       }
       await verifyRouteContent(page, route);
 
@@ -427,22 +425,22 @@ test("System preference applies before hydration and stays shared across Home an
   await page.getByTestId("products-analytics-toggle").click();
   const catalogChart = page.getByRole("img", { name: /จำนวนสินค้าตามหมวดหมู่/ });
   await expect(catalogChart).toBeVisible();
-  await expect(page.getByTestId("workspace-theme-select")).toHaveValue("system");
+  await expect(page.getByTestId("workspace-theme-select")).toHaveAttribute("data-theme-preference", "system");
   await expect.poll(() => page.evaluate(() => (window as Window & { __pronexiaThemeTimeline?: Array<{ theme: string; readyState: DocumentReadyState }> }).__pronexiaThemeTimeline?.[0]?.theme))
     .toBe("dark");
   const firstThemeEvidence = await page.evaluate(() => (window as Window & { __pronexiaThemeTimeline?: Array<{ theme: string; readyState: DocumentReadyState }> }).__pronexiaThemeTimeline?.[0]);
   await expect.poll(() => page.locator("[data-testid='workspace-shell']").evaluate((shell) => getComputedStyle(shell).colorScheme)).toBe("dark");
 
-  await page.getByTestId("workspace-theme-select").selectOption("light");
+  await page.getByTestId("workspace-theme-select").locator('[data-theme-option="light"]').click();
   await expect(page.locator("[data-testid='workspace-shell']")).toHaveCSS("color-scheme", "light");
   expect(await page.evaluate((storageKey) => localStorage.getItem(storageKey), THEME_KEY)).toBe("light");
   await page.reload();
-  await expect(page.getByTestId("workspace-theme-select")).toHaveValue("light");
+  await expect(page.getByTestId("workspace-theme-select")).toHaveAttribute("data-theme-preference", "light");
   await expect(page.locator("[data-testid='workspace-shell']")).toHaveCSS("color-scheme", "light");
   await page.getByTestId("products-analytics-toggle").click();
   await expect(catalogChart).toBeVisible();
 
-  await page.getByTestId("workspace-theme-select").selectOption("system");
+  await page.getByTestId("workspace-theme-select").locator('[data-theme-option="system"]').click();
   await page.emulateMedia({ colorScheme: "light" });
   await expect(page.locator("[data-testid='workspace-shell']")).toHaveCSS("color-scheme", "light");
   await page.emulateMedia({ colorScheme: "dark" });
@@ -454,7 +452,7 @@ test("System preference applies before hydration and stays shared across Home an
   await expect(page.getByTestId("home-world")).toBeVisible();
   const homeTheme = page.getByTestId("home-theme-select-mobile");
   await page.getByTestId("home-menu-toggle").click();
-  await expect(homeTheme).toHaveValue("system");
+  await expect(homeTheme).toHaveAttribute("data-theme-preference", "system");
   const homeAppearance = await page.evaluate(() => {
     const stage = document.querySelector<HTMLElement>("#home-hero-stage");
     const home = document.querySelector<HTMLElement>("[data-testid='home-world']");
@@ -473,7 +471,7 @@ test("System preference applies before hydration and stays shared across Home an
   await page.screenshot({ path: testInfo.outputPath("home-system-dark-390.png"), fullPage: true });
 
   await page.getByTestId("home-menu-toggle").click();
-  await homeTheme.selectOption("light");
+  await homeTheme.locator('[data-theme-option="light"]').click();
   await expect(page.locator("html")).toHaveAttribute("data-workspace-theme", "light");
   expect(await page.evaluate((storageKey) => localStorage.getItem(storageKey), THEME_KEY)).toBe("light");
   const explicitHomeLight = await page.evaluate(() => {
@@ -493,12 +491,12 @@ test("System preference applies before hydration and stays shared across Home an
   await page.screenshot({ path: testInfo.outputPath("home-explicit-light-390.png"), fullPage: true });
 
   await page.getByTestId("home-menu-toggle").click();
-  await homeTheme.selectOption("system");
+  await homeTheme.locator('[data-theme-option="system"]').click();
   await page.emulateMedia({ colorScheme: "light" });
   await expect(page.locator("html")).toHaveAttribute("data-workspace-theme", "light");
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(page.locator("html")).toHaveAttribute("data-workspace-theme", "dark");
-  await expect(homeTheme).toHaveValue("system");
+  await expect(homeTheme).toHaveAttribute("data-theme-preference", "system");
   await page.keyboard.press("Escape");
   const systemHomeEvidence = await page.evaluate(() => ({
     colorScheme: getComputedStyle(document.querySelector<HTMLElement>("[data-testid='home-world']")!).colorScheme,
@@ -509,7 +507,7 @@ test("System preference applies before hydration and stays shared across Home an
   await page.screenshot({ path: testInfo.outputPath("home-system-followed-os-dark-390.png"), fullPage: true });
 
   await page.goto(`${BASE_URL}/products`);
-  await expect(page.getByTestId("workspace-theme-select")).toHaveValue("system");
+  await expect(page.getByTestId("workspace-theme-select")).toHaveAttribute("data-theme-preference", "system");
   await expect(page.locator("[data-testid='workspace-shell']")).toHaveCSS("color-scheme", "dark");
 
   const systemEvidence = {

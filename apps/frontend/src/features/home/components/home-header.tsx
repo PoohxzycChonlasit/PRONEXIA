@@ -69,7 +69,8 @@ export function HomeHeader() {
             <ThemePreferenceControl
               id="home-theme-desktop"
               testId="home-theme-select-desktop"
-              className={`${styles.themeSelect} ${styles.desktopOnly}`}
+              locale={locale}
+              className={styles.desktopOnly}
             />
             <div className={styles.langSwitch} role="group" aria-label={t.nav.langSwitchAria}>
               <button
@@ -149,10 +150,11 @@ export function HomeHeader() {
             >
               {t.nav.reports}
             </Link>
-            <label className={styles.themeControlLabel} htmlFor="home-theme-mobile">ธีมเว็บไซต์</label>
+            <span className={styles.themeControlLabel}>{locale === "en" ? "Theme" : "ธีมเว็บไซต์"}</span>
             <ThemePreferenceControl
               id="home-theme-mobile"
               testId="home-theme-select-mobile"
+              locale={locale}
               className={styles.themeSelectMobile}
             />
           </div>

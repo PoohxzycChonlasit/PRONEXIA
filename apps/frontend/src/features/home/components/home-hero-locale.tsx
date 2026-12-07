@@ -1,8 +1,9 @@
 "use client";
 
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { useAppLocale, type AppLocale } from "../../../lib/app-locale";
 
-export type HomeHeroLocale = "th" | "en";
+export type HomeHeroLocale = AppLocale;
 
 export interface HomeHeroDictionary {
   nav: {
@@ -92,7 +93,7 @@ interface HomeHeroLocaleContextValue {
 const HomeHeroLocaleContext = createContext<HomeHeroLocaleContextValue | null>(null);
 
 export function HomeHeroLocaleProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocale] = useState<HomeHeroLocale>("th");
+  const { locale, setLocale } = useAppLocale();
 
   const value = useMemo<HomeHeroLocaleContextValue>(
     () => ({
@@ -100,7 +101,7 @@ export function HomeHeroLocaleProvider({ children }: { children: ReactNode }) {
       setLocale,
       t: DICTIONARIES[locale],
     }),
-    [locale],
+    [locale, setLocale],
   );
 
   return <HomeHeroLocaleContext.Provider value={value}>{children}</HomeHeroLocaleContext.Provider>;

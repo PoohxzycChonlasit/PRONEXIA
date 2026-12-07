@@ -9,17 +9,19 @@ import { useDraftTransfer, type StudioMode } from "./DraftTransfer";
 import { DsButton } from "../ui";
 import { ProductCatalogPicker } from "../features/decision-lab/components/ProductCatalogPicker";
 import { AnalysisPanel } from "../features/decision-lab/components/AnalysisPanel";
+import { useAppLocale } from "../lib/app-locale";
 
-const MODE_TABS: readonly [StudioMode, string][] = [
-  ["ANALYSIS", "วิเคราะห์การเงิน"],
-  ["COMPARISON", "เปรียบเทียบทางเลือก"],
-  ["FEASIBILITY", "ประเมินเป้าหมาย"],
-  ["INVERSE_PRICING", "หาราคาตามเป้ากำไร"],
-  ["SENSITIVITY", "วิเคราะห์ความอ่อนไหว"],
+const MODE_TABS: readonly [StudioMode, string, string][] = [
+  ["ANALYSIS", "วิเคราะห์การเงิน", "Financial Analysis"],
+  ["COMPARISON", "เปรียบเทียบทางเลือก", "Comparison"],
+  ["FEASIBILITY", "ประเมินเป้าหมาย", "Feasibility"],
+  ["INVERSE_PRICING", "หาราคาตามเป้ากำไร", "Inverse Pricing"],
+  ["SENSITIVITY", "วิเคราะห์ความอ่อนไหว", "Sensitivity"],
 ];
 
 export function DecisionStudio() {
   const { pendingInput, pendingSave, setDraftDirty, activeMode: mode, setActiveMode: setMode } = useDraftTransfer();
+  const { isTh } = useAppLocale();
   const bodyRef = useRef<HTMLDivElement>(null);
   const saveInFlight = pendingSave?.status === "SAVING";
   const reusedInput = pendingInput;
@@ -35,9 +37,11 @@ export function DecisionStudio() {
     >
       <header className="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-[var(--px-border)] pb-1.5">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="text-sm font-semibold tracking-tight text-[var(--px-ink)] sm:text-base">วิเคราะห์และจำลองทางเลือก</h1>
-          <nav className="flex flex-nowrap gap-1 overflow-x-auto pb-0.5 sm:flex-wrap sm:pb-0" aria-label="โหมดวิเคราะห์">
-            {MODE_TABS.map(([key, label]) => (
+          <h1 className="text-sm font-semibold tracking-tight text-[var(--px-ink)] sm:text-base">
+            {isTh ? "วิเคราะห์และจำลองทางเลือก" : "Decision Lab & Scenario Modeling"}
+          </h1>
+          <nav className="flex flex-nowrap gap-1 overflow-x-auto pb-0.5 sm:flex-wrap sm:pb-0" aria-label={isTh ? "โหมดวิเคราะห์" : "Analysis modes"}>
+            {MODE_TABS.map(([key, labelTh, labelEn]) => (
               <DsButton
                 key={key}
                 type="button"
@@ -53,7 +57,7 @@ export function DecisionStudio() {
                 }}
                 className="min-h-11 shrink-0 rounded px-2 py-0.5 text-xs sm:min-h-7"
               >
-                {label}
+                {isTh ? labelTh : labelEn}
               </DsButton>
             ))}
           </nav>

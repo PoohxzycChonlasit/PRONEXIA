@@ -8,6 +8,7 @@ import { useDraftTransfer } from "../../../components/DraftTransfer";
 import { ReportSaveControl } from "../../../components/ReportSaveControl";
 import { DsButton, DsNotice } from "../../../ui";
 import { FinancialCompositionBar, InventoryBalanceBar } from "../../../components/ds/FinancialCharts";
+import { useAppLocale } from "../../../lib/app-locale";
 
 type FormSource = "MANUAL" | "DEMO";
 type AnalysisInput = Extract<EvaluationInput, { analysisType: "ANALYSIS" }>;
@@ -33,6 +34,7 @@ export function AnalysisPanel({
   active?: boolean;
   initialInput?: AnalysisInput;
 }) {
+  const { isTh } = useAppLocale();
   const { pendingInput, pendingSave, transferRevision, setDraftDirty, getRetainedPanel, setRetainedPanel } = useDraftTransfer();
   const mountRevisionRef = useRef(transferRevision);
   const retained = getRetainedPanel<RetainedAnalysisState>("ANALYSIS");
@@ -146,7 +148,7 @@ export function AnalysisPanel({
 
     const unitPriceSatang = parseThbToSatangString(unitPriceThb);
     if (unitPriceSatang === null || BigInt(unitPriceSatang) > 1_000_000_000_000n) {
-      setValidationError("ราคาขายต้องเป็นจำนวนเงินบาทที่มีทศนิยมไม่เกิน 2 ตำแหน่ง");
+      setValidationError(isTh ? "ราคาขายต้องเป็นจำนวนเงินบาทที่มีทศนิยมไม่เกิน 2 ตำแหน่ง" : "Unit price must be a THB amount with at most 2 decimal places.");
       return;
     }
 
@@ -154,43 +156,43 @@ export function AnalysisPanel({
     if (!costUnknown) {
       unitCostSatang = parseThbToSatangString(unitCostThb);
       if (unitCostSatang === null || BigInt(unitCostSatang) > 1_000_000_000_000n) {
-        setValidationError("ต้นทุนต้องเป็นจำนวนเงินบาทที่มีทศนิยมไม่เกิน 2 ตำแหน่ง หรือเลือกไม่ทราบต้นทุน");
+        setValidationError(isTh ? "ต้นทุนต้องเป็นจำนวนเงินบาทที่มีทศนิยมไม่เกิน 2 ตำแหน่ง หรือเลือกไม่ทราบต้นทุน" : "Unit cost must be a THB amount with at most 2 decimal places, or select unknown cost.");
         return;
       }
     }
 
     if (!/^\d+$/.test(salesQuantity.trim())) {
-      setValidationError("จำนวนขายต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป");
+      setValidationError(isTh ? "จำนวนขายต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป" : "Sales quantity must be a non-negative integer.");
       return;
     }
     const qty = Number(salesQuantity.trim());
     if (!Number.isSafeInteger(qty) || qty > 1_000_000_000) {
-      setValidationError("จำนวนขายต้องไม่เกิน 1,000,000,000 ชิ้น");
+      setValidationError(isTh ? "จำนวนขายต้องไม่เกิน 1,000,000,000 ชิ้น" : "Sales quantity must not exceed 1,000,000,000 units.");
       return;
     }
 
     let stockObj: { units: number; compatible: boolean } | null = null;
     if (availableStock.trim() !== "") {
       if (!/^\d+$/.test(availableStock.trim())) {
-        setValidationError("สต็อกต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป หรือเว้นว่างเมื่อไม่ทราบ");
+        setValidationError(isTh ? "สต็อกต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป หรือเว้นว่างเมื่อไม่ทราบ" : "Stock must be a non-negative integer, or left blank if unknown.");
         return;
       }
       const units = Number(availableStock.trim());
       if (!Number.isSafeInteger(units) || units > 1_000_000_000) {
-        setValidationError("สต็อกต้องไม่เกิน 1,000,000,000 ชิ้น");
+        setValidationError(isTh ? "สต็อกต้องไม่เกิน 1,000,000,000 ชิ้น" : "Stock must not exceed 1,000,000,000 units.");
         return;
       }
       stockObj = { units, compatible: true };
     }
 
     if (!/^\d+$/.test(horizonDays.trim()) || Number(horizonDays.trim()) < 1 || Number(horizonDays.trim()) > 366) {
-      setValidationError("ช่วงเวลาต้องเป็นจำนวนเต็มระหว่าง 1 ถึง 366 วัน");
+      setValidationError(isTh ? "ช่วงเวลาต้องเป็นจำนวนเต็มระหว่าง 1 ถึง 366 วัน" : "Horizon must be an integer between 1 and 366 days.");
       return;
     }
     const horizon = Number(horizonDays.trim());
 
     if (quantityEvidence === "ASSUMPTION" && stockObj !== null && stockCompatible && qty > stockObj.units) {
-      setValidationError("จำนวนขายสมมติต้องไม่เกินสต็อกที่ทำเครื่องหมายว่าสอดคล้อง");
+      setValidationError(isTh ? "จำนวนขายสมมติต้องไม่เกินสต็อกที่ทำเครื่องหมายว่าสอดคล้อง" : "Assumed sales quantity must not exceed stock marked as compatible.");
       return;
     }
 
@@ -216,7 +218,7 @@ export function AnalysisPanel({
   const analysisInputSnapshot = envelope?.inputSnapshot.analysisType === "ANALYSIS" ? envelope.inputSnapshot : null;
   return (
     <div>
-      <div className="mb-1.5 flex flex-wrap gap-1.5" role="group" aria-label="ข้อมูลตัวอย่าง">
+      <div className="mb-1.5 flex flex-wrap gap-1.5" role="group" aria-label={isTh ? "ข้อมูลตัวอย่าง" : "Sample data"}>
         <DsButton
           type="button"
           variant="secondary"
@@ -225,7 +227,7 @@ export function AnalysisPanel({
           onClick={() => loadDemo("ssd")}
           className="min-h-7 rounded px-2.5 py-0.5 text-xs"
         >
-          ทดลองข้อมูลสังเคราะห์: เสื้อยืดผ้าฝ้าย
+          {isTh ? "ทดลองข้อมูลสังเคราะห์: เสื้อยืดผ้าฝ้าย" : "Try synthetic demo: Cotton T-Shirt"}
         </DsButton>
         <DsButton
           type="button"
@@ -235,19 +237,19 @@ export function AnalysisPanel({
           onClick={() => loadDemo("discounted")}
           className="min-h-7 rounded px-2.5 py-0.5 text-xs"
         >
-          ทดลองข้อมูลสังเคราะห์: แจ็กเก็ตยีนส์ช่วงโปรโมชัน
+          {isTh ? "ทดลองข้อมูลสังเคราะห์: แจ็กเก็ตยีนส์ช่วงโปรโมชัน" : "Try synthetic demo: Denim Jacket Promo"}
         </DsButton>
       </div>
 
       <div className="grid items-start gap-2.5 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_340px]">
         <form onSubmit={handleEvaluate} className="min-w-0 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface)] p-2.5 shadow-xs lg:order-2 [@media(min-width:1024px)_and_(min-height:680px)]:sticky [@media(min-width:1024px)_and_(min-height:680px)]:top-2">
           <fieldset disabled={saveInFlight} className="m-0 min-w-0 space-y-2 border-0 p-0">
-            <legend className="sr-only">ข้อมูลการวิเคราะห์</legend>
-            <h2 className="text-xs font-semibold text-[var(--px-ink)]">ข้อมูลตั้งต้น</h2>
+            <legend className="sr-only">{isTh ? "ข้อมูลการวิเคราะห์" : "Analysis inputs"}</legend>
+            <h2 className="text-xs font-semibold text-[var(--px-ink)]">{isTh ? "ข้อมูลตั้งต้น" : "Baseline Inputs"}</h2>
 
             <div>
               <label htmlFor="productLabel" className="block text-xs font-medium text-[var(--px-text)]">
-                ชื่อสินค้า (ไม่บังคับ)
+                {isTh ? "ชื่อสินค้า (ไม่บังคับ)" : "Product Name (optional)"}
               </label>
               <input
                 id="productLabel"
@@ -259,7 +261,7 @@ export function AnalysisPanel({
                   setSource("MANUAL");
                   invalidateDraft();
                 }}
-                placeholder="เช่น เสื้อยืดผ้าฝ้าย"
+                placeholder={isTh ? "เช่น เสื้อยืดผ้าฝ้าย" : "e.g. Classic Cotton T-Shirt"}
                 className="mt-0.5 min-h-11 w-full rounded-md border border-[var(--px-control-border)] md:min-h-0 bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
               />
             </div>
@@ -267,7 +269,7 @@ export function AnalysisPanel({
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label htmlFor="unitPriceThb" className="block text-xs font-medium text-[var(--px-text)]">
-                  ราคาขายต่อชิ้น (บาท)
+                  {isTh ? "ราคาขายต่อชิ้น (บาท)" : "Unit Price (THB)"}
                 </label>
                 <input
                   id="unitPriceThb"
@@ -287,7 +289,7 @@ export function AnalysisPanel({
               <div>
                 <div className="flex items-center justify-between gap-1">
                   <label htmlFor="unitCostThb" className="block text-xs font-medium text-[var(--px-text)]">
-                    ต้นทุน (บาท)
+                    {isTh ? "ต้นทุน (บาท)" : "Unit Cost (THB)"}
                   </label>
                   <label className="flex items-center gap-1 text-[11px] text-[var(--px-muted)]">
                     <input
@@ -299,7 +301,7 @@ export function AnalysisPanel({
                         invalidateDraft();
                       }}
                     />
-                    ไม่ทราบต้นทุน
+                    {isTh ? "ไม่ทราบต้นทุน" : "Unknown cost"}
                   </label>
                 </div>
                 <input
@@ -313,7 +315,7 @@ export function AnalysisPanel({
                     setSource("MANUAL");
                     invalidateDraft();
                   }}
-                  placeholder={costUnknown ? "ไม่ทราบต้นทุน" : "1300"}
+                  placeholder={costUnknown ? (isTh ? "ไม่ทราบต้นทุน" : "Unknown cost") : "1300"}
                   className="mt-0.5 min-h-11 w-full rounded-md border border-[var(--px-control-border)] md:min-h-0 bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-[13px] text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)] disabled:cursor-not-allowed disabled:opacity-55"
                 />
               </div>
@@ -322,7 +324,7 @@ export function AnalysisPanel({
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label htmlFor="salesQuantity" className="block text-xs font-medium text-[var(--px-text)]">
-                  จำนวนขายรวมในช่วงเวลาที่เลือก (ชิ้น)
+                  {isTh ? "จำนวนขายรวมในช่วงเวลาที่เลือก (ชิ้น)" : "Total Sales Quantity in Horizon (units)"}
                 </label>
                 <input
                   id="salesQuantity"
@@ -341,7 +343,7 @@ export function AnalysisPanel({
 
               <div>
                 <label htmlFor="availableStock" className="block text-xs font-medium text-[var(--px-text)]">
-                  สต็อกที่มี (ชิ้น, ไม่บังคับ)
+                  {isTh ? "สต็อกที่มี (ชิ้น, ไม่บังคับ)" : "Available Stock (units, optional)"}
                 </label>
                 <input
                   id="availableStock"
@@ -360,7 +362,11 @@ export function AnalysisPanel({
               </div>
             </div>
 
-            <p className="text-[11px] leading-4 text-[var(--px-muted)]" data-testid="analysis-semantics-note">จำนวนขายคือยอดรวมในช่วงเวลาที่เลือก ไม่ใช่ยอดต่อวัน และระบบไม่คูณจำนวนขายตามวัน ข้อมูลย้อนหลังเป็นยอดที่ผู้ใช้รายงาน: ระบบรับยอดนั้นแม้เกินสต็อกที่สอดคล้อง แต่เมื่อเกินจะไม่ทราบสต็อกคงเหลือ; เมื่อไม่เกิน ระบบคำนวณคงเหลือจากสต็อกลบยอดขาย ส่วนยอดสมมติต้องไม่เกินสต็อกที่ทำเครื่องหมายว่าสอดคล้อง สต็อกที่ไม่ทราบหรือไม่สอดคล้องจะไม่ใช้คำนวณคงเหลือ ผลลัพธ์ที่คำนวณครบไม่ได้ยืนยันว่าขายได้จริง</p>
+            <p className="text-[11px] leading-4 text-[var(--px-muted)]" data-testid="analysis-semantics-note">
+              {isTh
+                ? "จำนวนขายคือยอดรวมในช่วงเวลาที่เลือก ไม่ใช่ยอดต่อวัน และระบบไม่คูณจำนวนขายตามวัน ข้อมูลย้อนหลังเป็นยอดที่ผู้ใช้รายงาน: ระบบรับยอดนั้นแม้เกินสต็อกที่สอดคล้อง แต่เมื่อเกินจะไม่ทราบสต็อกคงเหลือ; เมื่อไม่เกิน ระบบคำนวณคงเหลือจากสต็อกลบยอดขาย ส่วนยอดสมมติต้องไม่เกินสต็อกที่ทำเครื่องหมายว่าสอดคล้อง สต็อกที่ไม่ทราบหรือไม่สอดคล้องจะไม่ใช้คำนวณคงเหลือ ผลลัพธ์ที่คำนวณครบไม่ได้ยืนยันว่าขายได้จริง"
+                : "Sales quantity is the total over the selected horizon, not a daily rate, and is not multiplied by days. Reported historical data is accepted even if it exceeds compatible stock (remaining stock becomes unknown); otherwise remaining stock is stock minus quantity. Assumed quantity must not exceed stock marked as compatible. Unknown or incompatible stock is not used to compute remaining stock. Complete results do not guarantee actual sales."}
+            </p>
             {availableStock.trim() !== "" && (
               <label className="flex items-center gap-1.5 text-[11px] text-[var(--px-muted)]">
                 <input
@@ -373,14 +379,14 @@ export function AnalysisPanel({
                     invalidateDraft();
                   }}
                 />
-                สต็อกนี้สอดคล้องกับช่วงเวลาและจำนวนขาย
+                {isTh ? "สต็อกนี้สอดคล้องกับช่วงเวลาและจำนวนขาย" : "This stock is compatible with the horizon and sales quantity"}
               </label>
             )}
 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div>
                 <label htmlFor="horizonDays" className="block text-xs font-medium text-[var(--px-text)]">
-                  ช่วงเวลาวิเคราะห์ (1–366 วัน)
+                  {isTh ? "ช่วงเวลาวิเคราะห์ (1–366 วัน)" : "Analysis Horizon (1–366 days)"}
                 </label>
                 <input
                   id="horizonDays"
@@ -399,7 +405,7 @@ export function AnalysisPanel({
 
             <div>
               <label htmlFor="quantityEvidence" className="block text-sm font-medium text-[var(--px-text)]">
-                ที่มาของจำนวนขาย
+                {isTh ? "ที่มาของจำนวนขาย" : "Quantity Evidence"}
               </label>
               <select
                 id="quantityEvidence"
@@ -411,8 +417,8 @@ export function AnalysisPanel({
                 }}
                 className="mt-1 w-full rounded-lg border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] px-3 py-2.5 text-sm text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
               >
-                <option value="ASSUMPTION">สมมติฐานเพื่อจำลอง</option>
-                <option value="REPORTED_OBSERVATION">ข้อมูลย้อนหลังที่ผู้ใช้รายงาน</option>
+                <option value="ASSUMPTION">{isTh ? "สมมติฐานเพื่อจำลอง" : "Simulation Assumption"}</option>
+                <option value="REPORTED_OBSERVATION">{isTh ? "ข้อมูลย้อนหลังที่ผู้ใช้รายงาน" : "User-Reported Historical Data"}</option>
               </select>
             </div>
 
@@ -429,7 +435,7 @@ export function AnalysisPanel({
               aria-busy={loading}
               className="min-h-12 w-full rounded-lg px-4 py-3 text-sm font-bold"
             >
-              {loading ? "กำลังคำนวณ…" : "คำนวณผล"}
+              {loading ? (isTh ? "กำลังคำนวณ…" : "Calculating…") : (isTh ? "คำนวณผล" : "Calculate")}
             </DsButton>
           </fieldset>
         </form>
@@ -441,28 +447,30 @@ export function AnalysisPanel({
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="analysis-results-title" className="text-sm font-semibold text-[var(--px-ink)]">
-              ผลที่คำนวณได้
+              {isTh ? "ผลที่คำนวณได้" : "Calculated Results"}
             </h2>
             {analysisInputSnapshot?.context.source === "DEMO" && (
               <span className="rounded-full border border-[var(--px-border)] px-2 py-0.5 text-[11px] text-[var(--px-brand-text)]">
-                ข้อมูลสังเคราะห์
+                {isTh ? "ข้อมูลสังเคราะห์" : "Synthetic Data"}
               </span>
             )}
           </div>
 
           {loading ? (
             <p role="status" className="rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-3 text-xs text-[var(--px-text)]">
-              กำลังคำนวณผลจากข้อมูลล่าสุด…
+              {isTh ? "กำลังคำนวณผลจากข้อมูลล่าสุด…" : "Calculating from latest inputs…"}
             </p>
           ) : !analysisResult ? (
             <div className="rounded-lg border border-dashed border-[var(--px-border)] bg-[var(--px-surface-raised)] p-3">
               <p className="text-xs font-medium text-[var(--px-text)]">
-                {needsRecalculation ? "แก้ไขสมมติฐานแล้ว ผลเดิมถูกล้าง" : "ยังไม่มีผลคำนวณ"}
+                {needsRecalculation
+                  ? (isTh ? "แก้ไขสมมติฐานแล้ว ผลเดิมถูกล้าง" : "Assumptions edited; previous result cleared")
+                  : (isTh ? "ยังไม่มีผลคำนวณ" : "No calculated results yet")}
               </p>
               <p className="mt-0.5 text-xs text-[var(--px-muted)]">
                 {needsRecalculation
-                  ? "ตรวจสอบข้อมูลปัจจุบันแล้วคำนวณใหม่ก่อนบันทึก"
-                  : "กรอกข้อมูลด้วยตนเองหรือเลือกตัวอย่างสังเคราะห์ แล้วคำนวณเพื่อดูผล"}
+                  ? (isTh ? "ตรวจสอบข้อมูลปัจจุบันแล้วคำนวณใหม่ก่อนบันทึก" : "Review current inputs and recalculate before saving.")
+                  : (isTh ? "กรอกข้อมูลด้วยตนเองหรือเลือกตัวอย่างสังเคราะห์ แล้วคำนวณเพื่อดูผล" : "Enter inputs manually or load a synthetic demo, then calculate to view results.")}
               </p>
             </div>
           ) : (
@@ -470,7 +478,7 @@ export function AnalysisPanel({
               {/* Compact 4-KPI financial summary strip */}
               <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
                 <article className="min-w-0 rounded-lg border border-[var(--px-border)] border-t-2 border-t-[var(--px-profit)] bg-[var(--px-surface-raised)] p-2.5">
-                  <p className="text-[11px] font-medium text-[var(--px-muted)]">กำไรขั้นต้น</p>
+                  <p className="text-[11px] font-medium text-[var(--px-muted)]">{isTh ? "กำไรขั้นต้น" : "Gross Profit"}</p>
                   <p
                     className={`mt-0.5 break-words text-lg font-bold tabular-nums tracking-tight sm:text-xl ${
                       analysisResult.grossProfitSatang !== null && BigInt(analysisResult.grossProfitSatang) < 0n
@@ -479,28 +487,28 @@ export function AnalysisPanel({
                     }`}
                     data-testid="result-gross-profit"
                   >
-                    {analysisResult.grossProfitSatang !== null ? formatSatangToThb(analysisResult.grossProfitSatang) : "ไม่ทราบ"}
+                    {analysisResult.grossProfitSatang !== null ? formatSatangToThb(analysisResult.grossProfitSatang) : (isTh ? "ไม่ทราบ" : "Unknown")}
                   </p>
                 </article>
                 <article className="min-w-0 rounded-lg border border-[var(--px-border)] border-t-2 border-t-[var(--px-active-fill)] bg-[var(--px-surface-raised)] p-2.5">
-                  <p className="text-[11px] font-medium text-[var(--px-muted)]">อัตรากำไรขั้นต้น</p>
+                  <p className="text-[11px] font-medium text-[var(--px-muted)]">{isTh ? "อัตรากำไรขั้นต้น" : "Gross Margin"}</p>
                   <p
                     className="mt-0.5 break-words text-lg font-bold tabular-nums tracking-tight text-[var(--px-ink)] sm:text-xl"
                     data-testid="result-gross-margin"
                   >
-                    {analysisResult.grossMargin !== null ? formatRatioPercent(analysisResult.grossMargin) : "คำนวณไม่ได้"}
+                    {analysisResult.grossMargin !== null ? formatRatioPercent(analysisResult.grossMargin) : (isTh ? "คำนวณไม่ได้" : "Undefined")}
                   </p>
                 </article>
                 <article className="min-w-0 rounded-lg border border-[var(--px-border)] border-t-2 border-t-[var(--px-revenue)] bg-[var(--px-surface-raised)] p-2.5">
-                  <p className="text-[11px] font-medium text-[var(--px-muted)]">รายรับ</p>
+                  <p className="text-[11px] font-medium text-[var(--px-muted)]">{isTh ? "รายรับ" : "Revenue"}</p>
                   <p className="mt-0.5 break-words text-lg font-bold tabular-nums tracking-tight text-[var(--px-revenue-text)] sm:text-xl" data-testid="result-revenue">
                     {formatSatangToThb(analysisResult.revenueSatang)}
                   </p>
                 </article>
                 <article className="min-w-0 rounded-lg border border-[var(--px-border)] border-t-2 border-t-[var(--px-cost)] bg-[var(--px-surface-raised)] p-2.5">
-                  <p className="text-[11px] font-medium text-[var(--px-muted)]">ต้นทุนขาย</p>
+                  <p className="text-[11px] font-medium text-[var(--px-muted)]">{isTh ? "ต้นทุนขาย" : "COGS"}</p>
                   <p className="mt-0.5 break-words text-lg font-bold tabular-nums tracking-tight text-[var(--px-cost-text)] sm:text-xl" data-testid="result-cogs">
-                    {analysisResult.cogsSatang !== null ? formatSatangToThb(analysisResult.cogsSatang) : "ไม่ทราบ"}
+                    {analysisResult.cogsSatang !== null ? formatSatangToThb(analysisResult.cogsSatang) : (isTh ? "ไม่ทราบ" : "Unknown")}
                   </p>
                 </article>
               </div>
@@ -518,17 +526,21 @@ export function AnalysisPanel({
                 ) : (
                   <dl className="grid grid-cols-2 gap-2 rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-2.5">
                     <div>
-                      <dt className="text-[11px] text-[var(--px-muted)]">สต็อกที่มี</dt>
+                      <dt className="text-[11px] text-[var(--px-muted)]">{isTh ? "สต็อกที่มี" : "Available Stock"}</dt>
                       <dd className="mt-0.5 font-semibold tabular-nums text-[var(--px-inventory-text)]">
                         {analysisInputSnapshot?.availableStock
-                          ? `${analysisInputSnapshot.availableStock.units.toLocaleString("th-TH")} ชิ้น${analysisInputSnapshot.availableStock.compatible ? "" : " · ไม่สอดคล้อง"}`
-                          : "ไม่ระบุ"}
+                          ? isTh
+                            ? `${analysisInputSnapshot.availableStock.units.toLocaleString("th-TH")} ชิ้น${analysisInputSnapshot.availableStock.compatible ? "" : " · ไม่สอดคล้อง"}`
+                            : `${analysisInputSnapshot.availableStock.units.toLocaleString("en-US")} units${analysisInputSnapshot.availableStock.compatible ? "" : " · incompatible"}`
+                          : (isTh ? "ไม่ระบุ" : "Not specified")}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[11px] text-[var(--px-muted)]">สต็อกคงเหลือ</dt>
+                      <dt className="text-[11px] text-[var(--px-muted)]">{isTh ? "สต็อกคงเหลือ" : "Remaining Stock"}</dt>
                       <dd className="mt-0.5 font-semibold tabular-nums text-[var(--px-inventory-text)]">
-                        {analysisResult.remainingStock !== null ? `${analysisResult.remainingStock.toLocaleString("th-TH")} ชิ้น` : "ไม่ระบุ"}
+                        {analysisResult.remainingStock !== null
+                          ? (isTh ? `${analysisResult.remainingStock.toLocaleString("th-TH")} ชิ้น` : `${analysisResult.remainingStock.toLocaleString("en-US")} units`)
+                          : (isTh ? "ไม่ระบุ" : "Not specified")}
                       </dd>
                     </div>
                   </dl>
@@ -538,23 +550,28 @@ export function AnalysisPanel({
               {/* Progressive disclosure for assumptions & limitations */}
               <details className="rounded-lg border border-[var(--px-border)] bg-[var(--px-surface-raised)] px-3 py-2 text-xs text-[var(--px-muted)]">
                 <summary className="cursor-pointer font-medium text-[var(--px-text)]">
-                  สมมติฐานและข้อจำกัด ({analysisInputSnapshot?.context.horizonDays} วัน · {analysisResult.completeness})
+                  {isTh
+                    ? `สมมติฐานและข้อจำกัด (${analysisInputSnapshot?.context.horizonDays} วัน · ${analysisResult.completeness})`
+                    : `Assumptions & Limitations (${analysisInputSnapshot?.context.horizonDays} days · ${analysisResult.completeness})`}
                 </summary>
                 <p className="mt-1.5">
-                  {analysisInputSnapshot?.context.source === "DEMO" ? "ข้อมูลสาธิตสังเคราะห์" : "ข้อมูลที่ผู้ใช้กรอก"} ·{" "}
+                  {analysisInputSnapshot?.context.source === "DEMO"
+                    ? (isTh ? "ข้อมูลสาธิตสังเคราะห์" : "Synthetic demo data")
+                    : (isTh ? "ข้อมูลที่ผู้ใช้กรอก" : "User-entered data")}{" "}
+                  ·{" "}
                   {analysisInputSnapshot?.context.quantityEvidence === "ASSUMPTION"
-                    ? "จำนวนขายเป็นสมมติฐาน"
-                    : "จำนวนขายเป็นข้อมูลย้อนหลังที่รายงาน"}{" "}
-                  · {analysisInputSnapshot?.context.horizonDays} วัน
+                    ? (isTh ? "จำนวนขายเป็นสมมติฐาน" : "Sales quantity is an assumption")
+                    : (isTh ? "จำนวนขายเป็นข้อมูลย้อนหลังที่รายงาน" : "Sales quantity is reported historical data")}{" "}
+                  · {analysisInputSnapshot?.context.horizonDays} {isTh ? "วัน" : "days"}
                 </p>
                 <ul className="mt-1.5 list-disc space-y-0.5 pl-4">
                   <li>
                     {analysisInputSnapshot?.context.quantityEvidence === "ASSUMPTION"
-                      ? "จำนวนขายเป็นสมมติฐาน ไม่ใช่การพยากรณ์"
-                      : "จำนวนขายเป็นข้อมูลย้อนหลังที่ผู้ใช้รายงาน ไม่ใช่การพยากรณ์"}
+                      ? (isTh ? "จำนวนขายเป็นสมมติฐาน ไม่ใช่การพยากรณ์" : "Sales quantity is an assumption, not a forecast.")
+                      : (isTh ? "จำนวนขายเป็นข้อมูลย้อนหลังที่ผู้ใช้รายงาน ไม่ใช่การพยากรณ์" : "Sales quantity is user-reported historical data, not a forecast.")}
                   </li>
-                  <li>กำไรขั้นต้นไม่ใช่กำไรสุทธิ และไม่หักค่าใช้จ่ายดำเนินงานหรือภาษี</li>
-                  <li>ความครบถ้วนของข้อมูล: {analysisResult.completeness}</li>
+                  <li>{isTh ? "กำไรขั้นต้นไม่ใช่กำไรสุทธิ และไม่หักค่าใช้จ่ายดำเนินงานหรือภาษี" : "Gross profit is not net profit and does not deduct operating expenses or taxes."}</li>
+                  <li>{isTh ? `ความครบถ้วนของข้อมูล: ${analysisResult.completeness}` : `Data completeness: ${analysisResult.completeness}`}</li>
                   {analysisResult.unavailable.map((item) => (
                     <li key={item.metric}>
                       {item.metric}: {item.reason}

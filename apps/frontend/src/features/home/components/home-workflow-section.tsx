@@ -5,6 +5,7 @@ import Link from "next/link";
 import { HOME_STUDIO_REFERENCE } from "../model/home-studio-data";
 import { LIVING_FIXED_PARAMS } from "../model/home-living-scenarios";
 import { useHomeHeroLocale } from "./home-hero-locale";
+import { useHomeMotion } from "./home-motion-context";
 import styles from "./home-workflow-section.module.css";
 
 const decisionModes = [
@@ -41,9 +42,13 @@ const windowLabels: Record<WorkflowWindow, { th: string; en: string }> = {
   reports: { th: "รายงาน", en: "Reports" },
 };
 
+const WORKFLOW_IMAGE_SRC = "/media/home/workflow-studio.webp";
+
 export function HomeWorkflowSection() {
   const [activeWindow, setActiveWindow] = useState<WorkflowWindow>("products");
+  const [workflowImgFailed, setWorkflowImgFailed] = useState(false);
   const { locale } = useHomeHeroLocale();
+  const { manualPaused, toggleManualPaused } = useHomeMotion();
   const isTh = locale === "th";
   const baseline = HOME_STUDIO_REFERENCE.baseline.scenario;
   const promotion = HOME_STUDIO_REFERENCE.promotion.scenario;
@@ -93,7 +98,26 @@ export function HomeWorkflowSection() {
                 data-testid="h05-layered-windows"
                 id="h05-layered-windows"
               >
-                <div className={styles.windowCanvas} aria-hidden="true" data-active-window={activeWindow}>
+                <div
+                  className={styles.windowCanvas}
+                  aria-hidden="true"
+                  data-active-window={activeWindow}
+                  data-workflow-media-state={workflowImgFailed ? "css-fallback" : "image"}
+                >
+                  {!workflowImgFailed && (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={WORKFLOW_IMAGE_SRC}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      width={1536}
+                      height={1024}
+                      data-testid="h05-workflow-image"
+                      onError={() => setWorkflowImgFailed(true)}
+                      className={styles.workflowBackdropImg}
+                    />
+                  )}
                   <div className={`${styles.appWindow} ${styles.productWindow} ${activeWindow === "products" ? styles.activeWindow : ""}`} data-testid="h05-product-window" data-window-active={activeWindow === "products" ? "true" : "false"}>
                     <div className={styles.titlebar}>
                       <span className={styles.titlebarLabel}>PRONEXIA / {isTh ? "สินค้า" : "Products"}</span>
@@ -215,6 +239,30 @@ export function HomeWorkflowSection() {
               ? "กำไรขั้นต้นไม่รวมค่าใช้จ่ายดำเนินงาน ภาษี หรือกระแสเงินสด · จำนวนขายเป็นสมมติฐาน ไม่ใช่การพยากรณ์"
               : "Gross profit excludes operating expenses, tax, and cash flow · sales quantities are assumptions, not forecasts."}
           </span>
+          <button
+            type="button"
+            data-testid="home-motion-toggle"
+            aria-pressed={manualPaused}
+            aria-label={
+              manualPaused
+                ? isTh
+                  ? "เล่นการเคลื่อนไหวอัตโนมัติ"
+                  : "Resume automatic motion"
+                : isTh
+                  ? "พักการเคลื่อนไหวอัตโนมัติ"
+                  : "Pause automatic motion"
+            }
+            onClick={toggleManualPaused}
+            className="inline-flex min-h-9 w-fit shrink-0 items-center justify-center gap-1.5 rounded-full border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] px-3.5 py-1.5 text-xs font-semibold text-[var(--px-ink)] transition-colors hover:bg-[var(--px-active-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]"
+          >
+            {manualPaused
+              ? isTh
+                ? "เล่นการเคลื่อนไหว"
+                : "Resume motion"
+              : isTh
+                ? "พักการเคลื่อนไหว"
+                : "Pause motion"}
+          </button>
         </div>
       </footer>
     </>

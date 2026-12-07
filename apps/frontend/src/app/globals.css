@@ -401,18 +401,43 @@ body {
 }
 
 .px-theme-control {
-  min-height: 2.75rem;
-  border: 1px solid var(--px-control-border);
-  border-radius: var(--px-radius-control);
-  background: var(--px-surface-raised);
-  padding: 0 0.5rem;
-  color: var(--px-ink);
-  font-size: 0.75rem;
-  font-weight: 600;
-  line-height: 1.25rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding: 3px;
+  border: 1px solid var(--px-border);
+  border-radius: 9999px;
+  background: var(--px-surface);
 }
 
-.px-theme-control:focus-visible {
+.px-theme-option {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--px-muted);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.px-theme-option:hover {
+  color: var(--px-ink);
+  background: var(--px-surface-raised);
+}
+
+.px-theme-option[aria-pressed="true"] {
+  background: var(--px-active-surface);
+  color: var(--px-active-text);
+  box-shadow: 0 1px 2px rgb(17 19 18 / 0.12);
+}
+
+.px-theme-option:focus-visible {
   outline: 2px solid var(--px-focus);
   outline-offset: 2px;
 }

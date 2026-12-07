@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import type { ProductListResponse, ProductRecord } from "@pronexia/contracts";
 import { useDraftTransfer } from "../../../components/DraftTransfer";
 import { DsButton, DsDialog } from "../../../ui";
+import { useAppLocale } from "../../../lib/app-locale";
 import {
   buildProductTransferInput,
   type ProductTransferMode,
@@ -15,6 +16,7 @@ type ProductCatalogPickerProps = {
 };
 
 export function ProductCatalogPicker({ activeMode, disabled = false }: ProductCatalogPickerProps) {
+  const { isTh } = useAppLocale();
   const { transferInput, draftDirty, pendingSave } = useDraftTransfer();
   const saveInFlight = pendingSave?.status === "SAVING";
   const lockDraft = disabled || saveInFlight;
@@ -44,7 +46,7 @@ export function ProductCatalogPicker({ activeMode, disabled = false }: ProductCa
       });
       if (seq !== requestSeqRef.current) return;
       if (!res.ok) {
-        setError("ไม่สามารถโหลดคลังสินค้าได้ (ต้องเปิดฐานข้อมูล)");
+        setError(isTh ? "ไม่สามารถโหลดคลังสินค้าได้ (ต้องเปิดฐานข้อมูล)" : "Unable to load product catalog (database required).");
         return;
       }
       const data = (await res.json()) as ProductListResponse;
@@ -54,7 +56,7 @@ export function ProductCatalogPicker({ activeMode, disabled = false }: ProductCa
         prev && data.items.some((item) => item.id === prev) ? prev : (data.items[0]?.id ?? ""),
       );
     } catch {
-      if (seq === requestSeqRef.current) setError("ไม่สามารถเชื่อมต่อคลังสินค้าได้");
+      if (seq === requestSeqRef.current) setError(isTh ? "ไม่สามารถเชื่อมต่อคลังสินค้าได้" : "Unable to connect to the product catalog.");
     } finally {
       if (seq === requestSeqRef.current) setLoading(false);
     }
@@ -88,15 +90,15 @@ export function ProductCatalogPicker({ activeMode, disabled = false }: ProductCa
         disabled={lockDraft}
         onClick={() => void toggleOpen()}
       >
-        เลือกจากคลังสินค้า
+        {isTh ? "เลือกจากคลังสินค้า" : "Pick from Catalog"}
       </DsButton>
 
       {open && (
         <div className="px-settle mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--px-border)] bg-[var(--px-surface)] p-3 shadow-sm">
           <input
             type="search"
-            aria-label="ค้นหาสินค้าในคลัง"
-            placeholder="ค้นหา SKU หรือชื่อ..."
+            aria-label={isTh ? "ค้นหาสินค้าในคลัง" : "Search products in catalog"}
+            placeholder={isTh ? "ค้นหา SKU หรือชื่อ..." : "Search SKU or name..."}
             value={search}
             disabled={lockDraft}
             onChange={(e) => {
@@ -107,15 +109,15 @@ export function ProductCatalogPicker({ activeMode, disabled = false }: ProductCa
             className="min-h-9 w-44 rounded-lg border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] px-2.5 py-1.5 text-xs text-[var(--px-ink)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]"
           />
           {loading ? (
-            <span className="text-xs text-[var(--px-muted)]">กำลังโหลดคลังสินค้า...</span>
+            <span className="text-xs text-[var(--px-muted)]">{isTh ? "กำลังโหลดคลังสินค้า..." : "Loading product catalog..."}</span>
           ) : error ? (
             <span className="text-xs text-[var(--px-negative-text)]">{error}</span>
           ) : items.length === 0 ? (
-            <span className="text-xs text-[var(--px-muted)]">ยังไม่มีสินค้าที่ใช้งานอยู่ในคลัง</span>
+            <span className="text-xs text-[var(--px-muted)]">{isTh ? "ยังไม่มีสินค้าที่ใช้งานอยู่ในคลัง" : "No active products in catalog"}</span>
           ) : (
             <>
               <label htmlFor="decision-lab-product-picker" className="sr-only">
-                เลือกสินค้าจากคลัง
+                {isTh ? "เลือกสินค้าจากคลัง" : "Select product from catalog"}
               </label>
               <select
                 id="decision-lab-product-picker"
@@ -131,7 +133,7 @@ export function ProductCatalogPicker({ activeMode, disabled = false }: ProductCa
                 ))}
               </select>
               <DsButton type="button" disabled={lockDraft} onClick={applySelected}>
-                โหลดเข้าสู่โหมดนี้
+                {isTh ? "โหลดเข้าสู่โหมดนี้" : "Load into this mode"}
               </DsButton>
             </>
           )}
@@ -140,18 +142,20 @@ export function ProductCatalogPicker({ activeMode, disabled = false }: ProductCa
 
       <DsDialog
         open={Boolean(confirmProduct)}
-        ariaLabel="ยืนยันแทนที่แบบร่างด้วยสินค้าจากคลัง"
+        ariaLabel={isTh ? "ยืนยันแทนที่แบบร่างด้วยสินค้าจากคลัง" : "Confirm replacing draft with catalog product"}
         onClose={() => setConfirmProduct(null)}
       >
         {confirmProduct && (
           <div className="rounded-2xl border border-[var(--px-border)] bg-[var(--px-surface)] p-5 shadow-xl">
-            <h3 className="text-base font-semibold text-[var(--px-ink)]">แทนที่แบบร่างปัจจุบันหรือไม่</h3>
+            <h3 className="text-base font-semibold text-[var(--px-ink)]">{isTh ? "แทนที่แบบร่างปัจจุบันหรือไม่" : "Replace current draft?"}</h3>
             <p className="mt-2 text-sm text-[var(--px-muted)]">
-              การโหลดสินค้า {confirmProduct.sku} จะแทนที่ข้อมูลที่แก้ไขค้างอยู่ในโหมดปัจจุบัน (ไม่คำนวณหรือบันทึกอัตโนมัติ)
+              {isTh
+                ? `การโหลดสินค้า ${confirmProduct.sku} จะแทนที่ข้อมูลที่แก้ไขค้างอยู่ในโหมดปัจจุบัน (ไม่คำนวณหรือบันทึกอัตโนมัติ)`
+                : `Loading product ${confirmProduct.sku} will replace unsaved edits in the current mode (will not auto-calculate or auto-save).`}
             </p>
             <div className="mt-4 flex justify-end gap-2">
               <DsButton type="button" variant="secondary" onClick={() => setConfirmProduct(null)}>
-                ยกเลิก
+                {isTh ? "ยกเลิก" : "Cancel"}
               </DsButton>
               <DsButton
                 type="button"
@@ -163,7 +167,7 @@ export function ProductCatalogPicker({ activeMode, disabled = false }: ProductCa
                   setOpen(false);
                 }}
               >
-                แทนที่แบบร่าง
+                {isTh ? "แทนที่แบบร่าง" : "Replace draft"}
               </DsButton>
             </div>
           </div>

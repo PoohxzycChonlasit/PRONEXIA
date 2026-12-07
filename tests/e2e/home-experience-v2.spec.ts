@@ -534,27 +534,28 @@ test.describe("Home Experience V2", () => {
     console.log("FRAME_TIMING_10_TO_01=" + JSON.stringify(timing));
   });
 
-  test("H02 pause control stops only automatic scenario changes", async ({ page }) => {
+  test("Automatic scenario rotation works and footer motion control pauses auto-rotation without header/H02 pause buttons", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${BASE_URL}/`, { waitUntil: "networkidle" });
     const intel = page.locator("#intelligence");
     await intel.scrollIntoViewIfNeeded();
-    const toggle = intel.locator('[data-h02-pause="true"]');
     const carousel = intel.locator('[data-h02-carousel="true"]');
-    await expect(page.locator('[data-h02-pause="true"]')).toHaveCount(1);
-    await expect(page.locator("[data-hero-motion-toggle]")).toHaveCount(0);
-    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator('[data-h02-pause="true"]')).toHaveCount(0);
+    await expect(page.getByTestId("home-hero-video-toggle")).toHaveCount(0);
+    await expect(page.locator('header [data-testid="home-motion-toggle"]')).toHaveCount(0);
+    const footerToggle = page.locator('footer [data-testid="home-motion-toggle"]');
+    await expect(footerToggle).toHaveCount(1);
     const initialScenario = await carousel.getAttribute("data-h02-active");
     expect(initialScenario).not.toBeNull();
     await expect.poll(() => carousel.getAttribute("data-h02-active"), { timeout: 6000 }).not.toBe(initialScenario);
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await footerToggle.scrollIntoViewIfNeeded();
+    await footerToggle.click();
+    await expect(footerToggle).toHaveAttribute("aria-pressed", "true");
+    await intel.scrollIntoViewIfNeeded();
     const pausedScenario = await carousel.getAttribute("data-h02-active");
     await page.waitForTimeout(4500);
     await expect(carousel).toHaveAttribute("data-h02-active", pausedScenario!);
-    const properties = () => intel.locator('[class*="transition-all"]').evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).transitionProperty));
-    expect((await properties()).some((property) => property !== "none")).toBe(true);
   });
 
   test("Home material text and scenario focus use contrast-safe light-surface foregrounds", async ({ page }) => {

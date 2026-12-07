@@ -2,19 +2,23 @@
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { DsButton } from "../components/ds/primitives";
+import { useAppLocale } from "../lib/app-locale";
 import { IconSearch } from "./DsIcons";
 
 export function DsSearchInput({
   value,
   onChange,
-  placeholder = "ค้นหา…",
-  ariaLabel = "ค้นหา",
+  placeholder,
+  ariaLabel,
 }: {
   value: string;
   onChange: (next: string) => void;
   placeholder?: string;
   ariaLabel?: string;
 }) {
+  const { isTh } = useAppLocale();
+  const resolvedPlaceholder = placeholder ?? (isTh ? "ค้นหา…" : "Search…");
+  const resolvedAriaLabel = ariaLabel ?? (isTh ? "ค้นหา" : "Search");
   return (
     <div className="relative flex items-center">
       <IconSearch size={16} className="pointer-events-none absolute left-3 text-[var(--px-muted)]" />
@@ -22,14 +26,14 @@ export function DsSearchInput({
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        aria-label={ariaLabel}
+        placeholder={resolvedPlaceholder}
+        aria-label={resolvedAriaLabel}
         className="min-h-10 w-full rounded-lg border border-[var(--px-control-border)] bg-[var(--px-surface-raised)] py-2 pl-9 pr-9 text-sm text-[var(--px-ink)] placeholder:text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]"
       />
       {value ? (
         <button
           type="button"
-          aria-label="ล้างคำค้นหา"
+          aria-label={isTh ? "ล้างคำค้นหา" : "Clear search"}
           onClick={() => onChange("")}
           className="absolute right-2 grid size-7 place-items-center rounded text-[var(--px-muted)] hover:bg-[var(--px-surface)] hover:text-[var(--px-ink)]"
         >
@@ -117,16 +121,17 @@ export function DsPagination({
   totalPages: number;
   onPageChange: (next: number) => void;
 }) {
+  const { isTh } = useAppLocale();
   return (
-    <nav aria-label="การแบ่งหน้า" className="inline-flex items-center gap-2">
+    <nav aria-label={isTh ? "การแบ่งหน้า" : "Pagination"} className="inline-flex items-center gap-2">
       <DsButton size="sm" variant="secondary" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>
-        ก่อนหน้า
+        {isTh ? "ก่อนหน้า" : "Previous"}
       </DsButton>
       <span className="px-2 font-mono text-xs tabular-nums text-[var(--px-text)]">
-        หน้า {page} / {totalPages}
+        {isTh ? `หน้า ${page} / ${totalPages}` : `Page ${page} / ${totalPages}`}
       </span>
       <DsButton size="sm" variant="secondary" disabled={page >= totalPages} onClick={() => onPageChange(page + 1)}>
-        ถัดไป
+        {isTh ? "ถัดไป" : "Next"}
       </DsButton>
     </nav>
   );
@@ -141,6 +146,7 @@ export function DsToast({
   tone?: "neutral" | "success" | "warning" | "danger";
   onDismiss?: () => void;
 }) {
+  const { isTh } = useAppLocale();
   const borderClass =
     tone === "success"
       ? "border-[var(--px-profit)]"
@@ -159,7 +165,7 @@ export function DsToast({
       {onDismiss ? (
         <button
           type="button"
-          aria-label="ปิดการแจ้งเตือน"
+          aria-label={isTh ? "ปิดการแจ้งเตือน" : "Dismiss notification"}
           onClick={onDismiss}
           className="rounded p-1 text-[var(--px-muted)] hover:bg-[var(--px-surface)] hover:text-[var(--px-ink)]"
         >
@@ -216,8 +222,8 @@ export function DsAlertDialog({
   open,
   title,
   description,
-  confirmLabel = "ยืนยัน",
-  cancelLabel = "ยกเลิก",
+  confirmLabel,
+  cancelLabel,
   onConfirm,
   onCancel,
 }: {
@@ -229,6 +235,9 @@ export function DsAlertDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const { isTh } = useAppLocale();
+  const resolvedConfirmLabel = confirmLabel ?? (isTh ? "ยืนยัน" : "Confirm");
+  const resolvedCancelLabel = cancelLabel ?? (isTh ? "ยกเลิก" : "Cancel");
   const ref = useRef<HTMLDialogElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
@@ -260,8 +269,8 @@ export function DsAlertDialog({
       <h2 className="text-base font-semibold text-[var(--px-ink)]">{title}</h2>
       <p className="mt-2 text-sm leading-6 text-[var(--px-muted)]">{description}</p>
       <div className="mt-5 flex justify-end gap-2">
-        <DsButton size="sm" variant="secondary" onClick={onCancel}>{cancelLabel}</DsButton>
-        <DsButton size="sm" variant="danger" onClick={onConfirm}>{confirmLabel}</DsButton>
+        <DsButton size="sm" variant="secondary" onClick={onCancel}>{resolvedCancelLabel}</DsButton>
+        <DsButton size="sm" variant="danger" onClick={onConfirm}>{resolvedConfirmLabel}</DsButton>
       </div>
     </dialog>
   );

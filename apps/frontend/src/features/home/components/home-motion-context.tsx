@@ -2,8 +2,10 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useMemo,
+  useState,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
@@ -12,6 +14,8 @@ import { MotionConfig } from "motion/react";
 interface HomeMotionContextValue {
   prefersReducedMotion: boolean;
   documentHidden: boolean;
+  manualPaused: boolean;
+  toggleManualPaused: () => void;
   effectiveReduced: boolean;
 }
 
@@ -49,6 +53,11 @@ function getReducedMotionServerSnapshot(): boolean {
 }
 
 export function HomeMotionProvider({ children }: { children: ReactNode }) {
+  const [manualPaused, setManualPaused] = useState(false);
+  const toggleManualPaused = useCallback(() => {
+    setManualPaused((current) => !current);
+  }, []);
+
   const prefersReducedMotion = useSyncExternalStore(
     subscribeReducedMotion,
     getReducedMotionSnapshot,
@@ -60,15 +69,17 @@ export function HomeMotionProvider({ children }: { children: ReactNode }) {
     getVisibilityServerSnapshot,
   );
 
-  const effectiveReduced = prefersReducedMotion || documentHidden;
+  const effectiveReduced = prefersReducedMotion || documentHidden || manualPaused;
 
   const value = useMemo<HomeMotionContextValue>(
     () => ({
       prefersReducedMotion,
       documentHidden,
+      manualPaused,
+      toggleManualPaused,
       effectiveReduced,
     }),
-    [prefersReducedMotion, documentHidden, effectiveReduced],
+    [prefersReducedMotion, documentHidden, manualPaused, toggleManualPaused, effectiveReduced],
   );
 
   return (

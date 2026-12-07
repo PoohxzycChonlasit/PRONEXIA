@@ -14,6 +14,7 @@ import {
   formatSatangToThb,
 } from "../../lib/format";
 import { formatInverseInterval, formatInverseStatus } from "../../lib/financial-presentation";
+import { useAppLocale, type AppLocale } from "../../lib/app-locale";
 
 type AnalysisResult = Extract<EvaluationResult, { analysisType: "ANALYSIS" }>;
 type ComparisonResult = Extract<EvaluationResult, { analysisType: "COMPARISON" }>;
@@ -42,23 +43,39 @@ const AXIS_LABELS: Record<SensitivityAxis, string> = {
   SALES_QUANTITY: "จำนวนขาย (ชิ้น)",
 };
 
+const AXIS_LABELS_EN: Record<SensitivityAxis, string> = {
+  UNIT_PRICE: "Unit price (THB)",
+  UNIT_COST: "Unit cost (THB)",
+  SALES_QUANTITY: "Sales quantity (units)",
+};
+
 const TARGET_STATUS_LABELS: Record<"MET" | "NOT_MET" | "NOT_SELECTED", string> = {
   MET: "ถึงเป้า",
   NOT_MET: "ต่ำกว่าเป้า",
   NOT_SELECTED: "ไม่ระบุเป้า",
 };
 
-function formatAxisPoint(axis: SensitivityAxis, val: string | number) {
-  if (axis === "SALES_QUANTITY") return `${BigInt(String(val)).toLocaleString("th-TH")} ชิ้น`;
+const TARGET_STATUS_LABELS_EN: Record<"MET" | "NOT_MET" | "NOT_SELECTED", string> = {
+  MET: "Target met",
+  NOT_MET: "Below target",
+  NOT_SELECTED: "No target",
+};
+
+function formatAxisPoint(axis: SensitivityAxis, val: string | number, locale: AppLocale = "th") {
+  if (axis === "SALES_QUANTITY") {
+    return locale === "th"
+      ? `${BigInt(String(val)).toLocaleString("th-TH")} ชิ้น`
+      : `${BigInt(String(val)).toLocaleString("en-US")} units`;
+  }
   return formatSatangToThb(String(val));
 }
 
-function formatCompactThb(valueThb: number) {
+function formatCompactThb(valueThb: number, locale: AppLocale = "th") {
   const abs = Math.abs(valueThb);
   const sign = valueThb < 0 ? "-" : "";
   if (abs >= 1_000_000) return `${sign}${(abs / 1_000_000).toFixed(1)}M`;
   if (abs >= 1_000) return `${sign}${(abs / 1_000).toFixed(abs >= 10_000 ? 0 : 1)}k`;
-  return `${sign}${Math.round(abs).toLocaleString("th-TH")}`;
+  return `${sign}${Math.round(abs).toLocaleString(locale === "th" ? "th-TH" : "en-US")}`;
 }
 
 function toneForAmount(satang: string | null): FinancialTone {
@@ -74,12 +91,12 @@ function coordinateToneColor(tone: FinancialTone, positiveColor: string) {
   return positiveColor;
 }
 
-function formatChartNumber(value: number) {
+function formatChartNumber(value: number, locale: AppLocale = "th") {
   if (!Number.isFinite(value)) return "—";
   const abs = Math.abs(value);
   if (abs >= 1_000_000_000_000) return value.toExponential(2);
-  if (abs >= 1_000) return formatCompactThb(value);
-  return new Intl.NumberFormat("th-TH", { maximumFractionDigits: 2 }).format(value);
+  if (abs >= 1_000) return formatCompactThb(value, locale);
+  return new Intl.NumberFormat(locale === "th" ? "th-TH" : "en-US", { maximumFractionDigits: 2 }).format(value);
 }
 
 function tooltipDataIndex(params: unknown): number | null {
@@ -106,6 +123,7 @@ export function FinancialCompositionBar({
   result: AnalysisResult["result"];
   testId?: string;
 }) {
+  const { locale, isTh } = useAppLocale();
   const rev = BigInt(result.revenueSatang);
   const cogs = result.cogsSatang !== null ? BigInt(result.cogsSatang) : null;
   const gp = result.grossProfitSatang !== null ? BigInt(result.grossProfitSatang) : null;
@@ -115,6 +133,7 @@ export function FinancialCompositionBar({
   const canStack = rev > 0n && cogs !== null && gp !== null && gp >= 0n && cogs >= 0n;
   const cogsSharePct = canStack ? Math.min(100, Math.round(Number((cogs * 1000n) / rev) / 10)) : 0;
   const gpSharePct = canStack ? Math.max(0, 100 - cogsSharePct) : 0;
+  const unknownLabel = isTh ? "ไม่ทราบ" : "Unknown";
 
   const rows: Array<{
     key: string;
@@ -129,7 +148,7 @@ export function FinancialCompositionBar({
   }> = [
     {
       key: "revenue",
-      label: "รายได้ (Revenue)",
+      label: isTh ? "รายได้ (Revenue)" : "Revenue",
       badge: "REV",
       valueText: formatSatangToThb(result.revenueSatang),
       satang: result.revenueSatang,
@@ -140,9 +159,9 @@ export function FinancialCompositionBar({
     },
     {
       key: "cogs",
-      label: "ต้นทุนขาย (COGS)",
+      label: isTh ? "ต้นทุนขาย (COGS)" : "COGS",
       badge: "COST",
-      valueText: result.cogsSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.cogsSatang),
+      valueText: result.cogsSatang === null ? unknownLabel : formatSatangToThb(result.cogsSatang),
       satang: result.cogsSatang,
       chartValue: cogs,
       chartColor: coordinateToneColor(toneForAmount(result.cogsSatang), "var(--px-cost)"),
@@ -151,9 +170,9 @@ export function FinancialCompositionBar({
     },
     {
       key: "grossProfit",
-      label: "กำไรขั้นต้น (Gross Profit)",
+      label: isTh ? "กำไรขั้นต้น (Gross Profit)" : "Gross Profit",
       badge: gp !== null && gp < 0n ? "LOSS" : "PROFIT",
-      valueText: result.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.grossProfitSatang),
+      valueText: result.grossProfitSatang === null ? unknownLabel : formatSatangToThb(result.grossProfitSatang),
       satang: result.grossProfitSatang,
       chartValue: gp,
       chartColor: coordinateToneColor(toneForAmount(result.grossProfitSatang), "var(--px-profit)"),
@@ -194,7 +213,7 @@ export function FinancialCompositionBar({
       min: chartMin,
       max: chartMax,
       axisLine: { lineStyle: { color: "var(--px-border-strong)" } },
-      axisLabel: { color: "var(--px-muted)", formatter: (value) => formatChartNumber(Number(value)) },
+      axisLabel: { color: "var(--px-muted)", formatter: (value) => formatChartNumber(Number(value), locale) },
       splitLine: { lineStyle: { color: "var(--px-border)" } },
     },
     yAxis: {
@@ -206,7 +225,7 @@ export function FinancialCompositionBar({
       axisLabel: { color: "var(--px-text)" },
     },
     series: [{
-      name: "มูลค่า",
+      name: isTh ? "มูลค่า" : "Amount",
       type: "bar",
       barMaxWidth: 18,
       data: chartRows.map((row) => ({
@@ -230,35 +249,37 @@ export function FinancialCompositionBar({
       <figcaption className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="inline-block size-2.5 rounded-full bg-[var(--px-revenue)] shadow-[0_0_8px_var(--px-revenue)]" />
-          <span className="text-sm font-semibold text-[var(--px-ink)]">โครงสร้างรายได้ ต้นทุน และกำไรขั้นต้น</span>
+          <span className="text-sm font-semibold text-[var(--px-ink)]">
+            {isTh ? "โครงสร้างรายได้ ต้นทุน และกำไรขั้นต้น" : "Revenue, COGS, and Gross Profit Breakdown"}
+          </span>
         </div>
         <span
           data-testid="financial-margin-tone"
           data-tone={marginTone}
           className={`rounded-full border px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums ${FINANCIAL_TONE_BADGE[marginTone]}`}
         >
-          มาร์จิน: {result.grossMargin ? formatRatioPercent(result.grossMargin) : "คำนวณไม่ได้"}
+          {isTh ? "มาร์จิน" : "Margin"}: {result.grossMargin ? formatRatioPercent(result.grossMargin) : (isTh ? "คำนวณไม่ได้" : "Not computable")}
         </span>
       </figcaption>
 
       {canStack && (
         <div className="mb-4 rounded-lg border border-[var(--px-border)] bg-[var(--px-canvas)] p-3">
           <div className="mb-1.5 flex items-center justify-between text-[11px] font-medium text-[var(--px-muted)]">
-            <span>สัดส่วนต่อรายได้ 100%</span>
+            <span>{isTh ? "สัดส่วนต่อรายได้ 100%" : "Share of 100% revenue"}</span>
             <span className="font-mono tabular-nums">
-              ต้นทุน {cogsSharePct}% · กำไรขั้นต้น {gpSharePct}%
+              {isTh ? `ต้นทุน ${cogsSharePct}% · กำไรขั้นต้น ${gpSharePct}%` : `COGS ${cogsSharePct}% · Gross Profit ${gpSharePct}%`}
             </span>
           </div>
           <div className="flex h-4 w-full overflow-hidden rounded-full bg-[var(--px-surface)]">
             <div
               className="px-anim-bar h-full bg-gradient-to-r from-[var(--px-cost)] to-[#fbbf24] transition-all"
               style={{ width: `${cogsSharePct}%` }}
-              title={`ต้นทุนขาย ${cogsSharePct}%`}
+              title={isTh ? `ต้นทุนขาย ${cogsSharePct}%` : `COGS ${cogsSharePct}%`}
             />
             <div
               className="px-anim-bar h-full bg-gradient-to-r from-[var(--px-profit)] to-[#4ade80] transition-all"
               style={{ width: `${gpSharePct}%` }}
-              title={`กำไรขั้นต้น ${gpSharePct}%`}
+              title={isTh ? `กำไรขั้นต้น ${gpSharePct}%` : `Gross Profit ${gpSharePct}%`}
             />
           </div>
         </div>
@@ -271,14 +292,18 @@ export function FinancialCompositionBar({
       >
         <LazyEChartSurface
           option={option}
-          ariaLabel={`โครงสร้างการเงิน: รายได้ ${formatSatangToThb(result.revenueSatang)}, ต้นทุนขาย ${result.cogsSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.cogsSatang)}, กำไรขั้นต้น ${result.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.grossProfitSatang)}`}
+          ariaLabel={isTh
+            ? `โครงสร้างการเงิน: รายได้ ${formatSatangToThb(result.revenueSatang)}, ต้นทุนขาย ${result.cogsSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.cogsSatang)}, กำไรขั้นต้น ${result.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.grossProfitSatang)}`
+            : `Financial breakdown: Revenue ${formatSatangToThb(result.revenueSatang)}, COGS ${result.cogsSatang === null ? "Unknown" : formatSatangToThb(result.cogsSatang)}, Gross Profit ${result.grossProfitSatang === null ? "Unknown" : formatSatangToThb(result.grossProfitSatang)}`}
           className="h-full"
         />
       </div>
       <div data-testid="financial-composition-readout" className="mt-2 overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <caption className="sr-only">ค่าที่แสดงในกราฟโครงสร้างรายได้ ต้นทุน และกำไรขั้นต้น</caption>
-          <thead className="sr-only"><tr><th scope="col">รายการ</th><th scope="col">จำนวน</th></tr></thead>
+          <caption className="sr-only">
+            {isTh ? "ค่าที่แสดงในกราฟโครงสร้างรายได้ ต้นทุน และกำไรขั้นต้น" : "Values shown in the revenue, COGS, and gross profit breakdown chart"}
+          </caption>
+          <thead className="sr-only"><tr><th scope="col">{isTh ? "รายการ" : "Metric"}</th><th scope="col">{isTh ? "จำนวน" : "Amount"}</th></tr></thead>
           <tbody>
             {chartRows.map((row) => (
               <tr key={row.key} data-testid="financial-composition-row" data-value-satang={row.satang ?? "unknown"} data-chart-coordinate={row.coordinate ?? "unknown"}>
@@ -306,7 +331,10 @@ export function InventoryBalanceBar({
   remainingStock: number;
   testId?: string;
 }) {
+  const { locale, isTh } = useAppLocale();
   if (availableUnits <= 0) return null;
+  const numLocale = isTh ? "th-TH" : "en-US";
+  const unitLabel = isTh ? "ชิ้น" : "units";
   const fillPct = Math.min(100, Math.round((salesQuantity / availableUnits) * 100));
   const isShortage = remainingStock < 0;
   const quantityScale = createBigIntCoordinateScale([
@@ -318,6 +346,8 @@ export function InventoryBalanceBar({
   const quantityValues = [salesCoordinate, availableCoordinate];
   const quantityMin = Math.min(0, ...quantityValues);
   const quantityMax = Math.max(0, ...quantityValues, 1);
+  const salesBarLabel = isTh ? "จำนวนขายที่สมมติ" : "Assumed sales";
+  const stockBarLabel = isTh ? "สต็อกที่มี" : "Available stock";
   const option: PronexiaEChartsOption = {
     grid: { left: 12, right: 18, top: 8, bottom: 36, containLabel: true },
     tooltip: {
@@ -325,26 +355,26 @@ export function InventoryBalanceBar({
       axisPointer: { type: "shadow" },
       formatter: (params) => {
         const index = tooltipDataIndex(params);
-        if (index === 0) return `จำนวนขายที่สมมติ<br/><strong>${salesQuantity.toLocaleString("th-TH")} ชิ้น</strong>`;
-        if (index === 1) return `สต็อกที่มี<br/><strong>${availableUnits.toLocaleString("th-TH")} ชิ้น</strong>`;
+        if (index === 0) return `${salesBarLabel}<br/><strong>${salesQuantity.toLocaleString(numLocale)} ${unitLabel}</strong>`;
+        if (index === 1) return `${stockBarLabel}<br/><strong>${availableUnits.toLocaleString(numLocale)} ${unitLabel}</strong>`;
         return "";
       },
     },
     xAxis: {
       type: "value",
-      name: quantityScale.axisName("ชิ้น"),
+      name: quantityScale.axisName(unitLabel),
       nameLocation: "middle",
       nameGap: 24,
       min: quantityMin,
       max: quantityMax,
       axisLine: { lineStyle: { color: "var(--px-border-strong)" } },
-      axisLabel: { color: "var(--px-muted)", formatter: (value) => formatChartNumber(Number(value)) },
+      axisLabel: { color: "var(--px-muted)", formatter: (value) => formatChartNumber(Number(value), locale) },
       splitLine: { lineStyle: { color: "var(--px-border)" } },
     },
     yAxis: {
       type: "category",
       inverse: true,
-      data: ["จำนวนขายที่สมมติ", "สต็อกที่มี"],
+      data: [salesBarLabel, stockBarLabel],
       axisLine: { lineStyle: { color: "var(--px-border-strong)" } },
       axisTick: { show: false },
       axisLabel: { color: "var(--px-text)" },
@@ -374,7 +404,7 @@ export function InventoryBalanceBar({
           <span
             className={`inline-block size-2.5 rounded-full ${isShortage ? "bg-[var(--px-negative)]" : "bg-[var(--px-inventory)]"}`}
           />
-          สมดุลสต็อก (จำนวนขายเทียบสต็อกที่มี)
+          {isTh ? "สมดุลสต็อก (จำนวนขายเทียบสต็อกที่มี)" : "Inventory Balance (Sales vs Available Stock)"}
         </span>
         <span
           className={`rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums ${
@@ -384,8 +414,8 @@ export function InventoryBalanceBar({
           }`}
         >
           {isShortage
-            ? `ขาดสต็อก ${Math.abs(remainingStock).toLocaleString("th-TH")} ชิ้น`
-            : `คงเหลือ ${remainingStock.toLocaleString("th-TH")} ชิ้น (${100 - fillPct}%)`}
+            ? (isTh ? `ขาดสต็อก ${Math.abs(remainingStock).toLocaleString("th-TH")} ชิ้น` : `Shortage ${Math.abs(remainingStock).toLocaleString("en-US")} units`)
+            : (isTh ? `คงเหลือ ${remainingStock.toLocaleString("th-TH")} ชิ้น (${100 - fillPct}%)` : `Remaining ${remainingStock.toLocaleString("en-US")} units (${100 - fillPct}%)`)}
         </span>
       </figcaption>
       <div
@@ -395,25 +425,27 @@ export function InventoryBalanceBar({
       >
         <LazyEChartSurface
           option={option}
-          ariaLabel={`จำนวนขายที่สมมติ ${salesQuantity.toLocaleString("th-TH")} ชิ้น จากสต็อกที่มี ${availableUnits.toLocaleString("th-TH")} ชิ้น; สต็อกคงเหลือ ${remainingStock.toLocaleString("th-TH")} ชิ้น`}
+          ariaLabel={isTh
+            ? `จำนวนขายที่สมมติ ${salesQuantity.toLocaleString("th-TH")} ชิ้น จากสต็อกที่มี ${availableUnits.toLocaleString("th-TH")} ชิ้น; สต็อกคงเหลือ ${remainingStock.toLocaleString("th-TH")} ชิ้น`
+            : `Assumed sales ${salesQuantity.toLocaleString("en-US")} units out of ${availableUnits.toLocaleString("en-US")} available units; remaining stock ${remainingStock.toLocaleString("en-US")} units`}
           className="h-full"
         />
       </div>
       <table data-testid={`${testId}-readout`} className="mt-2 w-full text-xs">
-        <caption className="sr-only">ค่าจำนวนขายและสต็อกที่แสดงในกราฟ</caption>
-        <thead className="sr-only"><tr><th scope="col">รายการ</th><th scope="col">จำนวน</th></tr></thead>
+        <caption className="sr-only">{isTh ? "ค่าจำนวนขายและสต็อกที่แสดงในกราฟ" : "Sales and stock values shown in the chart"}</caption>
+        <thead className="sr-only"><tr><th scope="col">{isTh ? "รายการ" : "Item"}</th><th scope="col">{isTh ? "จำนวน" : "Quantity"}</th></tr></thead>
         <tbody>
           <tr data-series-value={salesQuantity}>
-            <th scope="row" className="py-1 text-left font-medium text-[var(--px-muted)]">ขายสมมติ ({fillPct}%)</th>
-            <td className="py-1 text-right font-mono tabular-nums text-[var(--px-ink)]">{salesQuantity.toLocaleString("th-TH")} ชิ้น</td>
+            <th scope="row" className="py-1 text-left font-medium text-[var(--px-muted)]">{isTh ? `ขายสมมติ (${fillPct}%)` : `Assumed sales (${fillPct}%)`}</th>
+            <td className="py-1 text-right font-mono tabular-nums text-[var(--px-ink)]">{salesQuantity.toLocaleString(numLocale)} {unitLabel}</td>
           </tr>
           <tr data-series-value={availableUnits}>
-            <th scope="row" className="py-1 text-left font-medium text-[var(--px-muted)]">สต็อกที่มี</th>
-            <td className="py-1 text-right font-mono tabular-nums text-[var(--px-ink)]">{availableUnits.toLocaleString("th-TH")} ชิ้น</td>
+            <th scope="row" className="py-1 text-left font-medium text-[var(--px-muted)]">{stockBarLabel}</th>
+            <td className="py-1 text-right font-mono tabular-nums text-[var(--px-ink)]">{availableUnits.toLocaleString(numLocale)} {unitLabel}</td>
           </tr>
           <tr data-series-value={remainingStock}>
-            <th scope="row" className="py-1 text-left font-medium text-[var(--px-muted)]">สต็อกคงเหลือ</th>
-            <td className={`py-1 text-right font-mono tabular-nums ${isShortage ? "text-[var(--px-negative-text)]" : "text-[var(--px-inventory-text)]"}`}>{remainingStock.toLocaleString("th-TH")} ชิ้น</td>
+            <th scope="row" className="py-1 text-left font-medium text-[var(--px-muted)]">{isTh ? "สต็อกคงเหลือ" : "Remaining stock"}</th>
+            <td className={`py-1 text-right font-mono tabular-nums ${isShortage ? "text-[var(--px-negative-text)]" : "text-[var(--px-inventory-text)]"}`}>{remainingStock.toLocaleString(numLocale)} {unitLabel}</td>
           </tr>
         </tbody>
       </table>
@@ -430,6 +462,8 @@ export function ComparisonVarianceChart({
   testId?: string;
   grossProfitOnly?: boolean;
 }) {
+  const { locale, isTh } = useAppLocale();
+  const unknownLabel = isTh ? "ไม่ทราบ" : "Unknown";
   const bRev = BigInt(result.baseline.revenueSatang);
   const sRev = BigInt(result.scenario.revenueSatang);
   const bGp = result.baseline.grossProfitSatang !== null ? BigInt(result.baseline.grossProfitSatang) : null;
@@ -452,7 +486,7 @@ export function ComparisonVarianceChart({
   }> = [
     {
       key: "revenue",
-      title: "รายได้ (Revenue)",
+      title: isTh ? "รายได้ (Revenue)" : "Revenue",
       baselineVal: bRev,
       scenarioVal: sRev,
       baselineText: formatSatangToThb(result.baseline.revenueSatang),
@@ -467,12 +501,12 @@ export function ComparisonVarianceChart({
     },
     {
       key: "grossProfit",
-      title: "กำไรขั้นต้น (Gross Profit)",
+      title: isTh ? "กำไรขั้นต้น (Gross Profit)" : "Gross Profit",
       baselineVal: bGp,
       scenarioVal: sGp,
-      baselineText: result.baseline.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.baseline.grossProfitSatang),
-      scenarioText: result.scenario.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.scenario.grossProfitSatang),
-      deltaText: result.delta.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.delta.grossProfitSatang),
+      baselineText: result.baseline.grossProfitSatang === null ? unknownLabel : formatSatangToThb(result.baseline.grossProfitSatang),
+      scenarioText: result.scenario.grossProfitSatang === null ? unknownLabel : formatSatangToThb(result.scenario.grossProfitSatang),
+      deltaText: result.delta.grossProfitSatang === null ? unknownLabel : formatSatangToThb(result.delta.grossProfitSatang),
       deltaRelative: result.delta.grossProfitRelative ? formatRatioPercent(result.delta.grossProfitRelative) : null,
       deltaTone: toneForAmount(result.delta.grossProfitSatang),
       baselineValue: bGp,
@@ -497,8 +531,14 @@ export function ComparisonVarianceChart({
   const coordinateMaxValue = Math.max(0, ...coordinates);
   const coordinateMax = coordinateMaxValue === 0 ? 1 : coordinateMaxValue;
   const chartDescription = grossProfitOnly
-    ? `กำไรขั้นต้นฐาน ${chartGroups[0]?.baselineText ?? "ไม่ทราบ"}; ทางเลือก ${chartGroups[0]?.scenarioText ?? "ไม่ทราบ"}; ผลต่าง ${chartGroups[0]?.deltaText ?? "ไม่ทราบ"}`
-    : `ผลต่างรายได้ ${formatSatangToThb(result.delta.revenueSatang)}, ผลต่างกำไรขั้นต้น ${result.delta.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.delta.grossProfitSatang)}`;
+    ? (isTh
+      ? `กำไรขั้นต้นฐาน ${chartGroups[0]?.baselineText ?? "ไม่ทราบ"}; ทางเลือก ${chartGroups[0]?.scenarioText ?? "ไม่ทราบ"}; ผลต่าง ${chartGroups[0]?.deltaText ?? "ไม่ทราบ"}`
+      : `Baseline gross profit ${chartGroups[0]?.baselineText ?? "Unknown"}; scenario ${chartGroups[0]?.scenarioText ?? "Unknown"}; delta ${chartGroups[0]?.deltaText ?? "Unknown"}`)
+    : (isTh
+      ? `ผลต่างรายได้ ${formatSatangToThb(result.delta.revenueSatang)}, ผลต่างกำไรขั้นต้น ${result.delta.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(result.delta.grossProfitSatang)}`
+      : `Revenue delta ${formatSatangToThb(result.delta.revenueSatang)}, gross profit delta ${result.delta.grossProfitSatang === null ? "Unknown" : formatSatangToThb(result.delta.grossProfitSatang)}`);
+  const baselineLabel = isTh ? "ฐาน" : "Baseline";
+  const scenarioLabel = isTh ? "ทางเลือก" : "Scenario";
   const option: PronexiaEChartsOption = {
     grid: { left: 18, right: 18, top: 14, bottom: 42, containLabel: true },
     tooltip: {
@@ -508,7 +548,7 @@ export function ComparisonVarianceChart({
         const index = tooltipDataIndex(params);
         const group = index === null ? undefined : chartGroups[index];
         return group
-          ? `${escapeTooltipText(group.title)}<br/>ฐาน: <strong>${escapeTooltipText(group.baselineText)}</strong><br/>ทางเลือก: <strong>${escapeTooltipText(group.scenarioText)}</strong><br/>Δ: ${escapeTooltipText(group.deltaText)}`
+          ? `${escapeTooltipText(group.title)}<br/>${baselineLabel}: <strong>${escapeTooltipText(group.baselineText)}</strong><br/>${scenarioLabel}: <strong>${escapeTooltipText(group.scenarioText)}</strong><br/>Δ: ${escapeTooltipText(group.deltaText)}`
           : "";
       },
     },
@@ -520,7 +560,7 @@ export function ComparisonVarianceChart({
       min: coordinateMin,
       max: coordinateMax,
       axisLine: { lineStyle: { color: "var(--px-border-strong)" } },
-      axisLabel: { color: "var(--px-muted)", formatter: (value) => formatChartNumber(Number(value)) },
+      axisLabel: { color: "var(--px-muted)", formatter: (value) => formatChartNumber(Number(value), locale) },
       splitLine: { lineStyle: { color: "var(--px-border)" } },
     },
     yAxis: {
@@ -533,7 +573,7 @@ export function ComparisonVarianceChart({
     },
     series: [
       {
-        name: "ฐาน",
+        name: baselineLabel,
         type: "bar",
         barMaxWidth: 14,
         data: chartGroups.map((group) => ({ value: group.baselineCoordinate, itemStyle: { color: group.baselineColor } })),
@@ -545,7 +585,7 @@ export function ComparisonVarianceChart({
         },
       },
       {
-        name: "ทางเลือก",
+        name: scenarioLabel,
         type: "bar",
         barMaxWidth: 14,
         data: chartGroups.map((group) => ({ value: group.scenarioCoordinate, itemStyle: { color: group.scenarioColor } })),
@@ -561,14 +601,16 @@ export function ComparisonVarianceChart({
       <figcaption className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-2 text-sm font-semibold text-[var(--px-ink)]">
           <span className="inline-block size-2.5 rounded-full bg-[var(--px-profit)]" />
-          {grossProfitOnly ? "กำไรขั้นต้น · ฐานเทียบทางเลือก" : "เปรียบเทียบฐานกับทางเลือก (Baseline vs Scenario)"}
+          {grossProfitOnly
+            ? (isTh ? "กำไรขั้นต้น · ฐานเทียบทางเลือก" : "Gross Profit · Baseline vs Scenario")
+            : (isTh ? "เปรียบเทียบฐานกับทางเลือก (Baseline vs Scenario)" : "Baseline vs Scenario Comparison")}
         </span>
         {!grossProfitOnly && result.delta.grossMarginPercentagePoints && (
           <span
             className="rounded-full border border-[var(--px-profit)] bg-[var(--px-profit-surface)] px-2.5 py-0.5 font-mono text-xs tabular-nums text-[var(--px-profit-text)]"
             title={formatExactPercentagePoints(result.delta.grossMarginPercentagePoints)}
           >
-            Δ มาร์จิน: {formatPercentagePoints(result.delta.grossMarginPercentagePoints)}
+            {isTh ? "Δ มาร์จิน" : "Δ Margin"}: {formatPercentagePoints(result.delta.grossMarginPercentagePoints, locale)}
           </span>
         )}
       </figcaption>
@@ -579,19 +621,21 @@ export function ComparisonVarianceChart({
       >
         <LazyEChartSurface
           option={option}
-          ariaLabel={`เปรียบเทียบฐานกับทางเลือก: ${chartDescription}`}
+          ariaLabel={isTh ? `เปรียบเทียบฐานกับทางเลือก: ${chartDescription}` : `Baseline vs Scenario comparison: ${chartDescription}`}
           className="h-full"
         />
       </div>
       <div data-testid="comparison-variance-readout" className="mt-2 overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <caption className="sr-only">ค่าฐาน ค่าทางเลือก และผลต่างที่แสดงในกราฟเปรียบเทียบ</caption>
+          <caption className="sr-only">
+            {isTh ? "ค่าฐาน ค่าทางเลือก และผลต่างที่แสดงในกราฟเปรียบเทียบ" : "Baseline, scenario, and delta values shown in the comparison chart"}
+          </caption>
           <thead>
             <tr className="border-b border-[var(--px-border)] text-[var(--px-muted)]">
-              <th scope="col" className="py-1.5 pr-3">รายการ</th>
-              <th scope="col" className="px-2 py-1.5 text-right">ฐาน</th>
-              <th scope="col" className="px-2 py-1.5 text-right">ทางเลือก</th>
-              <th scope="col" className="pl-2 py-1.5 text-right">ผลต่าง</th>
+              <th scope="col" className="py-1.5 pr-3">{isTh ? "รายการ" : "Metric"}</th>
+              <th scope="col" className="px-2 py-1.5 text-right">{baselineLabel}</th>
+              <th scope="col" className="px-2 py-1.5 text-right">{scenarioLabel}</th>
+              <th scope="col" className="pl-2 py-1.5 text-right">{isTh ? "ผลต่าง" : "Delta"}</th>
             </tr>
           </thead>
           <tbody>
@@ -612,13 +656,13 @@ export function ComparisonVarianceChart({
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--px-border)] pt-2 text-[10px] text-[var(--px-muted)]">
         <span className="flex items-center gap-3">
-          <span className="inline-flex items-center gap-1"><span className="inline-block size-2 rounded-sm bg-[var(--px-muted)]" /> ฐาน</span>
-          {!grossProfitOnly && <span className="inline-flex items-center gap-1"><span className="inline-block size-2 rounded-sm bg-[var(--px-revenue)]" /> รายได้ทางเลือก</span>}
-          {grossProfitOnly && <span className="inline-flex items-center gap-1"><span className="inline-block size-2 rounded-sm bg-[var(--px-profit)]" /> กำไรขั้นต้นทางเลือก</span>}
-          <span className="inline-flex items-center gap-1"><span className="inline-block size-2 rounded-sm bg-[var(--px-profit)]" /> กำไรบวก</span>
-          <span className="inline-flex items-center gap-1"><span className="inline-block size-2 rounded-sm bg-[var(--px-negative)]" /> ขาดทุน</span>
+          <span className="inline-flex items-center gap-1"><span className="inline-block size-2 rounded-sm bg-[var(--px-muted)]" /> {baselineLabel}</span>
+          {!grossProfitOnly && <span className="inline-flex items-center gap-1"><span className="inline-block size-2 rounded-sm bg-[var(--px-revenue)]" /> {isTh ? "รายได้ทางเลือก" : "Scenario revenue"}</span>}
+          {grossProfitOnly && <span className="inline-flex items-center gap-1"><span className="inline-block size-2 rounded-sm bg-[var(--px-profit)]" /> {isTh ? "กำไรขั้นต้นทางเลือก" : "Scenario gross profit"}</span>}
+          <span className="inline-flex items-center gap-1"><span className="inline-block size-2 rounded-sm bg-[var(--px-profit)]" /> {isTh ? "กำไรบวก" : "Positive profit"}</span>
+          <span className="inline-flex items-center gap-1"><span className="inline-block size-2 rounded-sm bg-[var(--px-negative)]" /> {isTh ? "ขาดทุน" : "Loss"}</span>
         </span>
-        <span className="font-mono">เส้นกลาง = 0 THB</span>
+        <span className="font-mono">{isTh ? "เส้นกลาง = 0 THB" : "Zero line = 0 THB"}</span>
       </div>
     </figure>
   );
@@ -631,9 +675,11 @@ export function QuantityBoundsVisualizer({
   result: FeasibilityResult;
   testId?: string;
 }) {
-  const statusLabel = formatFeasibilityStatus(result);
-  const boundsLabel = formatFeasibilityBounds(result);
+  const { locale, isTh } = useAppLocale();
+  const statusLabel = formatFeasibilityStatus(result, locale);
+  const boundsLabel = formatFeasibilityBounds(result, locale);
   const kind = result.bounds.kind;
+  const unitLabel = isTh ? "ชิ้น" : "units";
 
   // Proportional SVG number-line geometry using exact BigInt scaling
   const minBig = kind === "FINITE" || kind === "UNBOUNDED" ? BigInt(result.bounds.minimum) : 0n;
@@ -646,7 +692,7 @@ export function QuantityBoundsVisualizer({
     const ratio = Number((clamped * 10_000n) / domainMax) / 10_000;
     return 32 + ratio * 456;
   };
-  const formatExactQty = (v: bigint) => v.toLocaleString("th-TH");
+  const formatExactQty = (v: bigint) => v.toLocaleString(isTh ? "th-TH" : "en-US");
 
   return (
     <figure
@@ -656,7 +702,7 @@ export function QuantityBoundsVisualizer({
       <figcaption className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-[var(--px-ink)]">
         <span className="flex items-center gap-2">
           <span className="inline-block size-2.5 rounded-full bg-[var(--px-profit)]" />
-          ช่วงจำนวนขายที่เป็นไปได้ (Quantity Feasibility)
+          {isTh ? "ช่วงจำนวนขายที่เป็นไปได้ (Quantity Feasibility)" : "Feasible Sales Quantity Range"}
         </span>
         <span
           className={`rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold ${
@@ -672,12 +718,12 @@ export function QuantityBoundsVisualizer({
       </figcaption>
       <div
         role="img"
-        aria-label={`สถานะเป้าหมาย ${statusLabel}; ช่วงจำนวนที่เป็นไปได้: ${boundsLabel}`}
+        aria-label={isTh ? `สถานะเป้าหมาย ${statusLabel}; ช่วงจำนวนที่เป็นไปได้: ${boundsLabel}` : `Target status: ${statusLabel}; feasible quantity range: ${boundsLabel}`}
         className="mt-2"
       >
         <svg viewBox="0 0 520 68" className="h-16 w-full">
           <line x1="32" y1="30" x2="488" y2="30" stroke="var(--px-border-strong)" strokeWidth="4" strokeLinecap="round" />
-          <text x="32" y="54" fill="var(--px-muted)" fontSize="10" fontFamily="monospace">0 ชิ้น</text>
+          <text x="32" y="54" fill="var(--px-muted)" fontSize="10" fontFamily="monospace">0 {unitLabel}</text>
           {kind === "FINITE" && (
             <>
               <line
@@ -720,12 +766,12 @@ export function QuantityBoundsVisualizer({
         </svg>
         {kind === "FINITE" && (
           <div className="mt-1 grid min-w-0 grid-cols-1 gap-x-4 gap-y-1 font-mono text-xs tabular-nums text-[var(--px-muted)] sm:grid-cols-2">
-            <span className="min-w-0 break-all">ขั้นต่ำ: {formatExactQty(minBig)} ชิ้น</span>
-            <span className="min-w-0 break-all sm:text-right">ขั้นสูง: {formatExactQty(maxBig)} ชิ้น</span>
+            <span className="min-w-0 break-all">{isTh ? "ขั้นต่ำ" : "Min"}: {formatExactQty(minBig)} {unitLabel}</span>
+            <span className="min-w-0 break-all sm:text-right">{isTh ? "ขั้นสูง" : "Max"}: {formatExactQty(maxBig)} {unitLabel}</span>
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs tabular-nums text-[var(--px-muted)]">
-          <span>รูปแบบช่วง: {kind}</span>
+          <span>{isTh ? "รูปแบบช่วง" : "Interval kind"}: {kind}</span>
           <span className="font-semibold text-[var(--px-ink)]">{boundsLabel}</span>
         </div>
       </div>
@@ -740,12 +786,13 @@ export function PriceIntervalVisualizer({
   result: InversePricingResult;
   testId?: string;
 }) {
-  const statusLabel = formatInverseStatus(result);
-  const businessLabel = formatInverseInterval(result.businessPriceInterval);
-  const supportedLabel = formatInverseInterval(result.supportedPriceInterval);
+  const { locale, isTh } = useAppLocale();
+  const statusLabel = formatInverseStatus(result, locale);
+  const businessLabel = formatInverseInterval(result.businessPriceInterval, locale);
+  const supportedLabel = formatInverseInterval(result.supportedPriceInterval, locale);
   const requiredLabel =
     result.minimumRequiredUnitPriceSatang === null
-      ? "ยังระบุไม่ได้"
+      ? (isTh ? "ยังระบุไม่ได้" : "Not determinable")
       : formatSatangToThb(result.minimumRequiredUnitPriceSatang);
 
   // Proportional number-line scale across all known satang endpoints
@@ -776,7 +823,7 @@ export function PriceIntervalVisualizer({
       <figcaption className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-[var(--px-ink)]">
         <span className="flex items-center gap-2">
           <span className="inline-block size-2.5 rounded-full bg-[var(--px-inventory)]" />
-          ช่วงราคาตามเป้ากำไร (Business vs Supported Price Interval)
+          {isTh ? "ช่วงราคาตามเป้ากำไร (Business vs Supported Price Interval)" : "Target-Profit Price Interval (Business vs Supported)"}
         </span>
         <span
           className={`rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold ${
@@ -792,7 +839,9 @@ export function PriceIntervalVisualizer({
       </figcaption>
       <div
         role="img"
-        aria-label={`ช่วงราคาตามกรอบธุรกิจ: ${businessLabel}; ช่วงราคาที่ระบบรองรับ: ${supportedLabel}; ราคาขั้นต่ำจากเป้ากำไร: ${requiredLabel}`}
+        aria-label={isTh
+          ? `ช่วงราคาตามกรอบธุรกิจ: ${businessLabel}; ช่วงราคาที่ระบบรองรับ: ${supportedLabel}; ราคาขั้นต่ำจากเป้ากำไร: ${requiredLabel}`
+          : `Business price interval: ${businessLabel}; supported price interval: ${supportedLabel}; minimum required price from profit target: ${requiredLabel}`}
         className="space-y-3 text-xs"
       >
         <svg viewBox="0 0 520 82" className="h-20 w-full">
@@ -851,7 +900,7 @@ export function PriceIntervalVisualizer({
 
           <text x="28" y="77" fill="var(--px-muted)" fontSize="9.5" fontFamily="monospace">0 THB</text>
           <text x="492" y="77" textAnchor="end" fill="var(--px-muted)" fontSize="9.5" fontFamily="monospace">
-            {formatCompactThb(Number(domainMax) / 100)} THB
+            {formatCompactThb(Number(domainMax) / 100, locale)} THB
           </text>
         </svg>
 
@@ -859,24 +908,28 @@ export function PriceIntervalVisualizer({
           <div className="rounded-lg border border-[var(--px-border)] bg-[var(--px-canvas)] px-3 py-2">
             <span className="flex items-center gap-1.5 text-[11px] text-[var(--px-muted)]">
               <span className="inline-block size-2 rounded-full bg-[var(--px-revenue)]" />
-              กรอบราคาธุรกิจ ({result.businessPriceInterval.kind})
+              {isTh ? "กรอบราคาธุรกิจ" : "Business price bounds"} ({result.businessPriceInterval.kind})
             </span>
             <p className="mt-0.5 font-mono text-xs font-semibold tabular-nums text-[var(--px-ink)]">{businessLabel}</p>
           </div>
           <div className="rounded-lg border border-[var(--px-border)] bg-[var(--px-canvas)] px-3 py-2">
             <span className="flex items-center gap-1.5 text-[11px] text-[var(--px-muted)]">
               <span className="inline-block size-2 rounded-full bg-[var(--px-profit)]" />
-              แถบช่วงราคาระบบ ({result.supportedPriceInterval.kind})
+              {isTh ? "แถบช่วงราคาระบบ" : "Supported price interval"} ({result.supportedPriceInterval.kind})
             </span>
             <p className="mt-0.5 font-mono text-xs font-semibold tabular-nums text-[var(--px-ink)]">{supportedLabel}</p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--px-profit)]/30 bg-[var(--px-profit-surface)] px-3 py-2 font-mono text-[11px] tabular-nums">
-          <span className="text-[var(--px-profit-text)]">● ราคาขั้นต่ำจากเป้ากำไร: {requiredLabel}</span>
+          <span className="text-[var(--px-profit-text)]">
+            ● {isTh ? "ราคาขั้นต่ำจากเป้ากำไร" : "Minimum price for profit target"}: {requiredLabel}
+          </span>
           <span className="font-semibold text-[var(--px-profit-text)]">
-            แนะนำขั้นต่ำ:{" "}
-            {result.recommendedUnitPriceSatang === null ? "ไม่มีราคาที่ระบบแสดงได้" : formatSatangToThb(result.recommendedUnitPriceSatang)}
+            {isTh ? "แนะนำขั้นต่ำ" : "Recommended minimum"}:{" "}
+            {result.recommendedUnitPriceSatang === null
+              ? (isTh ? "ไม่มีราคาที่ระบบแสดงได้" : "No displayable price")
+              : formatSatangToThb(result.recommendedUnitPriceSatang)}
           </span>
         </div>
       </div>
@@ -893,6 +946,12 @@ export function SensitivityNumericChart({
   testId?: string;
   inspectorTestId?: string;
 }) {
+  const { locale, isTh } = useAppLocale();
+  const axisLabels = isTh ? AXIS_LABELS : AXIS_LABELS_EN;
+  const targetStatusLabels = isTh ? TARGET_STATUS_LABELS : TARGET_STATUS_LABELS_EN;
+  const unknownLabel = isTh ? "ไม่ทราบ" : "Unknown";
+  const notComputableLabel = isTh ? "คำนวณไม่ได้" : "Not computable";
+  const baselineSuffix = isTh ? " (ฐาน)" : " (Baseline)";
   const baselineIdx = Math.max(0, result.points.findIndex((point) => point.isBaseline));
   const [selectedIdx, setSelectedIdx] = useState(baselineIdx);
   const activeIdx = result.points.length > 0 && selectedIdx < result.points.length ? selectedIdx : baselineIdx;
@@ -936,7 +995,7 @@ export function SensitivityNumericChart({
     label: { formatter: "0 THB", color: "var(--px-muted)", position: "insideStartTop" },
   }];
   if (targetCoordinate !== null) {
-    const targetLabel = `เป้า ${formatSatangToThb(result.minimumGrossProfitSatang!)}`;
+    const targetLabel = `${isTh ? "เป้า" : "Target"} ${formatSatangToThb(result.minimumGrossProfitSatang!)}`;
     markLines.push({
       yAxis: targetCoordinate,
       name: targetLabel,
@@ -953,18 +1012,18 @@ export function SensitivityNumericChart({
         const index = tooltipDataIndex(params);
         const point = index === null ? undefined : result.points[index];
         return point
-          ? `${escapeTooltipText(formatAxisPoint(result.axis, point.axisValue))}<br/>กำไรขั้นต้น: <strong>${escapeTooltipText(point.result.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(point.result.grossProfitSatang))}</strong><br/>มาร์จิน: ${escapeTooltipText(point.result.grossMargin === null ? "คำนวณไม่ได้" : formatRatioPercent(point.result.grossMargin))} · ${TARGET_STATUS_LABELS[point.targetStatus]}`
+          ? `${escapeTooltipText(formatAxisPoint(result.axis, point.axisValue, locale))}<br/>${isTh ? "กำไรขั้นต้น" : "Gross profit"}: <strong>${escapeTooltipText(point.result.grossProfitSatang === null ? unknownLabel : formatSatangToThb(point.result.grossProfitSatang))}</strong><br/>${isTh ? "มาร์จิน" : "Margin"}: ${escapeTooltipText(point.result.grossMargin === null ? notComputableLabel : formatRatioPercent(point.result.grossMargin))} · ${targetStatusLabels[point.targetStatus]}`
           : "";
       },
     },
     xAxis: {
       type: "value",
-      name: xScale.axisName(result.axis === "SALES_QUANTITY" ? "ชิ้น" : "THB"),
+      name: xScale.axisName(result.axis === "SALES_QUANTITY" ? (isTh ? "ชิ้น" : "units") : "THB"),
       nameLocation: "middle",
       nameGap: 32,
       ...(xMin !== xMax ? { min: xMin, max: xMax } : {}),
       axisLine: { lineStyle: { color: "var(--px-border-strong)" } },
-      axisLabel: { color: "var(--px-muted)", formatter: (value) => formatChartNumber(Number(value)) },
+      axisLabel: { color: "var(--px-muted)", formatter: (value) => formatChartNumber(Number(value), locale) },
       splitLine: { lineStyle: { color: "var(--px-border)" } },
     },
     yAxis: {
@@ -974,11 +1033,11 @@ export function SensitivityNumericChart({
       nameGap: 56,
       ...(yMin !== yMax ? { min: yMin, max: yMax } : {}),
       axisLine: { lineStyle: { color: "var(--px-border-strong)" } },
-      axisLabel: { color: "var(--px-muted)", formatter: (value) => formatChartNumber(Number(value)) },
+      axisLabel: { color: "var(--px-muted)", formatter: (value) => formatChartNumber(Number(value), locale) },
       splitLine: { lineStyle: { color: "var(--px-border)" } },
     },
     series: [{
-      name: "กำไรขั้นต้น",
+      name: isTh ? "กำไรขั้นต้น" : "Gross profit",
       type: "line",
       data: chartPoints.map(({ x, y, point, tone }) => ({
         value: [x, y],
@@ -1012,17 +1071,19 @@ export function SensitivityNumericChart({
         <div>
           <figcaption className="flex items-center gap-2 text-sm font-semibold text-[var(--px-ink)]">
             <span className="inline-block size-2.5 rounded-full bg-[var(--px-ink)]" />
-            กราฟความอ่อนไหวของกำไรขั้นต้น ({AXIS_LABELS[result.axis]})
+            {isTh ? `กราฟความอ่อนไหวของกำไรขั้นต้น (${axisLabels[result.axis]})` : `Gross Profit Sensitivity (${axisLabels[result.axis]})`}
           </figcaption>
           <p className="mt-1 text-xs text-[var(--px-muted)]">
-            แกนแนวนอนแสดงระยะตามค่าตัวเลขจริง (numeric scale) · แกนแนวตั้ง: กำไรขั้นต้น (THB)
+            {isTh
+              ? "แกนแนวนอนแสดงระยะตามค่าตัวเลขจริง (numeric scale) · แกนแนวตั้ง: กำไรขั้นต้น (THB)"
+              : "Horizontal axis uses true numeric spacing (numeric scale) · Vertical axis: Gross Profit (THB)"}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--px-muted)]">
-          <span className="inline-flex items-center gap-1"><span className="inline-block size-2.5 rounded-full bg-[var(--px-profit)]" /> กำไรบวก</span>
-          <span className="inline-flex items-center gap-1"><span className="inline-block size-2.5 rounded-full bg-[var(--px-muted)]" /> กำไรศูนย์</span>
-          <span className="inline-flex items-center gap-1"><span className="inline-block size-2.5 rounded-full bg-[var(--px-negative)]" /> ขาดทุน</span>
-          <span className="inline-flex items-center gap-1"><span className="inline-block size-2.5 rounded-full bg-[var(--px-unknown-text)]" /> ไม่ทราบ</span>
+          <span className="inline-flex items-center gap-1"><span className="inline-block size-2.5 rounded-full bg-[var(--px-profit)]" /> {isTh ? "กำไรบวก" : "Positive profit"}</span>
+          <span className="inline-flex items-center gap-1"><span className="inline-block size-2.5 rounded-full bg-[var(--px-muted)]" /> {isTh ? "กำไรศูนย์" : "Zero profit"}</span>
+          <span className="inline-flex items-center gap-1"><span className="inline-block size-2.5 rounded-full bg-[var(--px-negative)]" /> {isTh ? "ขาดทุน" : "Loss"}</span>
+          <span className="inline-flex items-center gap-1"><span className="inline-block size-2.5 rounded-full bg-[var(--px-unknown-text)]" /> {unknownLabel}</span>
         </div>
       </div>
 
@@ -1031,12 +1092,16 @@ export function SensitivityNumericChart({
           <div data-testid="sensitivity-numeric-plot" data-chart-point-count={chartPoints.length} className="mt-3 h-60 min-w-0">
             <LazyEChartSurface
               option={option}
-              ariaLabel={`กราฟความอ่อนไหว ${result.points.length} จุด ตามแกนตัวเลขจริง ${AXIS_LABELS[result.axis]}`}
+              ariaLabel={isTh
+                ? `กราฟความอ่อนไหว ${result.points.length} จุด ตามแกนตัวเลขจริง ${axisLabels[result.axis]}`
+                : `Sensitivity chart with ${result.points.length} points on numeric axis ${axisLabels[result.axis]}`}
               className="h-full"
             />
           </div>
           <div className="mt-3">
-            <label htmlFor={`${testId}-point-select`} className="mr-2 text-xs font-medium text-[var(--px-text)]">จุดที่ตรวจสอบ</label>
+            <label htmlFor={`${testId}-point-select`} className="mr-2 text-xs font-medium text-[var(--px-text)]">
+              {isTh ? "จุดที่ตรวจสอบ" : "Inspected point"}
+            </label>
             <select
               id={`${testId}-point-select`}
               value={activeIdx}
@@ -1045,20 +1110,22 @@ export function SensitivityNumericChart({
             >
               {result.points.map((point, index) => (
                 <option key={`${String(point.axisValue)}-${index}`} value={index}>
-                  {formatAxisPoint(result.axis, point.axisValue)}{point.isBaseline ? " (ฐาน)" : ""} · {point.result.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(point.result.grossProfitSatang)} · {TARGET_STATUS_LABELS[point.targetStatus]}
+                  {formatAxisPoint(result.axis, point.axisValue, locale)}{point.isBaseline ? baselineSuffix : ""} · {point.result.grossProfitSatang === null ? unknownLabel : formatSatangToThb(point.result.grossProfitSatang)} · {targetStatusLabels[point.targetStatus]}
                 </option>
               ))}
             </select>
           </div>
           <div data-testid="sensitivity-points-readout" className="mt-3 overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <caption className="sr-only">ค่าทุกจุดที่แสดงในกราฟความอ่อนไหว</caption>
+              <caption className="sr-only">
+                {isTh ? "ค่าทุกจุดที่แสดงในกราฟความอ่อนไหว" : "All points shown in the sensitivity chart"}
+              </caption>
               <thead>
                 <tr className="border-b border-[var(--px-border)] text-[var(--px-muted)]">
-                  <th scope="col" className="py-1.5 pr-3">{AXIS_LABELS[result.axis]}</th>
-                  <th scope="col" className="px-2 py-1.5 text-right">กำไรขั้นต้น</th>
-                  <th scope="col" className="px-2 py-1.5 text-right">มาร์จิน</th>
-                  <th scope="col" className="pl-2 py-1.5 text-right">สถานะเป้า</th>
+                  <th scope="col" className="py-1.5 pr-3">{axisLabels[result.axis]}</th>
+                  <th scope="col" className="px-2 py-1.5 text-right">{isTh ? "กำไรขั้นต้น" : "Gross profit"}</th>
+                  <th scope="col" className="px-2 py-1.5 text-right">{isTh ? "มาร์จิน" : "Margin"}</th>
+                  <th scope="col" className="pl-2 py-1.5 text-right">{isTh ? "สถานะเป้า" : "Target status"}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1074,15 +1141,15 @@ export function SensitivityNumericChart({
                     data-chart-y={y ?? "unknown"}
                   >
                     <th scope="row" className="whitespace-nowrap py-1.5 pr-3 font-medium text-[var(--px-text)]">
-                      {formatAxisPoint(result.axis, point.axisValue)}{point.isBaseline ? " (ฐาน)" : ""}
+                      {formatAxisPoint(result.axis, point.axisValue, locale)}{point.isBaseline ? baselineSuffix : ""}
                     </th>
                     <td className={`whitespace-nowrap px-2 py-1.5 text-right font-mono tabular-nums ${FINANCIAL_TONE_TEXT[tone]}`}>
-                      {point.result.grossProfitSatang === null ? "ไม่ทราบ" : formatSatangToThb(point.result.grossProfitSatang)}
+                      {point.result.grossProfitSatang === null ? unknownLabel : formatSatangToThb(point.result.grossProfitSatang)}
                     </td>
                     <td className="whitespace-nowrap px-2 py-1.5 text-right font-mono tabular-nums text-[var(--px-muted)]">
-                      {point.result.grossMargin === null ? "คำนวณไม่ได้" : formatRatioPercent(point.result.grossMargin)}
+                      {point.result.grossMargin === null ? notComputableLabel : formatRatioPercent(point.result.grossMargin)}
                     </td>
-                    <td className="whitespace-nowrap pl-2 py-1.5 text-right text-[var(--px-muted)]">{TARGET_STATUS_LABELS[point.targetStatus]}</td>
+                    <td className="whitespace-nowrap pl-2 py-1.5 text-right text-[var(--px-muted)]">{targetStatusLabels[point.targetStatus]}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1090,7 +1157,9 @@ export function SensitivityNumericChart({
           </div>
         </>
       ) : (
-        <p className="mt-3 text-xs text-[var(--px-muted)]">ไม่มีจุดความอ่อนไหวสำหรับแสดงกราฟ</p>
+        <p className="mt-3 text-xs text-[var(--px-muted)]">
+          {isTh ? "ไม่มีจุดความอ่อนไหวสำหรับแสดงกราฟ" : "No sensitivity points to display"}
+        </p>
       )}
 
       {activePoint && (
@@ -1100,19 +1169,19 @@ export function SensitivityNumericChart({
           className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--px-border)] bg-[var(--px-canvas)] px-3.5 py-2.5 text-xs"
         >
           <span className="font-semibold text-[var(--px-ink)]">
-            {formatAxisPoint(result.axis, activePoint.axisValue)}
-            {activePoint.isBaseline ? " (ฐาน)" : ""}
+            {formatAxisPoint(result.axis, activePoint.axisValue, locale)}
+            {activePoint.isBaseline ? baselineSuffix : ""}
           </span>
           <span
             data-profit-sign={activeGpTone}
             className={`font-mono font-semibold tabular-nums ${FINANCIAL_TONE_TEXT[activeGpTone]}`}
           >
-            กำไรขั้นต้น:{" "}
-            {activePoint.result.grossProfitSatang !== null ? formatSatangToThb(activePoint.result.grossProfitSatang) : "ไม่ทราบ"}
+            {isTh ? "กำไรขั้นต้น" : "Gross profit"}:{" "}
+            {activePoint.result.grossProfitSatang !== null ? formatSatangToThb(activePoint.result.grossProfitSatang) : unknownLabel}
           </span>
           <span className="font-mono tabular-nums text-[var(--px-muted)]">
-            มาร์จิน: {activePoint.result.grossMargin !== null ? formatRatioPercent(activePoint.result.grossMargin) : "คำนวณไม่ได้"} ·{" "}
-            {TARGET_STATUS_LABELS[activePoint.targetStatus]}
+            {isTh ? "มาร์จิน" : "Margin"}: {activePoint.result.grossMargin !== null ? formatRatioPercent(activePoint.result.grossMargin) : notComputableLabel} ·{" "}
+            {targetStatusLabels[activePoint.targetStatus]}
           </span>
         </div>
       )}

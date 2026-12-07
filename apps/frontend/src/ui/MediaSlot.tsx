@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useAppLocale } from "../lib/app-locale";
 
 export type MediaSlotLabel =
   | "HERO MOTION VIDEO"
@@ -48,6 +49,7 @@ export function MediaSlot({
   className = "",
   children,
 }: MediaSlotProps) {
+  const { isTh } = useAppLocale();
   const [failedVideoSrc, setFailedVideoSrc] = useState<string | null>(null);
   const [failedImageSrc, setFailedImageSrc] = useState<string | null>(null);
   const [failedPosterSrc, setFailedPosterSrc] = useState<string | null>(null);
@@ -148,7 +150,7 @@ export function MediaSlot({
           />
           <button
             type="button"
-            aria-label={isPlaying ? "หยุดวิดีโอชั่วคราว" : "เล่นวิดีโอ"}
+            aria-label={isPlaying ? (isTh ? "หยุดวิดีโอชั่วคราว" : "Pause video") : (isTh ? "เล่นวิดีโอ" : "Play video")}
             onClick={() => {
               const video = videoRef.current;
               if (!video) return;

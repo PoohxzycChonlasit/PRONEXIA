@@ -552,3 +552,16 @@ The owner authorized a bounded correction of cross-route visual consistency, sha
 | `git diff --check` | Exit 0; Git reported only line-ending normalization advisories for CRLF-configured files. |
 
 **Independent review: PASS.** The reviewer assessed the source/test candidate against the active canonical requirements and verification record, examined the accessibility and runner repairs, and inspected the settled 390px chart captures. It relied on recorded verification receipts and did not rerun tests or touch services, databases or Git. Implementation commit `ef96365e8e72895e683c2bb49dfccb9387f141b3` was pushed to `checkpoint/pronexia-current`, and live remote readback matched. Final local and remote branch identity is confirmed from Git refs. The owner walkthrough services remain loopback-bound on 3000/3001; temporary candidate port 3002 is stopped. The unrelated/pre-existing `apps/frontend/next-env.d.ts` modification, generated Prisma output, local media/build artifacts, `apps/frontend/AGENTS.md`, and planning document remain outside the mission stage set and must be preserved. Owner visual acceptance, merge and deployment remain separate.
+
+
+## 19. Final Local MVP Closure (PRONEXIA-FINAL-CHECKPOINT-001, 2026-12-07)
+
+Consolidates and preserves the owner-accepted frontend experience on `checkpoint/pronexia-current` above published base `d1ac4f16f8b658b4533cf7206285a6049e899ff9`:
+- **PRONEXIA-FINAL-UI-CLEANUP-001:** Balanced 3-column desktop header (`>= 900px`), standardized `36px` pill controls, removed standalone Hero footer and H02 pause buttons.
+- **PRONEXIA-FINAL-MEDIA-INTEGRATION-001:** Integrated owner-approved Google Flow H01 studio video (`hero-studio.mp4`, `1920×1080`, `7.92s`, 0 audio, `2,089,487` B), derived poster (`hero-studio-poster.webp`, `40,936` B), and ChatGPT Image Generation H05 workflow illustration (`workflow-studio.webp`, `1536×1024`, `59,996` B) while preserving previously tracked Pexels files.
+- **PRONEXIA-FINAL-CONTROLS-001:** Replaced native `<select>` theme dropdown everywhere with shared icon-only segmented control (Sun/Moon/Monitor), relocated unified accessible motion control (`home-motion-toggle`) to Home `<footer>` (resolving WCAG 2.2.2), and completed TH/EN localization across Home and all Workspace routes via shared `useAppLocale()` (`pronexia.locale`).
+
+### Final DB-Free Verification & Review
+- `npm run lint` (exit 0, 0 errors/0 warnings), `npm run typecheck` (exit 0), `npm test` (145 passed, 23 DB-conditional skipped), `npm run test:gateway` (105 passed), `npm run build:frontend` (exit 0), `npm run test:e2e` (**52/52 passed** DB-free canonical suite).
+- Independent read-only review of the complete candidate, media provenance, and canonical docs returned **PASS**.
+- **Remaining gates:** DB-backed E2E (`test:e2e:db`), hosted/TLS security qualification, `main` merge, deployment, and real-world business validation remain separate.

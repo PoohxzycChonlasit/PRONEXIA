@@ -10,8 +10,8 @@ import { HomeFinancialValue } from "./home-financial-value";
 import { HomeStudioComparisonVisual } from "./home-studio-comparison-visual";
 import styles from "./home-hero.module.css";
 
-const HERO_VIDEO_SRC = "/media/home/hero-refraction.mp4";
-const HERO_POSTER_SRC = "/media/home/hero-refraction-poster.webp";
+const HERO_VIDEO_SRC = "/media/home/hero-studio.mp4";
+const HERO_POSTER_SRC = "/media/home/hero-studio-poster.webp";
 
 export function HomeHero() {
   const sectionRef = useRef<HTMLElement | null>(null);
@@ -20,7 +20,6 @@ export function HomeHero() {
   const demoTriggerRef = useRef<HTMLButtonElement | null>(null);
   const idleTimerRef = useRef<number | null>(null);
   const [isOffscreen, setIsOffscreen] = useState(false);
-  const [manualPaused, setManualPaused] = useState(false);
   const [videoPlaying, setVideoPlaying] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
   const [posterFailed, setPosterFailed] = useState(false);
@@ -31,7 +30,7 @@ export function HomeHero() {
   const { effectiveReduced } = useHomeMotion();
 
   const ambientVisible = !effectiveReduced && !isOffscreen;
-  const shouldPlayVideo = !videoFailed && !effectiveReduced && !isOffscreen && !manualPaused;
+  const shouldPlayVideo = !videoFailed && !effectiveReduced && !isOffscreen;
   const heroMediaState = !videoFailed ? "video" : !posterFailed ? "poster" : "css-fallback";
 
   const closeDemo = () => {
@@ -286,32 +285,6 @@ export function HomeHero() {
 
           <div className={styles.heroFooterBar} data-testid="home-hero-footer-bar">
             <span className={styles.syntheticNote}>{t.hero.syntheticNote}</span>
-            {!videoFailed && (
-              <button
-                type="button"
-                data-testid="home-hero-video-toggle"
-                aria-pressed={manualPaused}
-                aria-label={
-                  manualPaused
-                    ? locale === "th"
-                      ? "เล่นวิดีโอพื้นหลัง"
-                      : "Play background video"
-                    : locale === "th"
-                      ? "หยุดวิดีโอพื้นหลังชั่วคราว"
-                      : "Pause background video"
-                }
-                onClick={() => setManualPaused((prev) => !prev)}
-                className={styles.videoToggleBtn}
-              >
-                {manualPaused
-                  ? locale === "th"
-                    ? "เล่นพื้นหลัง"
-                    : "Play backdrop"
-                  : locale === "th"
-                    ? "หยุดพื้นหลัง"
-                    : "Pause backdrop"}
-              </button>
-            )}
           </div>
         </div>
       </section>

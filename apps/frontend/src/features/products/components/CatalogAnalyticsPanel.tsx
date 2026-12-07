@@ -6,6 +6,7 @@ import { LazyEChartSurface } from "../../../components/charts/LazyEChartSurface"
 import type { PronexiaEChartsOption } from "../../../components/charts/EChartSurface";
 import { createBigIntCoordinateScale } from "../../../components/charts/bigint-coordinate-scale";
 import { formatRatioPercent, formatSatangToThb } from "../../../lib/format";
+import { useAppLocale } from "../../../lib/app-locale";
 
 export interface CatalogAnalyticsPanelProps {
   items: ProductRecord[];
@@ -60,6 +61,7 @@ export function CatalogAnalyticsPanel({
   search,
   statusFilter,
 }: CatalogAnalyticsPanelProps) {
+  const { isTh } = useAppLocale();
   const totalCount = items.length;
   const knownCostItems = items.filter((product) => product.unitCostSatang !== null);
   const unknownCostCount = totalCount - knownCostItems.length;
@@ -73,7 +75,7 @@ export function CatalogAnalyticsPanel({
   // Category breakdown (current page)
   const categoryMap = new Map<string, number>();
   for (const item of items) {
-    const category = item.category?.trim() || "ไม่ระบุหมวดหมู่";
+    const category = item.category?.trim() || (isTh ? "ไม่ระบุหมวดหมู่" : "Uncategorized");
     categoryMap.set(category, (categoryMap.get(category) ?? 0) + 1);
   }
   const categories = Array.from(categoryMap.entries())
@@ -124,7 +126,7 @@ export function CatalogAnalyticsPanel({
     },
     xAxis: {
       type: "value",
-      name: "รายการ",
+      name: isTh ? "รายการ" : "Items",
       nameLocation: "middle",
       nameGap: 22,
       min: 0,
@@ -152,8 +154,8 @@ export function CatalogAnalyticsPanel({
       trigger: "item",
       formatter: (params) => {
         const index = tooltipDataIndex(params);
-        if (index === 0) return `ทราบต้นทุน<br/><strong>${knownCostItems.length} รายการ</strong>`;
-        if (index === 1) return `ไม่ทราบต้นทุน (null)<br/><strong>${unknownCostCount} รายการ</strong>`;
+        if (index === 0) return isTh ? `ทราบต้นทุน<br/><strong>${knownCostItems.length} รายการ</strong>` : `Known cost<br/><strong>${knownCostItems.length} items</strong>`;
+        if (index === 1) return isTh ? `ไม่ทราบต้นทุน (null)<br/><strong>${unknownCostCount} รายการ</strong>` : `Unknown cost (null)<br/><strong>${unknownCostCount} items</strong>`;
         return "";
       },
     },
@@ -164,8 +166,8 @@ export function CatalogAnalyticsPanel({
       label: { show: false },
       labelLine: { show: false },
       data: [
-        { name: "ทราบต้นทุน", value: knownCostItems.length, itemStyle: { color: "var(--px-profit)" } },
-        { name: "ไม่ทราบต้นทุน (null)", value: unknownCostCount, itemStyle: { color: "var(--px-unknown-text)" } },
+        { name: isTh ? "ทราบต้นทุน" : "Known cost", value: knownCostItems.length, itemStyle: { color: "var(--px-profit)" } },
+        { name: isTh ? "ไม่ทราบต้นทุน (null)" : "Unknown cost (null)", value: unknownCostCount, itemStyle: { color: "var(--px-unknown-text)" } },
       ],
     }],
   };
@@ -177,7 +179,9 @@ export function CatalogAnalyticsPanel({
         const index = tooltipDataIndex(params);
         const product = index === null ? undefined : items[index];
         return product
-          ? `${escapeTooltipText(product.sku)} · ${escapeTooltipText(product.name)}<br/>ราคา: <strong>${formatSatangToThb(product.unitPriceSatang)}</strong><br/>ต้นทุน: ${product.unitCostSatang === null ? "ไม่ทราบ" : formatSatangToThb(product.unitCostSatang)}`
+          ? isTh
+            ? `${escapeTooltipText(product.sku)} · ${escapeTooltipText(product.name)}<br/>ราคา: <strong>${formatSatangToThb(product.unitPriceSatang)}</strong><br/>ต้นทุน: ${product.unitCostSatang === null ? "ไม่ทราบ" : formatSatangToThb(product.unitCostSatang)}`
+            : `${escapeTooltipText(product.sku)} · ${escapeTooltipText(product.name)}<br/>Price: <strong>${formatSatangToThb(product.unitPriceSatang)}</strong><br/>Cost: ${product.unitCostSatang === null ? "Unknown" : formatSatangToThb(product.unitCostSatang)}`
           : "";
       },
     },
@@ -218,13 +222,15 @@ export function CatalogAnalyticsPanel({
         const index = tooltipDataIndex(params);
         const pair = index === null ? undefined : scatterPairs[index];
         return pair
-          ? `${escapeTooltipText(pair.product.sku)} · ${escapeTooltipText(pair.product.name)}<br/>ราคา: <strong>${formatSatangToThb(pair.price.toString())}</strong><br/>ต้นทุน: ${formatSatangToThb(pair.cost.toString())}<br/>กำไรต่อหน่วย: ${formatSatangToThb(pair.unitProfit.toString())}<br/>มาร์จินต่อหน่วย: ${pair.unitMargin ? escapeTooltipText(formatRatioPercent(pair.unitMargin)) : "คำนวณไม่ได้ (ราคาเป็น 0)"}`
+          ? isTh
+            ? `${escapeTooltipText(pair.product.sku)} · ${escapeTooltipText(pair.product.name)}<br/>ราคา: <strong>${formatSatangToThb(pair.price.toString())}</strong><br/>ต้นทุน: ${formatSatangToThb(pair.cost.toString())}<br/>กำไรต่อหน่วย: ${formatSatangToThb(pair.unitProfit.toString())}<br/>มาร์จินต่อหน่วย: ${pair.unitMargin ? escapeTooltipText(formatRatioPercent(pair.unitMargin)) : "คำนวณไม่ได้ (ราคาเป็น 0)"}`
+            : `${escapeTooltipText(pair.product.sku)} · ${escapeTooltipText(pair.product.name)}<br/>Price: <strong>${formatSatangToThb(pair.price.toString())}</strong><br/>Cost: ${formatSatangToThb(pair.cost.toString())}<br/>Unit profit: ${formatSatangToThb(pair.unitProfit.toString())}<br/>Unit margin: ${pair.unitMargin ? escapeTooltipText(formatRatioPercent(pair.unitMargin)) : "N/A (price is 0)"}`
           : "";
       },
     },
     xAxis: {
       type: "value",
-      name: scatterScale.axisName("ต้นทุนต่อชิ้น (THB)"),
+      name: scatterScale.axisName(isTh ? "ต้นทุนต่อชิ้น (THB)" : "Unit Cost (THB)"),
       nameLocation: "middle",
       nameGap: 30,
       min: 0,
@@ -235,7 +241,7 @@ export function CatalogAnalyticsPanel({
     },
     yAxis: {
       type: "value",
-      name: scatterScale.axisName("ราคาขาย (THB)"),
+      name: scatterScale.axisName(isTh ? "ราคาขาย (THB)" : "Selling Price (THB)"),
       nameLocation: "middle",
       nameGap: 42,
       min: 0,
@@ -264,7 +270,7 @@ export function CatalogAnalyticsPanel({
         silent: true,
         symbol: ["none", "none"],
         lineStyle: { color: "var(--px-active-text)", type: "dashed", opacity: 0.8 },
-        label: { formatter: "ราคา = ต้นทุน", color: "var(--px-active-text)" },
+        label: { formatter: isTh ? "ราคา = ต้นทุน" : "Price = Cost", color: "var(--px-active-text)" },
         data: [[{ coord: [0, 0] }, { coord: [axisMaxCoordinate, axisMaxCoordinate] }]],
       },
     }],
@@ -273,26 +279,39 @@ export function CatalogAnalyticsPanel({
   return (
     <section
       data-testid="products-catalog-analytics"
-      aria-label="วิเคราะห์แคตตาล็อกหน้าปัจจุบัน"
+      aria-label={isTh ? "วิเคราะห์แคตตาล็อกหน้าปัจจุบัน" : "Current page catalog analytics"}
       className="rounded-2xl border border-[var(--px-border)] bg-[linear-gradient(180deg,var(--px-surface)_0%,var(--px-canvas)_100%)] p-4 sm:p-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--px-border)] pb-3">
         <div>
           <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--px-ink)]">
             <span className="inline-block size-2.5 rounded-full bg-[var(--px-active-fill)] shadow-[0_0_8px_var(--px-active-fill)]" />
-            Catalog Analytics — หน้าปัจจุบัน (หน้า {pageNumber})
+            {isTh ? `Catalog Analytics — หน้าปัจจุบัน (หน้า ${pageNumber})` : `Catalog Analytics — Current Page (Page ${pageNumber})`}
           </h2>
           <p className="mt-0.5 text-xs text-[var(--px-muted)]" data-testid="catalog-analytics-scope">
-            ขอบเขตข้อมูล: แสดง {totalCount} รายการในหน้านี้ · ทราบต้นทุน {knownCostItems.length}/{totalCount} รายการ
-            {knownZeroCostCount > 0 ? ` (ต้นทุนศูนย์ที่ทราบค่า ${knownZeroCostCount} รายการ)` : ""}
-            {search.trim() ? ` · ค้นหา “${search.trim()}”` : ""} · สถานะ: {statusFilter} ·
-            ตัวเลขต่อหน่วยเชิงพรรณนาเท่านั้น ไม่ใช่รายได้หรือกำไรที่เกิดขึ้นจริง และไม่แทนข้อมูลทั้งแคตตาล็อก
+            {isTh ? (
+              <>
+                ขอบเขตข้อมูล: แสดง {totalCount} รายการในหน้านี้ · ทราบต้นทุน {knownCostItems.length}/{totalCount} รายการ
+                {knownZeroCostCount > 0 ? ` (ต้นทุนศูนย์ที่ทราบค่า ${knownZeroCostCount} รายการ)` : ""}
+                {search.trim() ? ` · ค้นหา “${search.trim()}”` : ""} · สถานะ: {statusFilter} ·
+                ตัวเลขต่อหน่วยเชิงพรรณนาเท่านั้น ไม่ใช่รายได้หรือกำไรที่เกิดขึ้นจริง และไม่แทนข้อมูลทั้งแคตตาล็อก
+              </>
+            ) : (
+              <>
+                Scope: Showing {totalCount} items on this page · Known cost {knownCostItems.length}/{totalCount} items
+                {knownZeroCostCount > 0 ? ` (${knownZeroCostCount} known zero-cost items)` : ""}
+                {search.trim() ? ` · Search “${search.trim()}”` : ""} · Status: {statusFilter} ·
+                Descriptive per-unit figures only; not realized revenue or profit, and not representative of the entire catalog.
+              </>
+            )}
           </p>
         </div>
       </div>
 
       {totalCount === 0 ? (
-        <p className="mt-3 text-xs text-[var(--px-muted)]">ไม่มีสินค้าในหน้าปัจจุบันสำหรับแสดงการวิเคราะห์</p>
+        <p className="mt-3 text-xs text-[var(--px-muted)]">
+          {isTh ? "ไม่มีสินค้าในหน้าปัจจุบันสำหรับแสดงการวิเคราะห์" : "No products on the current page to analyze"}
+        </p>
       ) : (
         <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_1.35fr]">
           <div className="flex min-w-0 flex-col gap-3.5">
@@ -303,22 +322,26 @@ export function CatalogAnalyticsPanel({
               <div data-testid="catalog-completeness-plot" data-chart-point-count="2" className="size-14 shrink-0">
                 <LazyEChartSurface
                   option={completenessOption}
-                  ariaLabel={`ความครบถ้วนของต้นทุน: ทราบ ${knownCostItems.length} รายการ (${completenessPct}%), ไม่ทราบ ${unknownCostCount} รายการ`}
+                  ariaLabel={
+                    isTh
+                      ? `ความครบถ้วนของต้นทุน: ทราบ ${knownCostItems.length} รายการ (${completenessPct}%), ไม่ทราบ ${unknownCostCount} รายการ`
+                      : `Cost completeness: ${knownCostItems.length} known (${completenessPct}%), ${unknownCostCount} unknown`
+                  }
                   className="h-full"
                 />
               </div>
               <div className="min-w-0 flex-1">
                 <figcaption className="text-xs font-semibold text-[var(--px-ink)]">
-                  ความครบถ้วนของต้นทุน (n = {totalCount})
+                  {isTh ? `ความครบถ้วนของต้นทุน (n = ${totalCount})` : `Cost Completeness (n = ${totalCount})`}
                 </figcaption>
                 <div className="mt-2 flex flex-wrap gap-3 text-xs">
                   <span className="inline-flex items-center gap-1.5 font-mono text-[var(--px-profit-text)]">
                     <span className="inline-block size-2 rounded-full bg-[var(--px-profit)]" />
-                    ทราบต้นทุน {knownCostItems.length}
+                    {isTh ? `ทราบต้นทุน ${knownCostItems.length}` : `Known cost ${knownCostItems.length}`}
                   </span>
                   <span className="inline-flex items-center gap-1.5 font-mono text-[var(--px-unknown-text)]">
                     <span className="inline-block size-2 rounded-full bg-[var(--px-unknown-text)]" />
-                    ไม่ทราบ (null) {unknownCostCount}
+                    {isTh ? `ไม่ทราบ (null) ${unknownCostCount}` : `Unknown (null) ${unknownCostCount}`}
                   </span>
                 </div>
               </div>
@@ -329,19 +352,32 @@ export function CatalogAnalyticsPanel({
               className="rounded-xl border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-3.5"
             >
               <figcaption className="mb-2.5 flex items-center justify-between text-xs font-semibold text-[var(--px-ink)]">
-                <span>แบ่งประเภทตามหมวดหมู่ (หน้าปัจจุบัน)</span>
-                <span className="font-mono text-[11px] text-[var(--px-muted)]">{categories.length} หมวด</span>
+                <span>{isTh ? "แบ่งประเภทตามหมวดหมู่ (หน้าปัจจุบัน)" : "Category Breakdown (Current Page)"}</span>
+                <span className="font-mono text-[11px] text-[var(--px-muted)]">
+                  {isTh ? `${categories.length} หมวด` : `${categories.length} categories`}
+                </span>
               </figcaption>
               <div data-testid="catalog-category-breakdown-plot" data-chart-point-count={categories.length} className="h-36 min-w-0">
                 <LazyEChartSurface
                   option={categoryOption}
-                  ariaLabel={`จำนวนสินค้าตามหมวดหมู่ ${categories.map(({ name, count }) => `${name} ${count}`).join(", ")}`}
+                  ariaLabel={
+                    isTh
+                      ? `จำนวนสินค้าตามหมวดหมู่ ${categories.map(({ name, count }) => `${name} ${count}`).join(", ")}`
+                      : `Product count by category ${categories.map(({ name, count }) => `${name} ${count}`).join(", ")}`
+                  }
                   className="h-full"
                 />
               </div>
               <table className="mt-1 w-full text-xs">
-                <caption className="sr-only">จำนวนและสัดส่วนของหมวดหมู่ที่แสดงในกราฟ</caption>
-                <thead className="sr-only"><tr><th scope="col">หมวดหมู่</th><th scope="col">รายการ</th></tr></thead>
+                <caption className="sr-only">
+                  {isTh ? "จำนวนและสัดส่วนของหมวดหมู่ที่แสดงในกราฟ" : "Counts and shares of categories shown in the chart"}
+                </caption>
+                <thead className="sr-only">
+                  <tr>
+                    <th scope="col">{isTh ? "หมวดหมู่" : "Category"}</th>
+                    <th scope="col">{isTh ? "รายการ" : "Items"}</th>
+                  </tr>
+                </thead>
                 <tbody>
                   {categories.map((category) => {
                     const percentage = Math.round((category.count / totalCount) * 100);
@@ -364,26 +400,39 @@ export function CatalogAnalyticsPanel({
               className="rounded-xl border border-[var(--px-border)] bg-[var(--px-surface-raised)] p-3.5"
             >
               <figcaption className="flex items-center justify-between text-xs font-semibold text-[var(--px-ink)]">
-                <span>การกระจายราคาขาย (THB, n = {totalCount})</span>
+                <span>{isTh ? `การกระจายราคาขาย (THB, n = ${totalCount})` : `Selling Price Distribution (THB, n = ${totalCount})`}</span>
                 <span className="rounded-full bg-[var(--px-revenue)]/15 px-2 py-0.5 font-mono text-[10px] text-[var(--px-revenue-text)]">Dot plot</span>
               </figcaption>
               <div data-testid="catalog-price-distribution-plot" data-chart-point-count={items.length} className="mt-2 h-16 min-w-0">
                 <LazyEChartSurface
                   option={priceDistributionOption}
-                  ariaLabel={`การกระจายราคาขายหน้าปัจจุบัน ${totalCount} รายการ ตั้งแต่ ${formatSatangToThb(minPrice.toString())} ถึง ${formatSatangToThb(maxPrice.toString())}`}
+                  ariaLabel={
+                    isTh
+                      ? `การกระจายราคาขายหน้าปัจจุบัน ${totalCount} รายการ ตั้งแต่ ${formatSatangToThb(minPrice.toString())} ถึง ${formatSatangToThb(maxPrice.toString())}`
+                      : `Selling price distribution on current page for ${totalCount} items from ${formatSatangToThb(minPrice.toString())} to ${formatSatangToThb(maxPrice.toString())}`
+                  }
                   className="h-full"
                 />
               </div>
               <div className="flex justify-between font-mono text-[11px] tabular-nums text-[var(--px-muted)]">
-                <span>ต่ำสุด {formatSatangToThb(minPrice.toString())}</span>
-                <span>สูงสุด {formatSatangToThb(maxPrice.toString())}</span>
+                <span>{isTh ? `ต่ำสุด ${formatSatangToThb(minPrice.toString())}` : `Min ${formatSatangToThb(minPrice.toString())}`}</span>
+                <span>{isTh ? `สูงสุด ${formatSatangToThb(maxPrice.toString())}` : `Max ${formatSatangToThb(maxPrice.toString())}`}</span>
               </div>
               <details data-testid="catalog-price-readout" className="mt-1 text-xs">
-                <summary className="cursor-pointer rounded-sm text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]">ดูค่าราคาทุกรายการ ({items.length})</summary>
+                <summary className="cursor-pointer rounded-sm text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]">
+                  {isTh ? `ดูค่าราคาทุกรายการ (${items.length})` : `View all prices (${items.length})`}
+                </summary>
                 <div className="mt-2 max-h-48 overflow-auto">
                   <table className="w-full text-left">
-                    <caption className="sr-only">ราคาต่อหน่วยที่แสดงในกราฟการกระจายราคา</caption>
-                    <thead><tr className="border-b border-[var(--px-border)] text-[var(--px-muted)]"><th scope="col" className="py-1">สินค้า</th><th scope="col" className="py-1 text-right">ราคา</th></tr></thead>
+                    <caption className="sr-only">
+                      {isTh ? "ราคาต่อหน่วยที่แสดงในกราฟการกระจายราคา" : "Unit prices shown in the price distribution chart"}
+                    </caption>
+                    <thead>
+                      <tr className="border-b border-[var(--px-border)] text-[var(--px-muted)]">
+                        <th scope="col" className="py-1">{isTh ? "สินค้า" : "Product"}</th>
+                        <th scope="col" className="py-1 text-right">{isTh ? "ราคา" : "Price"}</th>
+                      </tr>
+                    </thead>
                     <tbody>
                       {items.map((product, index) => (
                         <tr key={product.id} data-testid="catalog-price-readout-row" data-price-satang={product.unitPriceSatang} data-chart-coordinate={priceCoordinates[index]}>
@@ -405,25 +454,35 @@ export function CatalogAnalyticsPanel({
             <figcaption className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[var(--px-ink)]">
               <span className="flex items-center gap-2">
                 <span className="inline-block size-2.5 rounded-full bg-[var(--px-profit)]" />
-                แผนภาพราคาขาย vs ต้นทุน (n = {scatterPairs.length})
+                {isTh ? `แผนภาพราคาขาย vs ต้นทุน (n = ${scatterPairs.length})` : `Selling Price vs Unit Cost (n = ${scatterPairs.length})`}
               </span>
-              <span className="rounded-full bg-[var(--px-cost)]/15 px-2 py-0.5 font-mono text-[10px] text-[var(--px-cost-text)]">เฉพาะสินค้าที่ทราบต้นทุน</span>
+              <span className="rounded-full bg-[var(--px-cost)]/15 px-2 py-0.5 font-mono text-[10px] text-[var(--px-cost-text)]">
+                {isTh ? "เฉพาะสินค้าที่ทราบต้นทุน" : "Known-cost products only"}
+              </span>
             </figcaption>
             {scatterPairs.length === 0 ? (
               <p className="my-8 text-center text-xs text-[var(--px-muted)]">
-                ไม่มีสินค้าที่ทราบต้นทุนในหน้านี้ (ไม่วางสินค้าที่ไม่ทราบต้นทุนไว้ที่ศูนย์)
+                {isTh
+                  ? "ไม่มีสินค้าที่ทราบต้นทุนในหน้านี้ (ไม่วางสินค้าที่ไม่ทราบต้นทุนไว้ที่ศูนย์)"
+                  : "No products with known cost on this page (unknown-cost products are not plotted at zero)"}
               </p>
             ) : (
               <>
                 <div data-testid="catalog-price-cost-scatter-plot" data-chart-point-count={scatterPairs.length} className="mt-2 h-60 min-w-0">
                   <LazyEChartSurface
                     option={scatterOption}
-                    ariaLabel={`แผนภาพกระจายราคาขายเทียบต้นทุน ${scatterPairs.length} รายการที่ทราบต้นทุนในหน้าปัจจุบัน พร้อมเส้นอ้างอิงราคาเท่ากับต้นทุน`}
+                    ariaLabel={
+                      isTh
+                        ? `แผนภาพกระจายราคาขายเทียบต้นทุน ${scatterPairs.length} รายการที่ทราบต้นทุนในหน้าปัจจุบัน พร้อมเส้นอ้างอิงราคาเท่ากับต้นทุน`
+                        : `Selling price vs unit cost scatter plot for ${scatterPairs.length} known-cost items on the current page with price equals cost reference line`
+                    }
                     className="h-full"
                   />
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                  <label htmlFor="catalog-scatter-product" className="font-medium text-[var(--px-text)]">เลือกสินค้าที่ตรวจสอบ</label>
+                  <label htmlFor="catalog-scatter-product" className="font-medium text-[var(--px-text)]">
+                    {isTh ? "เลือกสินค้าที่ตรวจสอบ" : "Inspect product"}
+                  </label>
                   <select
                     id="catalog-scatter-product"
                     value={activeProduct?.id ?? ""}
@@ -440,19 +499,31 @@ export function CatalogAnalyticsPanel({
                       {activePair.product.category && <span className="rounded-full bg-[var(--px-inventory)]/15 px-2 py-0.5 text-[10px] font-medium text-[var(--px-inventory-text)]">{activePair.product.category}</span>}
                     </div>
                     <p className="mt-1 font-mono text-[11px] tabular-nums text-[var(--px-muted)]">
-                      ราคา <span className="text-[var(--px-revenue-text)]">{formatSatangToThb(activePair.price.toString())}</span> · ต้นทุน <span className="text-[var(--px-cost-text)]">{formatSatangToThb(activePair.cost.toString())}</span>
+                      {isTh ? "ราคา" : "Price"} <span className="text-[var(--px-revenue-text)]">{formatSatangToThb(activePair.price.toString())}</span> · {isTh ? "ต้นทุน" : "Cost"} <span className="text-[var(--px-cost-text)]">{formatSatangToThb(activePair.cost.toString())}</span>
                     </p>
                     <p className={`mt-0.5 font-mono text-[11px] font-semibold tabular-nums ${activePair.unitProfit < 0n ? "text-[var(--px-negative-text)]" : activePair.unitProfit === 0n ? "text-[var(--px-muted)]" : "text-[var(--px-profit-text)]"}`}>
-                      กำไรต่อหน่วย: {formatSatangToThb(activePair.unitProfit.toString())} · มาร์จินต่อหน่วย: {activePair.unitMargin ? formatRatioPercent(activePair.unitMargin) : "คำนวณไม่ได้ (ราคาเป็น 0)"}
+                      {isTh ? "กำไรต่อหน่วย" : "Unit profit"}: {formatSatangToThb(activePair.unitProfit.toString())} · {isTh ? "มาร์จินต่อหน่วย" : "Unit margin"}: {activePair.unitMargin ? formatRatioPercent(activePair.unitMargin) : (isTh ? "คำนวณไม่ได้ (ราคาเป็น 0)" : "N/A (price is 0)")}
                     </p>
                   </div>
                 )}
                 <details data-testid="catalog-scatter-readout" className="mt-2 text-xs">
-                  <summary className="cursor-pointer rounded-sm text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]">ดูค่าทุกรายการที่ทราบต้นทุน ({scatterPairs.length})</summary>
+                  <summary className="cursor-pointer rounded-sm text-[var(--px-muted)] focus-visible:outline-2 focus-visible:outline-[var(--px-focus)]">
+                    {isTh ? `ดูค่าทุกรายการที่ทราบต้นทุน (${scatterPairs.length})` : `View all known-cost items (${scatterPairs.length})`}
+                  </summary>
                   <div className="mt-2 max-h-56 overflow-auto">
                     <table className="w-full text-left">
-                      <caption className="sr-only">ราคา ต้นทุน กำไร และมาร์จินของจุดในกราฟกระจาย</caption>
-                      <thead><tr className="border-b border-[var(--px-border)] text-[var(--px-muted)]"><th scope="col" className="py-1 pr-2">สินค้า</th><th scope="col" className="px-1 py-1 text-right">ราคา</th><th scope="col" className="px-1 py-1 text-right">ต้นทุน</th><th scope="col" className="px-1 py-1 text-right">กำไร</th><th scope="col" className="pl-1 py-1 text-right">มาร์จิน</th></tr></thead>
+                      <caption className="sr-only">
+                        {isTh ? "ราคา ต้นทุน กำไร และมาร์จินของจุดในกราฟกระจาย" : "Price, cost, profit, and margin of points in the scatter plot"}
+                      </caption>
+                      <thead>
+                        <tr className="border-b border-[var(--px-border)] text-[var(--px-muted)]">
+                          <th scope="col" className="py-1 pr-2">{isTh ? "สินค้า" : "Product"}</th>
+                          <th scope="col" className="px-1 py-1 text-right">{isTh ? "ราคา" : "Price"}</th>
+                          <th scope="col" className="px-1 py-1 text-right">{isTh ? "ต้นทุน" : "Cost"}</th>
+                          <th scope="col" className="px-1 py-1 text-right">{isTh ? "กำไร" : "Profit"}</th>
+                          <th scope="col" className="pl-1 py-1 text-right">{isTh ? "มาร์จิน" : "Margin"}</th>
+                        </tr>
+                      </thead>
                       <tbody>
                         {scatterPairs.map((pair) => (
                           <tr key={pair.product.id} data-testid="catalog-scatter-readout-row" data-price-satang={pair.product.unitPriceSatang} data-cost-satang={pair.product.unitCostSatang} data-unit-profit-satang={pair.unitProfit.toString()}>
@@ -460,7 +531,7 @@ export function CatalogAnalyticsPanel({
                             <td className="whitespace-nowrap px-1 py-1 text-right font-mono tabular-nums">{formatSatangToThb(pair.price.toString())}</td>
                             <td className="whitespace-nowrap px-1 py-1 text-right font-mono tabular-nums">{formatSatangToThb(pair.cost.toString())}</td>
                             <td className={`whitespace-nowrap px-1 py-1 text-right font-mono tabular-nums ${pair.unitProfit < 0n ? "text-[var(--px-negative-text)]" : pair.unitProfit === 0n ? "text-[var(--px-muted)]" : "text-[var(--px-profit-text)]"}`}>{formatSatangToThb(pair.unitProfit.toString())}</td>
-                            <td className="whitespace-nowrap pl-1 py-1 text-right font-mono tabular-nums">{pair.unitMargin ? formatRatioPercent(pair.unitMargin) : "คำนวณไม่ได้"}</td>
+                            <td className="whitespace-nowrap pl-1 py-1 text-right font-mono tabular-nums">{pair.unitMargin ? formatRatioPercent(pair.unitMargin) : (isTh ? "คำนวณไม่ได้" : "N/A")}</td>
                           </tr>
                         ))}
                       </tbody>

@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useAppLocale } from "../lib/app-locale";
 
 export function DsSkeleton({ className = "h-4 w-full" }: { className?: string }) {
   return (
@@ -11,14 +12,16 @@ export function DsSkeleton({ className = "h-4 w-full" }: { className?: string })
   );
 }
 
-export function DsSpinner({ label = "กำลังโหลด…" }: { label?: string }) {
+export function DsSpinner({ label }: { label?: string }) {
+  const { isTh } = useAppLocale();
+  const resolvedLabel = label ?? (isTh ? "กำลังโหลด…" : "Loading…");
   return (
     <span role="status" className="inline-flex items-center gap-2 text-xs text-[var(--px-muted)]">
       <span
         aria-hidden="true"
         className="size-4 animate-spin rounded-full border-2 border-[var(--px-border-strong)] border-t-[var(--px-active-fill)]"
       />
-      <span>{label}</span>
+      <span>{resolvedLabel}</span>
     </span>
   );
 }
