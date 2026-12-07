@@ -10,11 +10,20 @@ import { HomeFinancialValue } from "./home-financial-value";
 import { HomeStudioComparisonVisual } from "./home-studio-comparison-visual";
 import styles from "./home-hero.module.css";
 
+const HERO_VIDEO_SRC = "/media/home/hero-refraction.mp4";
+const HERO_POSTER_SRC = "/media/home/hero-refraction-poster.webp";
+
 export function HomeHero() {
   const sectionRef = useRef<HTMLElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const posterRef = useRef<HTMLImageElement | null>(null);
   const demoTriggerRef = useRef<HTMLButtonElement | null>(null);
   const idleTimerRef = useRef<number | null>(null);
   const [isOffscreen, setIsOffscreen] = useState(false);
+  const [manualPaused, setManualPaused] = useState(false);
+  const [videoPlaying, setVideoPlaying] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
+  const [posterFailed, setPosterFailed] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
   const [demoWasOpened, setDemoWasOpened] = useState(false);
 
@@ -22,6 +31,8 @@ export function HomeHero() {
   const { effectiveReduced } = useHomeMotion();
 
   const ambientVisible = !effectiveReduced && !isOffscreen;
+  const shouldPlayVideo = !videoFailed && !effectiveReduced && !isOffscreen && !manualPaused;
+  const heroMediaState = !videoFailed ? "video" : !posterFailed ? "poster" : "css-fallback";
 
   const closeDemo = () => {
     setDemoOpen(false);
@@ -64,6 +75,37 @@ export function HomeHero() {
       resetPointerLight();
     }
   }, [effectiveReduced, isOffscreen, resetPointerLight]);
+
+  useEffect(() => {
+    const img = posterRef.current;
+    if (img && img.complete && img.naturalWidth === 0) {
+      setPosterFailed(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || videoFailed) return;
+    if (video.error) {
+      setVideoPlaying(false);
+      setVideoFailed(true);
+      return;
+    }
+    if (shouldPlayVideo) {
+      void video.play().catch(() => {
+        setVideoPlaying(false);
+      });
+    } else {
+      video.pause();
+    }
+  }, [shouldPlayVideo, videoFailed]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    return () => {
+      video?.pause();
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -115,8 +157,47 @@ export function HomeHero() {
         onPointerLeave={handlePointerLeave}
         className={styles.heroStage}
       >
-        {/* Temporary original background pending artwork rights verification. */}
-        <div className={styles.layerBg} data-hero-placeholder aria-hidden="true" />
+        {/* Layer 1: Local rights-verified Hero background video with poster-first & CSS fallback */}
+        <div
+          className={styles.layerBg}
+          data-testid="home-hero-media-layer"
+          data-hero-media-state={heroMediaState}
+          aria-hidden="true"
+        >
+          {!posterFailed && (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              ref={posterRef}
+              src={HERO_POSTER_SRC}
+              alt=""
+              fetchPriority="high"
+              decoding="async"
+              data-testid="home-hero-poster"
+              onError={() => setPosterFailed(true)}
+              className={styles.heroBgMedia}
+            />
+          )}
+          {!videoFailed && (
+            <video
+              ref={videoRef}
+              src={HERO_VIDEO_SRC}
+              poster={posterFailed ? undefined : HERO_POSTER_SRC}
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              data-testid="home-hero-video"
+              data-video-playing={videoPlaying ? "true" : "false"}
+              onPlay={() => setVideoPlaying(true)}
+              onPause={() => setVideoPlaying(false)}
+              onError={() => {
+                setVideoPlaying(false);
+                setVideoFailed(true);
+              }}
+              className={styles.heroBgVideo}
+            />
+          )}
+        </div>
 
         {/* Layer 1b: Static H01-M ambient lighting */}
         <div className={styles.layerAmbient} data-testid="home-hero-ambient" aria-hidden="true" />
@@ -205,6 +286,32 @@ export function HomeHero() {
 
           <div className={styles.heroFooterBar} data-testid="home-hero-footer-bar">
             <span className={styles.syntheticNote}>{t.hero.syntheticNote}</span>
+            {!videoFailed && (
+              <button
+                type="button"
+                data-testid="home-hero-video-toggle"
+                aria-pressed={manualPaused}
+                aria-label={
+                  manualPaused
+                    ? locale === "th"
+                      ? "เล่นวิดีโอพื้นหลัง"
+                      : "Play background video"
+                    : locale === "th"
+                      ? "หยุดวิดีโอพื้นหลังชั่วคราว"
+                      : "Pause background video"
+                }
+                onClick={() => setManualPaused((prev) => !prev)}
+                className={styles.videoToggleBtn}
+              >
+                {manualPaused
+                  ? locale === "th"
+                    ? "เล่นพื้นหลัง"
+                    : "Play backdrop"
+                  : locale === "th"
+                    ? "หยุดพื้นหลัง"
+                    : "Pause backdrop"}
+              </button>
+            )}
           </div>
         </div>
       </section>

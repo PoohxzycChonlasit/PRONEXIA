@@ -5,6 +5,7 @@ export const DB_FREE_E2E_SPECS = Object.freeze([
   "tests/e2e/home-experience-v2.spec.ts",
   "tests/e2e/products-catalog-availability.spec.ts",
   "tests/e2e/frontend-closure-theme.spec.ts",
+  "tests/e2e/home-media-lifecycle.spec.ts",
 ]);
 
 export const DB_BACKED_E2E_SPECS = Object.freeze([

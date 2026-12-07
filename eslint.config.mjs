@@ -7,10 +7,7 @@ export default defineConfig([
   ...nextTypeScript,
   globalIgnores([
     "**/.next/**",
-    "apps/frontend/.next-fe-closure-001/**",
-    "apps/frontend/.next-h03/**",
-    "apps/frontend/.next-layered-home/**",
-    "apps/frontend/.next-layered-home-previous/**",
+    "**/.next-*/**",
     "**/dist/**",
     "**/generated/**",
     "**/coverage/**",

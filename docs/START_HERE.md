@@ -1,5 +1,17 @@
 # PRONEXIA — Project knowledge entrypoint
 
+## Completed work — PRONEXIA-HOME-MEDIA-001 (2026-12-07)
+
+The owner authorized the scoped Hero background video integration on `checkpoint/pronexia-current` from base `0df23db058414a25570ff3e9f1c57763599d8cb9`. Only Pexels video `6602733` ("Light Refraction Through Textured Glass", creator Allan Zander Chris Urpina, [Pexels Free License](https://www.pexels.com/license/)) was acquired and qualified (original 1920×1080 MP4, 9.78s, 6,081,367 bytes, SHA-256 `15FAE47DE4EEC18AE3C46755FDC591A26159B01AC7B24C053630BC88E12A24B8`, 0 audio streams; full-frame visual inspection confirmed zero identifiable people, logos, signage, or copyrighted artwork). All other stock images and H05 screenshot expansions remain deferred.
+
+Optimized local assets under `apps/frontend/public/media/home/`:
+- `hero-refraction.mp4`: 1280×720 H.264 MP4, 9.77s, 0 audio streams, 1,976,594 bytes (≤ 2.5 MB), SHA-256 `1CE571B61A5B44FAC34BD74F514C725DFAE82111354C93C59A73D387B42D7E79`.
+- `hero-refraction-poster.webp`: 1280×720 WebP derived from frame `t=2.0s`, 31,002 bytes (≤ 180 KB), SHA-256 `B8735764841FB922BC9B123A6485FD58E64CBDDE56D8F0C2A54245CD5104283B`.
+
+Implementation preserves H01–H06, F01–F10, A/D/E materials, shared Light/Dark/System themes, and financial color roles. `HomeHero` integrates poster-first rendering, muted/loop/inline local-only playback, offscreen and hidden-document suspension, live `prefers-reduced-motion` handling, persistent manual pause, hydration-safe poster and CSS gradient fallbacks, and unmount cleanup; `MediaSlot` received matching visibility/reduced-motion/contrast fixes, and `eslint.config.mjs` ignores `**/.next-*/**` to prevent generated-build lint interference.
+
+Verification: `npm run lint` (exit 0, 0 errors), `npm run typecheck` (exit 0), `npm test` (145 passed, 23 DB-conditional skipped), `npm run test:gateway` (105 passed), `npm run build:frontend` (exit 0, `BUILD_ID` `oQY9eXnbwINsu5-Sa5aW1`), canonical DB-free `npm run test:e2e` (**52/52 passed**, including `tests/e2e/home-media-lifecycle.spec.ts`), and 24-cell Edge browser matrix (6 widths × 4 theme modes: **24/24 passed**, zero overflow, zero external requests, max CLS `0.0523`). Representative Light/Dark screenshots and matrix JSON are under local untracked `artifacts/pronexia-home-media-001/`. Independent read-only review returned **PASS** (0 blocking findings). No database operations, dependency changes, merge, or deployment occurred; owner visual acceptance and DB-backed checks remain separate.
+
 ## Completed work — PRONEXIA-FINAL-VISUAL-REPAIR (2026-12-05)
 
 The owner approved the bounded cross-site color and theme correction on `checkpoint/pronexia-current`, recovered at base `2d6c05409428a0b0eaaca0c6c00433ce4fdb37fe`. The candidate preserves F01–F10, H01–H06, the existing A/D/E materials, financial semantics, contracts, persistence and historical reports. One Light/Dark/System preference now applies to Home and Workspace; the approved Brand/Primary and financial color roles are consumed consistently, and redundant global motion controls are removed while H02 retains its required pause control.

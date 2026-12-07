@@ -64,7 +64,7 @@ test("Home chart texture respects reduced motion and remains decorative", async 
     await page.locator("#home-hero-stage").evaluate((stage) => stage.parentElement?.getAttribute("data-reduced-motion")),
   ).toBe("true");
   await expect(page.locator("#home-hero-stage")).toHaveAttribute("data-ambient-visible", "false");
-  await expect(page.locator("#home-hero-stage [data-hero-placeholder]")).toHaveAttribute("aria-hidden", "true");
+  await expect(page.locator('#home-hero-stage [data-testid="home-hero-media-layer"]')).toHaveAttribute("aria-hidden", "true");
 });
 
 test("analysis fields remain touch-sized and retain the draft across viewport changes", async ({ page }) => {

@@ -303,9 +303,9 @@ test.describe("Home Experience V2", () => {
     await page.locator('[data-hero-lang="th"]').click();
     await expect(heroScope).toHaveAttribute("lang", "th");
 
-    const heroPlaceholder = page.locator("#home-hero-stage [data-hero-placeholder]");
-    await expect(heroPlaceholder).toBeVisible();
-    await expect(heroPlaceholder).toHaveAttribute("aria-hidden", "true");
+    const heroMediaLayer = page.locator('#home-hero-stage [data-testid="home-hero-media-layer"]');
+    await expect(heroMediaLayer).toBeVisible();
+    await expect(heroMediaLayer).toHaveAttribute("aria-hidden", "true");
     await expect(page.getByTestId("home-hero-demo-trigger")).toBeVisible();
     await expect(page.locator("#studio")).toHaveCount(0);
 

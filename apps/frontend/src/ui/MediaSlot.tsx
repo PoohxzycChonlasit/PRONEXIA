@@ -50,40 +50,65 @@ export function MediaSlot({
 }: MediaSlotProps) {
   const [failedVideoSrc, setFailedVideoSrc] = useState<string | null>(null);
   const [failedImageSrc, setFailedImageSrc] = useState<string | null>(null);
+  const [failedPosterSrc, setFailedPosterSrc] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const pausedByUserRef = useRef(!autoPlay);
+  const isVisibleRef = useRef(true);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const showVideo = Boolean(videoSrc) && failedVideoSrc !== videoSrc;
-  const showImage = !showVideo && Boolean(imageSrc) && failedImageSrc !== imageSrc;
+  const fallbackPosterSrc = !showVideo && posterSrc && failedPosterSrc !== posterSrc ? posterSrc : undefined;
+  const effectiveImageSrc = imageSrc && failedImageSrc !== imageSrc ? imageSrc : fallbackPosterSrc;
+  const showImage = !showVideo && Boolean(effectiveImageSrc);
   const hasActiveMedia = showVideo || showImage;
   const fitClass = fit === "contain" ? "object-contain" : "object-cover";
 
   useEffect(() => {
     const video = videoRef.current;
     if (!showVideo || !video) return;
-    const reducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    if (reducedMotion || pausedByUserRef.current || !autoPlay) {
-      video.pause();
+    const mediaQuery =
+      typeof window !== "undefined" && typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-reduced-motion: reduce)")
+        : null;
+
+    const syncPlayback = () => {
+      const reducedMotion = Boolean(mediaQuery?.matches);
+      const hidden = typeof document !== "undefined" && document.hidden;
+      if (reducedMotion || hidden || !isVisibleRef.current || pausedByUserRef.current || !autoPlay) {
+        video.pause();
+      } else {
+        void video.play().catch(() => {});
+      }
+    };
+
+    const handleVisibility = () => syncPlayback();
+    const handleMotionChange = () => syncPlayback();
+
+    syncPlayback();
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", handleVisibility);
+    }
+    mediaQuery?.addEventListener("change", handleMotionChange);
+
+    let observer: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(
+        ([entry]) => {
+          isVisibleRef.current = Boolean(entry?.isIntersecting);
+          syncPlayback();
+        },
+        { threshold: 0.15 },
+      );
+      observer.observe(video);
     }
 
-    if (typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) {
-          video.pause();
-        } else if (autoPlay && !pausedByUserRef.current && !reducedMotion) {
-          void video.play().catch(() => {});
-        }
-      },
-      { threshold: 0.15 },
-    );
-    observer.observe(video);
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", handleVisibility);
+      }
+      mediaQuery?.removeEventListener("change", handleMotionChange);
       video.pause();
     };
   }, [showVideo, autoPlay]);
@@ -135,7 +160,7 @@ export function MediaSlot({
                 video.pause();
               }
             }}
-            className="absolute bottom-3 right-3 z-20 rounded-md border border-[var(--px-border-strong)] bg-[var(--px-graphite)]/85 px-2.5 py-1 text-[11px] font-medium text-[var(--px-ink)] hover:bg-[var(--px-surface-raised)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]"
+            className="absolute bottom-3 right-3 z-20 rounded-md border border-[var(--px-border-strong)] bg-[var(--px-graphite)]/85 px-2.5 py-1 text-[11px] font-medium text-[var(--px-on-graphite)] hover:bg-[var(--px-graphite)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--px-focus)]"
           >
             {isPlaying ? "Pause" : "Play"}
           </button>
@@ -145,12 +170,15 @@ export function MediaSlot({
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={imageSrc}
+            src={effectiveImageSrc}
             alt={alt}
             loading="lazy"
             decoding="async"
             style={{ objectPosition: focalPoint }}
-            onError={() => setFailedImageSrc(imageSrc ?? null)}
+            onError={() => {
+              if (effectiveImageSrc === imageSrc) setFailedImageSrc(imageSrc ?? null);
+              if (effectiveImageSrc === posterSrc) setFailedPosterSrc(posterSrc ?? null);
+            }}
             className={`absolute inset-0 h-full w-full ${fitClass}`}
           />
           {children ? <div className="relative z-10 h-full w-full">{children}</div> : null}
