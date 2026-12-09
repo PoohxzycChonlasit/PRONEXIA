@@ -1,5 +1,7 @@
 # PRONEXIA
 
+**Current checkpoint:** Local MVP for comparing retail promotion scenarios with exact arithmetic. The figures in the examples are simulated. They are not measured retail outcomes or production acceptance evidence.
+
 **Deterministic Retail Decision Intelligence & Margin Simulation Platform**
 
 PRONEXIA helps retail owners and merchandisers—starting with **Fashion & Apparel Retail** (T-shirts, denim, hoodies, shirts, trousers, and accessories)—evaluate pricing, gross profit, promotion trade-offs, and target feasibility using exact integer arithmetic before committing inventory or running discounts.
